@@ -5,8 +5,22 @@ import { SurveyRunner } from "@/components/SurveyRunner";
 import { api, Button, Notice } from "@/components/ui";
 import { CHOICE_TYPES, QUESTION_TYPES, typeLabel } from "@/lib/labels";
 import { operatorsFor } from "@/lib/logic";
+import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
 import { blankOption, blankPage, blankQuestion } from "@/lib/shape";
 import { fieldClass } from "@/lib/styles";
+
+function missingMaxDiffFeatures(question) {
+  const shown = new Set(maxDiffDesign(question).sets.flat());
+  return (question.options || []).some((option) => option.id && !shown.has(option.id));
+}
+
+function setsPhrase(count) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (count === 1) return "1 zestaw";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} zestawy`;
+  return `${count} zestawów`;
+}
 
 function swap(list, index, direction) {
   const target = index + direction;
@@ -112,6 +126,13 @@ export function Builder({ survey, canWrite, aiEnabled }) {
       if (!next.columns || next.columns.length < 2) next.columns = [blankOption("Źle"), blankOption("Średnio"), blankOption("Dobrze")];
     }
     if (type === "rating") next.settings = { max: next.settings?.max || 5 };
+    if (type === "maxdiff") {
+      const options = [...(next.options || [])];
+      const target = options.length ? Math.max(3, options.length) : 6;
+      while (options.length < target) options.push(blankOption(`Cecha ${options.length + 1}`));
+      next.options = options;
+      next.settings = { perSet: maxDiffPerSet(options.length, next.settings?.perSet || 4) };
+    }
     const operators = operatorsFor(type);
     next.logic = (current.logic || []).map((rule) => ({
       ...rule,
@@ -231,10 +252,20 @@ export function Builder({ survey, canWrite, aiEnabled }) {
                 <span className="mb-1.5 block font-medium">Dopisek</span>
                 <textarea className={fieldClass} rows={2} value={question.description || ""} disabled={!canWrite} maxLength={1000} onChange={(event) => updateQuestion(question.id, { description: event.target.value })} />
               </label>
-              {CHOICE_TYPES.has(question.type) ? (
+              {CHOICE_TYPES.has(question.type) || question.type === "maxdiff" ? (
                 <div>
-                  <p className="mb-2 text-sm font-medium">Opcje</p>
-                  <ItemEditor items={question.options || []} addLabel="Opcja" disabled={!canWrite} onChange={(options) => updateQuestion(question.id, { options })} />
+                  <p className="mb-2 text-sm font-medium">{question.type === "maxdiff" ? "Cechy" : "Opcje"}</p>
+                  <ItemEditor
+                    items={question.options || []}
+                    addLabel={question.type === "maxdiff" ? "Cecha" : "Opcja"}
+                    min={question.type === "maxdiff" ? 3 : 2}
+                    disabled={!canWrite}
+                    onChange={(options) => {
+                      const patch = { options };
+                      if (question.type === "maxdiff") patch.settings = { perSet: maxDiffPerSet(options.length, question.settings?.perSet) };
+                      updateQuestion(question.id, patch);
+                    }}
+                  />
                 </div>
               ) : null}
               {question.type === "matrix" ? (
@@ -299,6 +330,26 @@ export function Builder({ survey, canWrite, aiEnabled }) {
                 <span className="mb-1.5 block font-medium">Skala do</span>
                 <input className={fieldClass} type="number" min={3} max={10} disabled={!canWrite} value={question.settings?.max || 5} onChange={(event) => updateQuestion(question.id, { settings: { max: Number(event.target.value) } })} />
               </label>
+            ) : null}
+            {question.type === "maxdiff" ? (
+              <div className="space-y-2">
+                <label className="block text-sm">
+                  <span className="mb-1.5 block font-medium">Cech w zestawie</span>
+                  <input
+                    className={fieldClass}
+                    type="number"
+                    min={2}
+                    max={5}
+                    disabled={!canWrite}
+                    value={question.settings?.perSet || 4}
+                    onChange={(event) => updateQuestion(question.id, { settings: { perSet: maxDiffPerSet((question.options || []).length, event.target.value) } })}
+                  />
+                </label>
+                <p className="text-xs text-muted">
+                  Respondent zobaczy {setsPhrase(maxDiffDesign(question).sets.length)} i w każdym wskaże najważniejszą oraz najmniej ważną cechę.
+                  {missingMaxDiffFeatures(question) ? " Zwiększ liczbę cech w zestawie albo skróć listę, żeby każda cecha pojawiła się w zestawach." : ""}
+                </p>
+              </div>
             ) : null}
             {question.type === "number" ? (
               <div className="grid grid-cols-2 gap-2">
@@ -395,10 +446,11 @@ export function Builder({ survey, canWrite, aiEnabled }) {
                     try {
                       const data = await api(`/api/surveys/${survey.id}/ai/question`, { method: "POST", body: { question } });
                       const options = data.suggestion.options || [];
+                      const usesOptions = CHOICE_TYPES.has(question.type) || question.type === "maxdiff";
                       setSuggestion({
                         questionId: question.id,
                         ...data.suggestion,
-                        replacesLogic: CHOICE_TYPES.has(question.type) && options.length !== (question.options || []).length,
+                        replacesLogic: usesOptions && options.length !== (question.options || []).length,
                       });
                     } catch (error) {
                       setAiError(error.message);
@@ -420,13 +472,16 @@ export function Builder({ survey, canWrite, aiEnabled }) {
                       <Button
                         onClick={() => {
                           const patch = { title: suggestion.title, description: suggestion.description || "" };
-                          if (CHOICE_TYPES.has(question.type) && suggestion.options?.length >= 2) {
+                          const usesOptions = CHOICE_TYPES.has(question.type) || question.type === "maxdiff";
+                          const minOptions = question.type === "maxdiff" ? 3 : 2;
+                          if (usesOptions && suggestion.options?.length >= minOptions) {
                             if (suggestion.options.length === question.options.length) {
                               patch.options = question.options.map((option, index) => ({ ...option, label: suggestion.options[index] }));
                             } else {
                               patch.options = suggestion.options.map((label) => blankOption(label));
                               patch.logic = [];
                             }
+                            if (question.type === "maxdiff") patch.settings = { perSet: maxDiffPerSet(patch.options.length, question.settings?.perSet) };
                           }
                           updateQuestion(question.id, patch);
                           setSuggestion(null);

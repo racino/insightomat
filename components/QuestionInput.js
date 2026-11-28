@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { maxDiffDesign } from "@/lib/maxdiff";
+
 export function QuestionInput({ question, value, onChange, error, primary }) {
   const choice = (selected) => ({
     borderColor: selected ? primary : "color-mix(in srgb, currentColor 16%, transparent)",
@@ -139,6 +142,10 @@ export function QuestionInput({ question, value, onChange, error, primary }) {
         </div>
       ) : null}
 
+      {question.type === "maxdiff" ? (
+        <MaxDiffInput question={question} value={value} onChange={onChange} choice={choice} />
+      ) : null}
+
       {question.type === "ranking" ? (
         <ol className="space-y-2">
           {(value || question.options?.map((option) => option.id) || []).map((id, index, list) => {
@@ -165,6 +172,79 @@ export function QuestionInput({ question, value, onChange, error, primary }) {
 
       {error ? <p className="text-sm text-rose-600">{error}</p> : null}
     </fieldset>
+  );
+}
+
+function MaxDiffInput({ question, value, onChange, choice }) {
+  const { sets } = maxDiffDesign(question);
+  const [index, setIndex] = useState(0);
+  const safeIndex = Math.min(index, Math.max(0, sets.length - 1));
+  const currentSet = sets[safeIndex] || [];
+  const current = Array.isArray(value) ? value[safeIndex] : null;
+  const options = question.options || [];
+
+  function pick(role, id) {
+    const next = sets.map((_, setIndex) => {
+      const entry = Array.isArray(value) ? value[setIndex] : null;
+      return { best: entry?.best || "", worst: entry?.worst || "" };
+    });
+    next[safeIndex] = { ...next[safeIndex], [role]: id };
+    if (next[safeIndex].best && next[safeIndex].best === next[safeIndex].worst) {
+      next[safeIndex][role === "best" ? "worst" : "best"] = "";
+    }
+    onChange(next);
+  }
+
+  if (!sets.length) return <p className="text-sm opacity-75">Dodaj przynajmniej trzy cechy.</p>;
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm font-medium">Zestaw {safeIndex + 1} z {sets.length}</p>
+      <p className="text-sm opacity-75">Wskaż najważniejszą i najmniej ważną cechę.</p>
+      <div className="space-y-2">
+        {currentSet.map((id) => {
+          const option = options.find((item) => item.id === id);
+          if (!option) return null;
+          const best = current?.best === id;
+          const worst = current?.worst === id;
+          return (
+            <div key={id} className="rounded-xl border px-3 py-2.5 text-sm" style={choice(best || worst)}>
+              <p>{option.label}</p>
+              <div className="mt-2 flex flex-wrap gap-4">
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input type="radio" name={`${question.id}-${safeIndex}-best`} checked={best} onChange={() => pick("best", id)} />
+                  Najważniejsze
+                </label>
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input type="radio" name={`${question.id}-${safeIndex}-worst`} checked={worst} onChange={() => pick("worst", id)} />
+                  Najmniej ważne
+                </label>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40"
+          style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
+          onClick={() => setIndex(safeIndex - 1)}
+          disabled={safeIndex === 0}
+        >
+          Poprzedni zestaw
+        </button>
+        <button
+          type="button"
+          className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40"
+          style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
+          onClick={() => setIndex(safeIndex + 1)}
+          disabled={safeIndex >= sets.length - 1}
+        >
+          Następny zestaw
+        </button>
+      </div>
+    </div>
   );
 }
 

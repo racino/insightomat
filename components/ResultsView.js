@@ -50,6 +50,30 @@ export function ResultsView({ surveyId, summary, responses, total, limited, aiSu
           <h3 className="mt-1 text-lg font-semibold">{item.title}</h3>
           <p className="mt-1 text-sm text-muted">{item.total} odpowiedzi{item.avg != null ? ` · średnia ${item.avg}` : ""}{item.nps != null ? ` · NPS ${item.nps}` : ""}</p>
           {item.total && item.items?.length ? <Bars items={item.items} caption={item.caption} /> : null}
+          {item.maxdiff?.length ? (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th className="p-2 text-left font-medium">Cecha</th>
+                    <th className="p-2 text-center font-medium">Najważniejsze</th>
+                    <th className="p-2 text-center font-medium">Najmniej ważne</th>
+                    <th className="p-2 text-center font-medium">Wynik</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {item.maxdiff.map((row) => (
+                    <tr key={row.id} className="border-t border-line">
+                      <th className="p-2 text-left font-medium">{row.label}</th>
+                      <td className="p-2 text-center">{row.best}</td>
+                      <td className="p-2 text-center">{row.worst}</td>
+                      <td className="p-2 text-center">{row.score}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
           {item.matrix ? (
             <div className="mt-4 overflow-x-auto">
               <table className="w-full border-collapse text-sm">
