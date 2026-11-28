@@ -1,16 +1,19 @@
+import mongoose from "mongoose";
 import { guard, WRITE_ROLES } from "@/lib/auth";
 import { appUrl, mailConfigured } from "@/lib/config";
+import { connectDb } from "@/lib/db";
 import { fail, ok } from "@/lib/http";
-import { defaultEmailBody, defaultEmailSubject, fillTemplate, mailHtml, sendMail } from "@/lib/mail";
+import { defaultEmailBody, defaultEmailSubject, fillTemplate, MAIL_MISSING, mailHtml, sendMail } from "@/lib/mail";
 import { surveyInTeam } from "@/lib/repo";
-import { Collector, Recipient } from "@/models";
-import mongoose from "mongoose";
+import { Collector, Recipient, Team } from "@/models";
 
 export async function POST(_request, { params }) {
   const { id, collectorId } = await params;
   const { ctx, response } = await guard(WRITE_ROLES);
   if (response) return response;
-  if (!mailConfigured()) return fail("SMTP nie jest skonfigurowany");
+  await connectDb();
+  const team = await Team.findById(ctx.teamId).select("smtp").lean();
+  if (!mailConfigured(team)) return fail(MAIL_MISSING);
   const survey = await surveyInTeam(ctx.teamId, id);
   if (!survey) return fail("Nie znaleziono ankiety", 404);
   if (!mongoose.isValidObjectId(collectorId)) return fail("Nie znaleziono zbierania", 404);
@@ -27,6 +30,7 @@ export async function POST(_request, { params }) {
     const subject = fillTemplate(collector.emailSubject || defaultEmailSubject(), values) || survey.title;
     try {
       await sendMail({
+        teamId: ctx.teamId,
         to: recipient.email,
         subject,
         text,

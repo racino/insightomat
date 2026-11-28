@@ -52,6 +52,7 @@ export async function POST(request) {
       try {
         const text = `Zostałeś zaproszony do zespołu „${team?.name || "Ankiety AI"}” jako ${role === "editor" ? "edytor" : "obserwator"}.\n\n${link}`;
         await sendMail({
+          teamId: ctx.teamId,
           to: email,
           subject: "Zaproszenie do zespołu w Ankiety AI",
           text,
@@ -63,8 +64,8 @@ export async function POST(request) {
           }),
         });
       } catch (error) {
-        warning = String(error?.message || "").includes("SMTP")
-          ? "SMTP nie jest skonfigurowany. Skopiuj link zaproszenia."
+        warning = String(error?.message || "").includes("Poczta nie jest skonfigurowana")
+          ? "Poczta nie jest skonfigurowana. Skopiuj link zaproszenia."
           : "Nie udało się wysłać zaproszenia. Skopiuj link.";
       }
       return ok({ link, warning, message: warning ? "" : "Wysłano zaproszenie." });

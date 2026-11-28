@@ -2,9 +2,11 @@ import { redirect } from "next/navigation";
 import { CollectorsPanel } from "@/components/CollectorsPanel";
 import { getSession } from "@/lib/auth";
 import { mailConfigured } from "@/lib/config";
+import { connectDb } from "@/lib/db";
 import { statusLabel } from "@/lib/labels";
 import { loadWorkspace } from "@/lib/repo";
 import { noticeClass } from "@/lib/styles";
+import { Team } from "@/models";
 
 export const metadata = { title: "Zbieranie odpowiedzi" };
 
@@ -13,7 +15,11 @@ export default async function CollectPage({ params }) {
   const ctx = await getSession();
   if (!ctx) redirect("/logowanie");
   const canWrite = ctx.role !== "viewer";
-  const workspace = await loadWorkspace(ctx.teamId, id, canWrite);
+  await connectDb();
+  const [workspace, team] = await Promise.all([
+    loadWorkspace(ctx.teamId, id, canWrite),
+    Team.findById(ctx.teamId).select("smtp").lean(),
+  ]);
   if (!workspace) return null;
   return (
     <div className="space-y-4">
@@ -22,7 +28,7 @@ export default async function CollectPage({ params }) {
           Ankieta ma status {statusLabel(workspace.survey.status)}. Odbiorcy zobaczą ją, gdy ustawisz status Otwarta.
         </p>
       ) : null}
-      <CollectorsPanel surveyId={id} collectors={workspace.collectors} canWrite={canWrite} mailReady={mailConfigured()} />
+      <CollectorsPanel surveyId={id} collectors={workspace.collectors} canWrite={canWrite} mailReady={mailConfigured(team)} />
     </div>
   );
 }

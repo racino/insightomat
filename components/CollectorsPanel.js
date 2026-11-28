@@ -44,7 +44,7 @@ export function CollectorsPanel({ surveyId, collectors, canWrite, mailReady }) {
     <div className="space-y-4">
       <Notice tone="error">{error}</Notice>
       {message ? <Notice tone="ok">{message}</Notice> : null}
-      {!mailReady ? <Notice tone="info">SMTP nie jest skonfigurowany. Listy i linki działają, a wysyłka pokaże błąd konfiguracji.</Notice> : null}
+      {!mailReady ? <Notice tone="info">Poczta nie jest skonfigurowana. Listy i linki działają, a wysyłka pokaże błąd konfiguracji.</Notice> : null}
       {canWrite ? (
         <div className="flex flex-wrap gap-2">
           {["link", "embed", "email"].map((type) => (

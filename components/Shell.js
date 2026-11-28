@@ -10,6 +10,7 @@ const links = [
   { href: "/", label: "Pulpit" },
   { href: "/ankiety", label: "Ankiety" },
   { href: "/zespol", label: "Zespół" },
+  { href: "/ustawienia", label: "Ustawienia" },
 ];
 
 function NavLink({ href, label }) {

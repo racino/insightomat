@@ -5,9 +5,13 @@ const { Schema } = mongoose;
 
 function model(name, schema) {
   const existing = mongoose.models[name];
-  // W dev mongoose zostawia pierwszy model. Bez podmiany pole params nie zapisuje się do restartu serwera.
-  if (existing && process.env.NODE_ENV !== "production" && name === "SurveyResponse" && !existing.schema.path("params")) {
-    mongoose.deleteModel(name);
+  // W dev mongoose zostawia pierwszy model. Bez podmiany nowe pola nie zapisują się do restartu serwera.
+  if (existing && process.env.NODE_ENV !== "production") {
+    const smtpPass = existing.schema.path("smtp.passEnc");
+    const stale =
+      (name === "SurveyResponse" && !existing.schema.path("params")) ||
+      (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false));
+    if (stale) mongoose.deleteModel(name);
   }
   return mongoose.models[name] || mongoose.model(name, schema);
 }
@@ -25,6 +29,13 @@ const teamSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    smtp: {
+      host: { type: String, default: "" },
+      port: { type: Number, default: null },
+      user: { type: String, default: "" },
+      passEnc: { type: String, default: "", select: false },
+      from: { type: String, default: "" },
+    },
   },
   { timestamps: true }
 );
