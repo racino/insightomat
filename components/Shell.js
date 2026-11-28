@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
+import { AgentPanel } from "@/components/AgentPanel";
 import { Logo } from "@/components/brand";
 import { api, Button } from "@/components/ui";
 import { roleLabel } from "@/lib/labels";
@@ -12,6 +14,14 @@ const links = [
   { href: "/zespol", label: "Zespół" },
   { href: "/ustawienia", label: "Ustawienia" },
 ];
+
+function ChatIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M5 16.5 3 21l4.5-2A8 8 0 1 0 5 16.5Z" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 function NavLink({ href, label }) {
   const pathname = usePathname();
@@ -26,7 +36,24 @@ function NavLink({ href, label }) {
   );
 }
 
-export function Shell({ user, teams, activeTeamId, children }) {
+function AgentButton({ open, onClick }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls="agent-panel"
+      onClick={onClick}
+      className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium ${open ? "bg-accent-soft text-accent-dark" : "text-muted hover:bg-paper hover:text-ink"}`}
+    >
+      <ChatIcon />
+      AGENT
+    </button>
+  );
+}
+
+export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
+  const [agentOpen, setAgentOpen] = useState(false);
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/logowanie";
@@ -53,6 +80,7 @@ export function Shell({ user, teams, activeTeamId, children }) {
           {links.map((link) => (
             <NavLink key={link.href} {...link} />
           ))}
+          <AgentButton open={agentOpen} onClick={() => setAgentOpen((open) => !open)} />
         </nav>
         <div className="border-t border-line p-4">
           {teams.length > 1 ? (
@@ -92,9 +120,21 @@ export function Shell({ user, teams, activeTeamId, children }) {
           {links.map((link) => (
             <NavLink key={link.href} {...link} />
           ))}
+          <AgentButton open={agentOpen} onClick={() => setAgentOpen((open) => !open)} />
         </nav>
         <main className="w-full flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
+      {agentOpen ? (
+        <button type="button" className="fixed inset-0 z-30 bg-ink/20" aria-label="Zamknij agenta" onClick={() => setAgentOpen(false)} />
+      ) : null}
+      <aside
+        id="agent-panel"
+        inert={!agentOpen}
+        aria-hidden={!agentOpen}
+        className={`fixed inset-y-0 right-0 z-40 flex w-full max-w-[400px] flex-col border-l border-line bg-card shadow-xl transition-transform ${agentOpen ? "translate-x-0" : "pointer-events-none translate-x-full"}`}
+      >
+        <AgentPanel aiEnabled={aiEnabled} onClose={() => setAgentOpen(false)} />
+      </aside>
     </div>
   );
 }

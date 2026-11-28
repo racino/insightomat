@@ -12,7 +12,8 @@ function model(name, schema) {
       (name === "SurveyResponse" && !existing.schema.path("params")) ||
       (name === "Survey" && !existing.schema.path("draft")) ||
       (name === "SurveyRevision" && !existing.schema.path("contentHash")) ||
-      (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false));
+      (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false)) ||
+      (name === "ApiKey" && !existing.schema.path("hash"));
     if (stale) mongoose.deleteModel(name);
   }
   return mongoose.models[name] || mongoose.model(name, schema);
@@ -160,6 +161,18 @@ const responseSchema = new Schema(
 responseSchema.index({ surveyId: 1, completedAt: -1 });
 responseSchema.index({ collectorId: 1 });
 
+const apiKeySchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    name: { type: String, required: true, trim: true },
+    prefix: { type: String, required: true },
+    hash: { type: String, required: true, unique: true },
+    lastUsedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
 export const User = model("User", userSchema);
 export const Team = model("Team", teamSchema);
 export const Membership = model("Membership", membershipSchema);
@@ -170,3 +183,4 @@ export const SurveyRevision = model("SurveyRevision", revisionSchema);
 export const Collector = model("Collector", collectorSchema);
 export const Recipient = model("Recipient", recipientSchema);
 export const SurveyResponse = model("SurveyResponse", responseSchema);
+export const ApiKey = model("ApiKey", apiKeySchema);

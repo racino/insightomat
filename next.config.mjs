@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  serverExternalPackages: ["mongoose", "bcryptjs", "exceljs"],
+  serverExternalPackages: ["mongoose", "bcryptjs", "exceljs", "@modelcontextprotocol/sdk", "zod"],
 };
 
 export default nextConfig;

@@ -1,7 +1,5 @@
-import { destroySession } from "@/lib/auth";
-import { ok } from "@/lib/http";
+import { handleRest } from "@/lib/account/dispatch";
 
-export async function POST() {
-  await destroySession();
-  return ok({ ok: true });
+export function POST(request, context) {
+  return handleRest("logout", request, context);
 }

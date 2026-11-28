@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, Button, Notice } from "@/components/ui";
 import { formatDate, typeLabel } from "@/lib/labels";
 import { cardClass } from "@/lib/styles";
+import { useServerSync } from "@/components/sync";
 
 const Bars = dynamic(() => import("@/components/Bars"), { ssr: false });
 
@@ -12,6 +13,7 @@ export function ResultsView({ surveyId, summary, responses, total, limited, aiSu
   const [text, setText] = useState(aiSummary);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  useServerSync(JSON.stringify(aiSummary || null), () => setText(aiSummary));
   const stale = text && text.responseCount !== total;
 
   async function summarize() {

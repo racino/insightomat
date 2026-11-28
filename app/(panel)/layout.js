@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { AuthFrame } from "@/components/brand";
 import { Shell } from "@/components/Shell";
 import { getSession } from "@/lib/auth";
+import { aiEnabled } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export default async function PanelLayout({ children }) {
   }
   if (!ctx) redirect("/logowanie");
   return (
-    <Shell user={ctx.user} teams={ctx.teams} activeTeamId={ctx.teamId}>
+    <Shell user={ctx.user} teams={ctx.teams} activeTeamId={ctx.teamId} aiEnabled={aiEnabled()}>
       {children}
     </Shell>
   );

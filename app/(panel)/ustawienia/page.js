@@ -1,11 +1,14 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageIntro } from "@/components/brand";
+import { ApiKeys } from "@/components/ApiKeys";
 import { MailSettings } from "@/components/MailSettings";
 import { getSession } from "@/lib/auth";
 import { resendConfigured } from "@/lib/config";
 import { connectDb } from "@/lib/db";
 import { mailPublic } from "@/lib/mail";
-import { Team } from "@/models";
+import { buttonClass } from "@/lib/styles";
+import { ApiKey, Team } from "@/models";
 
 export const metadata = { title: "Ustawienia" };
 
@@ -18,15 +21,27 @@ export default async function SettingsPage() {
   const team = await teamQuery.lean();
   if (!team) redirect("/");
   const mail = mailPublic(team);
+  const keys = ctx.role === "owner"
+    ? (await ApiKey.find({ teamId: ctx.teamId }).sort({ createdAt: -1 }).select("name prefix createdAt lastUsedAt").lean()).map((key) => ({
+        id: String(key._id),
+        name: key.name,
+        prefix: key.prefix,
+        createdAt: key.createdAt ? new Date(key.createdAt).toISOString() : null,
+        lastUsedAt: key.lastUsedAt ? new Date(key.lastUsedAt).toISOString() : null,
+      }))
+    : [];
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageIntro title="Ustawienia" text="Poczta zespołu. Bez własnego SMTP wiadomości idą przez Resend." />
+      <PageIntro title="Ustawienia" text="Poczta zespołu, klucze API i dokumentacja.">
+        <Link className={buttonClass("secondary")} href="/dokumentacja">Dokumentacja API</Link>
+      </PageIntro>
       <MailSettings
         canManage={ctx.role === "owner"}
         mail={ctx.role === "owner" ? mail : { mode: mail.mode }}
         resendReady={resendConfigured()}
         testEmail={ctx.user.email}
       />
+      <ApiKeys canManage={ctx.role === "owner"} keys={keys} />
     </div>
   );
 }

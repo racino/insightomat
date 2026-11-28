@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { api, Button } from "@/components/ui";
+import { useServerSync } from "@/components/sync";
 import { noteDraftSave } from "@/lib/draftSession";
 import { colorsFromPreset, PRESETS, resolveTheme } from "@/lib/theme";
 import { fieldClass } from "@/lib/styles";
@@ -33,6 +34,11 @@ export function ThemeEditor({ survey, canWrite }) {
   const [theme, setTheme] = useState(() => resolveTheme(survey.theme));
   const [message, setMessage] = useState("");
   const skipSave = useRef(true);
+
+  useServerSync(JSON.stringify(survey.theme || {}), () => {
+    skipSave.current = true;
+    setTheme(resolveTheme(survey.theme));
+  });
 
   useEffect(() => {
     if (!canWrite) return undefined;

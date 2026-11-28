@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api, Button, Notice, TextField } from "@/components/ui";
 import { cardClass } from "@/lib/styles";
+import { useServerSync } from "@/components/sync";
 
 function statusCopy(mode) {
   if (mode === "smtp") return "Własny SMTP — wiadomości wychodzą z serwera zespołu.";
@@ -20,6 +21,7 @@ export function MailSettings({ canManage, mail, resendReady, testEmail }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
+  useServerSync(JSON.stringify(mail), () => applyMail(mail));
 
   function applyMail(next) {
     setCurrent(next);

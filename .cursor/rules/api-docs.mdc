@@ -1,0 +1,21 @@
+---
+description: Nowe funkcje konta muszą wejść do publicznego API, dokumentacji i MCP
+alwaysApply: true
+---
+
+# API konta, dokumentacja i MCP
+
+Każda funkcja dostępna w zalogowanym koncie (odczyt i zmiana danych zespołu, ankiet, zbierania, wyników, poczty, kluczy i członków) ma operację w `lib/account/catalog.js` i handler w `lib/account/operations.js`.
+
+Z katalogu powstają trasy REST, `GET /api/openapi.json`, strona `/dokumentacja` i narzędzia serwera MCP. Nie opisuj endpointu osobno w markdownie.
+
+Gdy dodajesz lub zmieniasz taką funkcję:
+
+1. Dopisz albo zaktualizuj operację w katalogu: metoda, ścieżka, rola, opis, argumenty, `mutates` i `mcp`.
+2. Zaimplementuj handler wywoływany i przez REST, i przez MCP. Nie zostawiaj logiki tylko w komponencie UI ani tylko na stronie serwerowej.
+3. Zachowaj role: odczyt dla członka, zapis dla właściciela i edytora, poczta, klucze i zarządzanie zespołem dla właściciela.
+4. Nie zwracaj haseł SMTP ani skrótu klucza API.
+
+Endpointy respondenta (`/api/public/...`) są tylko w dokumentacji. Nie dodawaj ich jako narzędzi agenta ani MCP.
+
+Agent w panelu używa tych samych narzędzi MCP. Po zmianie danych UI odświeża się przez `router.refresh()` i synchronizację propsów serwera w komponentach, które trzymają kopię w stanie lokalnym.

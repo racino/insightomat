@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { api, Button, Notice } from "@/components/ui";
+import { useServerSync } from "@/components/sync";
 import { CHOICE_TYPES, QUESTION_TYPES, typeLabel } from "@/lib/labels";
 import { operatorsFor } from "@/lib/logic";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
@@ -79,12 +80,16 @@ export function Builder({ survey, canWrite, aiEnabled }) {
   const page = pages.find((item) => item.id === pageId) || pages[0];
   const question = page?.questions?.find((item) => item.id === questionId) || page?.questions?.[0];
 
-  useEffect(() => {
+  useServerSync(JSON.stringify(survey.pages || []), () => {
     skipSave.current = true;
-    setPages(survey.pages || []);
-    setPageId(survey.pages?.[0]?.id || "");
-    setQuestionId(survey.pages?.[0]?.questions?.[0]?.id || "");
-  }, [survey.id]);
+    const next = survey.pages || [];
+    setPages(next);
+    setPageId((current) => (next.some((item) => item.id === current) ? current : next[0]?.id || ""));
+    setQuestionId((current) => {
+      const exists = next.some((item) => item.questions?.some((entry) => entry.id === current));
+      return exists ? current : next[0]?.questions?.[0]?.id || "";
+    });
+  });
 
   useEffect(() => {
     if (!canWrite) return undefined;

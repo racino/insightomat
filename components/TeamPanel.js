@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, Button, CopyButton, Notice, SelectField, TextField } from "@/components/ui";
 import { roleLabel } from "@/lib/labels";
 import { cardClass } from "@/lib/styles";
+import { useServerSync } from "@/components/sync";
 
 export function AcceptInvite({ token }) {
   const [error, setError] = useState("");
@@ -39,6 +40,7 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
   const [error, setError] = useState("");
   const [link, setLink] = useState("");
   const [pending, setPending] = useState(false);
+  useServerSync(team.name, () => setName(team.name));
 
   async function run(body) {
     setPending(true);

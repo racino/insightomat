@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, Button, CopyButton, Notice, TextArea, TextField } from "@/components/ui";
 import { COLLECTOR_LABELS, RECIPIENT_LABELS, formatDate } from "@/lib/labels";
 import { cardClass, fieldClass } from "@/lib/styles";
+import { useServerSync } from "@/components/sync";
 
 export function CollectorsPanel({ surveyId, collectors, canWrite, mailReady }) {
   const router = useRouter();
@@ -13,10 +14,7 @@ export function CollectorsPanel({ surveyId, collectors, canWrite, mailReady }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-
-  useEffect(() => {
-    setItems(collectors);
-  }, [collectors]);
+  useServerSync(JSON.stringify(collectors), () => setItems(collectors));
 
   function patchLocal(id, patch) {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
