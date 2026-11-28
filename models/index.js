@@ -13,7 +13,8 @@ function model(name, schema) {
       (name === "Survey" && !existing.schema.path("draft")) ||
       (name === "SurveyRevision" && !existing.schema.path("contentHash")) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false)) ||
-      (name === "ApiKey" && !existing.schema.path("hash"));
+      (name === "ApiKey" && !existing.schema.path("hash")) ||
+      (name === "UsageDay" && !existing.schema.path("apiOperations"));
     if (stale) mongoose.deleteModel(name);
   }
   return mongoose.models[name] || mongoose.model(name, schema);
@@ -173,6 +174,19 @@ const apiKeySchema = new Schema(
   { timestamps: true }
 );
 
+const usageDaySchema = new Schema({
+  teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+  surveyId: { type: Schema.Types.ObjectId, ref: "Survey", default: null },
+  day: { type: String, required: true },
+  tokens: { type: Number, default: 0 },
+  promptTokens: { type: Number, default: 0 },
+  completionTokens: { type: Number, default: 0 },
+  surveysSent: { type: Number, default: 0 },
+  emailsSent: { type: Number, default: 0 },
+  apiOperations: { type: Number, default: 0 },
+});
+usageDaySchema.index({ teamId: 1, day: 1, surveyId: 1 }, { unique: true });
+
 export const User = model("User", userSchema);
 export const Team = model("Team", teamSchema);
 export const Membership = model("Membership", membershipSchema);
@@ -184,3 +198,4 @@ export const Collector = model("Collector", collectorSchema);
 export const Recipient = model("Recipient", recipientSchema);
 export const SurveyResponse = model("SurveyResponse", responseSchema);
 export const ApiKey = model("ApiKey", apiKeySchema);
+export const UsageDay = model("UsageDay", usageDaySchema);

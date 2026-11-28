@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { PageIntro } from "@/components/brand";
 import { ApiKeys } from "@/components/ApiKeys";
 import { MailSettings } from "@/components/MailSettings";
+import { SettingsTabs } from "@/components/SettingsTabs";
 import { getSession } from "@/lib/auth";
 import { resendConfigured } from "@/lib/config";
 import { connectDb } from "@/lib/db";
@@ -35,6 +36,7 @@ export default async function SettingsPage() {
       <PageIntro title="Ustawienia" text="Poczta zespołu, klucze API i dokumentacja.">
         <Link className={buttonClass("secondary")} href="/dokumentacja">Dokumentacja API</Link>
       </PageIntro>
+      <SettingsTabs />
       <MailSettings
         canManage={ctx.role === "owner"}
         mail={ctx.role === "owner" ? mail : { mode: mail.mode }}
