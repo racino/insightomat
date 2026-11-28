@@ -10,6 +10,8 @@ function model(name, schema) {
     const smtpPass = existing.schema.path("smtp.passEnc");
     const stale =
       (name === "SurveyResponse" && !existing.schema.path("params")) ||
+      (name === "Survey" && !existing.schema.path("draft")) ||
+      (name === "SurveyRevision" && !existing.schema.path("contentHash")) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false));
     if (stale) mongoose.deleteModel(name);
   }
@@ -78,9 +80,32 @@ const surveySchema = new Schema(
     theme: { type: Schema.Types.Mixed, default: defaultTheme },
     pages: { type: Schema.Types.Mixed, default: [] },
     aiSummary: { type: Schema.Types.Mixed, default: null },
+    draft: { type: Schema.Types.Mixed, default: null },
+    draftPreviewToken: { type: String },
+    publishedRevisionId: { type: Schema.Types.ObjectId, default: null },
   },
   { timestamps: true }
 );
+surveySchema.index({ draftPreviewToken: 1 }, { unique: true, sparse: true });
+
+const revisionSchema = new Schema(
+  {
+    surveyId: { type: Schema.Types.ObjectId, ref: "Survey", required: true },
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    number: { type: Number, required: true },
+    title: { type: String, required: true },
+    description: { type: String, default: "" },
+    pages: { type: Schema.Types.Mixed, default: [] },
+    theme: { type: Schema.Types.Mixed, default: {} },
+    contentHash: { type: String, required: true },
+    summary: { type: String, default: "" },
+    authorId: { type: Schema.Types.ObjectId, ref: "User" },
+    authorName: { type: String, default: "" },
+    previewToken: { type: String, required: true, unique: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+revisionSchema.index({ surveyId: 1, number: 1 }, { unique: true });
 
 const collectorSchema = new Schema(
   {
@@ -141,6 +166,7 @@ export const Membership = model("Membership", membershipSchema);
 export const Invite = model("Invite", inviteSchema);
 export const Session = model("Session", sessionSchema);
 export const Survey = model("Survey", surveySchema);
+export const SurveyRevision = model("SurveyRevision", revisionSchema);
 export const Collector = model("Collector", collectorSchema);
 export const Recipient = model("Recipient", recipientSchema);
 export const SurveyResponse = model("SurveyResponse", responseSchema);

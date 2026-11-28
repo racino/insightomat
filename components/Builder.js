@@ -6,6 +6,7 @@ import { api, Button, Notice } from "@/components/ui";
 import { CHOICE_TYPES, QUESTION_TYPES, typeLabel } from "@/lib/labels";
 import { operatorsFor } from "@/lib/logic";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
+import { noteDraftSave } from "@/lib/draftSession";
 import { blankOption, blankPage, blankQuestion } from "@/lib/shape";
 import { fieldClass } from "@/lib/styles";
 
@@ -94,7 +95,8 @@ export function Builder({ survey, canWrite, aiEnabled }) {
     setSaveState("Zapisywanie…");
     const timer = setTimeout(async () => {
       try {
-        await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { pages } });
+        const data = await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { pages } });
+        noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
         setSaveState("Zapisano");
       } catch (error) {
         setSaveState(error.message);

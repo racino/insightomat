@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { api, Button } from "@/components/ui";
+import { noteDraftSave } from "@/lib/draftSession";
 import { colorsFromPreset, PRESETS, resolveTheme } from "@/lib/theme";
 import { fieldClass } from "@/lib/styles";
 
@@ -42,7 +43,8 @@ export function ThemeEditor({ survey, canWrite }) {
     setMessage("Zapisywanie…");
     const timer = setTimeout(async () => {
       try {
-        await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { theme } });
+        const data = await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { theme } });
+        noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
         setMessage("Zapisano");
       } catch (error) {
         setMessage(error.message);

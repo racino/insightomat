@@ -1,8 +1,11 @@
 import { guard, WRITE_ROLES } from "@/lib/auth";
 import { fail, ok, readJson } from "@/lib/http";
 import { surveyInTeam } from "@/lib/repo";
-import { normalizePages, normalizeTheme } from "@/lib/shape";
-import { clampText } from "@/lib/text";
+import { editorView, saveDraft } from "@/lib/revisions";
+
+function authorOf(ctx) {
+  return { id: ctx.user.id, name: ctx.user.name };
+}
 
 export async function PATCH(request, { params }) {
   const { id } = await params;
@@ -11,26 +14,17 @@ export async function PATCH(request, { params }) {
   const survey = await surveyInTeam(ctx.teamId, id);
   if (!survey) return fail("Nie znaleziono ankiety", 404);
   const body = await readJson(request);
-  if (body.title != null) {
-    const title = clampText(body.title, 200);
-    if (!title) return fail("Podaj tytuł");
-    survey.title = title;
-  }
-  if (body.description != null) survey.description = clampText(body.description, 4000);
   if (body.status != null) {
     if (!["draft", "open", "closed"].includes(body.status)) return fail("Nieprawidłowy status");
     survey.status = body.status;
   }
-  if (body.pages != null) {
-    const normalized = normalizePages(body.pages);
-    if (!normalized.ok) return fail(normalized.error);
-    survey.pages = normalized.pages;
-    survey.markModified("pages");
+  const hasContent = ["title", "description", "pages", "theme"].some((key) => body[key] != null);
+  if (hasContent) {
+    const result = await saveDraft(survey, body, authorOf(ctx));
+    if (result.error) return fail(result.error);
+    return ok({ ok: true, hasUnpublishedChanges: result.hasUnpublishedChanges, previewUrl: result.previewUrl });
   }
-  if (body.theme != null) {
-    survey.theme = normalizeTheme(body.theme);
-    survey.markModified("theme");
-  }
-  await survey.save();
-  return ok({ ok: true });
+  if (body.status != null) await survey.save();
+  const view = editorView(survey);
+  return ok({ ok: true, hasUnpublishedChanges: view.hasUnpublishedChanges, previewUrl: view.previewUrl });
 }

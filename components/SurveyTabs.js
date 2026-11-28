@@ -9,6 +9,7 @@ export function SurveyTabs({ id, count }) {
     { href: `/ankiety/${id}`, label: "Edytuj", exact: true },
     { href: `/ankiety/${id}/wyglad`, label: "Wygląd" },
     { href: `/ankiety/${id}/zbieranie`, label: "Zbieranie" },
+    { href: `/ankiety/${id}/historia`, label: "Historia" },
     { href: `/ankiety/${id}/wyniki`, label: count ? `Wyniki (${count})` : "Wyniki" },
   ];
   return (
