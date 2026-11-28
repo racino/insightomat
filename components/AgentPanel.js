@@ -1,74 +1,292 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, Button, Notice, TextArea } from "@/components/ui";
+import { Button, Notice, TextArea } from "@/components/ui";
 
-export function AgentPanel({ aiEnabled, onClose }) {
+function blankChat() {
+  return { id: crypto.randomUUID(), title: "Nowy czat", messages: [], updatedAt: Date.now() };
+}
+
+function cleanMessage(message) {
+  if (!message || (message.role !== "user" && message.role !== "assistant") || typeof message.content !== "string") return null;
+  const steps = Array.isArray(message.steps)
+    ? message.steps
+        .filter((step) => step && typeof step.text === "string" && step.text.trim())
+        .slice(-30)
+        .map((step) => ({ text: step.text.slice(0, 500), error: Boolean(step.error) }))
+    : [];
+  return { role: message.role, content: message.content.slice(0, 8000), steps };
+}
+
+function readStore(teamId) {
+  const fallback = blankChat();
+  try {
+    const raw = JSON.parse(localStorage.getItem(`ankiety-agent:${teamId}`) || "");
+    const chats = Array.isArray(raw?.chats)
+      ? raw.chats
+          .map((chat) => {
+            if (!chat || typeof chat.id !== "string") return null;
+            const messages = Array.isArray(chat.messages) ? chat.messages.map(cleanMessage).filter(Boolean).slice(-40) : [];
+            const title = typeof chat.title === "string" && chat.title.trim() ? chat.title.trim().slice(0, 80) : "Nowy czat";
+            return { id: chat.id, title, messages, updatedAt: Number(chat.updatedAt) || Date.now() };
+          })
+          .filter(Boolean)
+          .slice(0, 40)
+      : [];
+    if (!chats.length) return { teamId, activeId: fallback.id, chats: [fallback] };
+    const activeId = chats.some((chat) => chat.id === raw.activeId) ? raw.activeId : chats[0].id;
+    return { teamId, activeId, chats };
+  } catch {
+    return { teamId, activeId: fallback.id, chats: [fallback] };
+  }
+}
+
+function persistStore(store) {
+  try {
+    const chats = store.chats.slice(0, 40).map((chat) => ({
+      id: chat.id,
+      title: chat.title,
+      updatedAt: chat.updatedAt,
+      messages: chat.messages.slice(-40).map((message) => ({
+        role: message.role,
+        content: message.content,
+        steps: message.steps || [],
+      })),
+    }));
+    localStorage.setItem(`ankiety-agent:${store.teamId}`, JSON.stringify({ activeId: store.activeId, chats }));
+  } catch {
+    // przeglądarka może odrzucić zapis, czat zostaje w pamięci
+  }
+}
+
+function titleFrom(text) {
+  const value = text.replace(/\s+/g, " ").trim();
+  return value.length > 42 ? `${value.slice(0, 42)}…` : value || "Nowy czat";
+}
+
+function historyOf(messages) {
+  return messages
+    .filter((message) => (message.role === "user" || message.role === "assistant") && message.content.trim())
+    .map((message) => ({ role: message.role, content: message.content }));
+}
+
+export function AgentPanel({ aiEnabled, teamId, onClose }) {
   const router = useRouter();
-  const [messages, setMessages] = useState([]);
+  const [store, setStore] = useState(null);
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const threadRef = useRef(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setStore(readStore(teamId));
+  }, [teamId]);
+
+  useEffect(() => {
+    if (!store || store.teamId !== teamId) return;
+    persistStore(store);
+  }, [store, teamId]);
+
+  const active = store?.chats.find((chat) => chat.id === store.activeId) || store?.chats[0] || null;
+
+  useEffect(() => {
+    const node = threadRef.current;
+    if (!node) return;
+    node.scrollTop = node.scrollHeight;
+  }, [active?.messages, pending]);
+
+  function patchChat(chatId, updater) {
+    if (!mounted.current) return;
+    setStore((current) => {
+      if (!current || current.teamId !== teamId) return current;
+      return {
+        ...current,
+        chats: current.chats.map((chat) => (chat.id === chatId ? updater(chat) : chat)),
+      };
+    });
+  }
+
+  function createChat() {
+    if (pending) return;
+    setStore((current) => {
+      if (!current) return current;
+      const open = current.chats.find((chat) => chat.id === current.activeId);
+      if (open && open.messages.length === 0) return current;
+      const chat = blankChat();
+      return { ...current, activeId: chat.id, chats: [chat, ...current.chats].slice(0, 40) };
+    });
+    setError("");
+  }
 
   async function send(event) {
     event.preventDefault();
     const text = input.trim();
-    if (!text || pending || !aiEnabled) return;
-    const next = [...messages, { role: "user", content: text }];
-    setMessages(next);
+    if (!text || pending || !aiEnabled || !active) return;
+    const chatId = active.id;
+    const previousMessages = active.messages;
+    const previousTitle = active.title;
+    const history = [...historyOf(previousMessages), { role: "user", content: text }];
+    patchChat(chatId, (chat) => ({
+      ...chat,
+      title: chat.messages.some((message) => message.role === "user") ? chat.title : titleFrom(text),
+      updatedAt: Date.now(),
+      messages: [...chat.messages, { role: "user", content: text, steps: [] }, { role: "assistant", content: "", steps: [] }],
+    }));
     setInput("");
     setError("");
     setPending(true);
+    let sawStep = false;
     try {
-      const data = await api("/api/agent", { method: "POST", body: { messages: next } });
-      setMessages([...next, { role: "assistant", content: data.reply || "Gotowe." }]);
-      if (data.changed) router.refresh();
+      const response = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: history }),
+      });
+      const type = response.headers.get("content-type") || "";
+      if (!response.ok || type.includes("application/json")) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Nie udało się uzyskać odpowiedzi");
+      }
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("Nie udało się uzyskać odpowiedzi");
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let gotReply = false;
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const payload = JSON.parse(line);
+          if (payload.type === "step" && payload.text) {
+            sawStep = true;
+            patchChat(chatId, (chat) => ({
+              ...chat,
+              messages: chat.messages.map((message, index, all) => (
+                index === all.length - 1 && message.role === "assistant"
+                  ? { ...message, steps: [...(message.steps || []), { text: String(payload.text), error: Boolean(payload.error) }] }
+                  : message
+              )),
+            }));
+          } else if (payload.type === "changed") {
+            router.refresh();
+          } else if (payload.type === "reply") {
+            gotReply = true;
+            patchChat(chatId, (chat) => ({
+              ...chat,
+              messages: chat.messages.map((message, index, all) => (
+                index === all.length - 1 && message.role === "assistant"
+                  ? { ...message, content: payload.text || "Gotowe." }
+                  : message
+              )),
+            }));
+            if (payload.changed) router.refresh();
+          } else if (payload.type === "error") {
+            throw new Error(payload.text || "Nie udało się uzyskać odpowiedzi");
+          }
+        }
+      }
+      if (!gotReply) {
+        patchChat(chatId, (chat) => ({
+          ...chat,
+          messages: chat.messages.map((message, index, all) => (
+            index === all.length - 1 && message.role === "assistant" && !message.content
+              ? { ...message, content: "Gotowe." }
+              : message
+          )),
+        }));
+      }
     } catch (err) {
-      setMessages(messages);
-      setInput(text);
-      setError(err.message);
+      if (!sawStep) {
+        patchChat(chatId, (chat) => ({ ...chat, title: previousTitle, messages: previousMessages }));
+        if (mounted.current) setInput(text);
+      }
+      if (mounted.current) setError(err.message || "Nie udało się uzyskać odpowiedzi");
     } finally {
-      setPending(false);
+      if (mounted.current) setPending(false);
     }
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <div>
-          <p className="text-sm font-semibold">AGENT</p>
-          <p className="text-xs text-muted">Pyta i zmienia dane tego konta.</p>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 border-b border-line">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <div>
+            <p className="text-sm font-semibold">Agent AI</p>
+            <p className="text-xs text-muted">Pyta i zmienia dane tego konta.</p>
+          </div>
+          <Button variant="ghost" onClick={onClose} aria-label="Zamknij">
+            Zamknij
+          </Button>
         </div>
-        <Button variant="ghost" onClick={onClose} aria-label="Zamknij">
-          Zamknij
-        </Button>
+        <div className="flex items-center gap-2 overflow-x-auto px-3 pb-3">
+          <Button variant="secondary" className="shrink-0" onClick={createChat} disabled={pending || !store}>
+            Nowy czat
+          </Button>
+          {(store?.chats || []).map((chat) => (
+            <button
+              key={chat.id}
+              type="button"
+              onClick={() => {
+                setStore((current) => (current ? { ...current, activeId: chat.id } : current));
+                setError("");
+              }}
+              className={`max-w-40 shrink-0 truncate rounded-lg px-3 py-1.5 text-sm ${chat.id === active?.id ? "bg-accent-soft font-medium text-accent-dark" : "text-muted hover:bg-paper hover:text-ink"}`}
+            >
+              {chat.title}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 py-4">
+      <div ref={threadRef} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 py-4">
         {!aiEnabled ? <Notice tone="info">Brak klucza OPENAI_API_KEY. Agent jest wyłączony.</Notice> : null}
         <Notice tone="error">{error}</Notice>
-        {messages.length === 0 && aiEnabled ? (
+        {active && active.messages.length === 0 && aiEnabled ? (
           <p className="text-sm leading-6 text-muted">
             Napisz, co mam zrobić. Mogę zakładać ankiety, sprawdzać wyniki, zapraszać osoby i zmieniać zbieranie.
           </p>
         ) : null}
-        {messages.map((message, index) => (
-          <div
-            key={`${message.role}-${index}`}
-            className={`max-w-[90%] rounded-2xl px-3 py-2 text-sm leading-6 ${message.role === "user" ? "ml-auto bg-accent-soft text-ink" : "bg-paper text-ink"}`}
-          >
-            {message.content}
-          </div>
+        {(active?.messages || []).map((message, index) => (
+          message.role === "user" ? (
+            <div key={`${message.role}-${index}`} className="ml-auto max-w-[90%] rounded-2xl bg-accent-soft px-3 py-2 text-sm leading-6 text-ink">
+              {message.content}
+            </div>
+          ) : (
+            <div key={`${message.role}-${index}`} className="max-w-[90%] space-y-2">
+              {message.steps?.length ? (
+                <ul className="space-y-1 text-xs leading-5">
+                  {message.steps.map((step, stepIndex) => (
+                    <li key={stepIndex} className={step.error ? "text-rose-700" : "text-muted"}>{step.text}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {message.content ? (
+                <div className="rounded-2xl bg-paper px-3 py-2 text-sm leading-6 whitespace-pre-wrap text-ink">{message.content}</div>
+              ) : null}
+            </div>
+          )
         ))}
         {pending ? <p className="text-sm text-muted">Pracuję…</p> : null}
       </div>
-      <form className="border-t border-line p-4" onSubmit={send}>
+      <form className="shrink-0 border-t border-line p-4" onSubmit={send}>
         <TextArea
           label="Wiadomość"
           rows={3}
           maxLength={4000}
           value={input}
-          disabled={!aiEnabled || pending}
+          disabled={!aiEnabled || pending || !active}
           placeholder="Na przykład: utwórz ankietę o satysfakcji klientów"
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
@@ -79,7 +297,7 @@ export function AgentPanel({ aiEnabled, onClose }) {
           }}
         />
         <div className="mt-3 flex justify-end">
-          <Button type="submit" disabled={!aiEnabled || pending || !input.trim()}>
+          <Button type="submit" disabled={!aiEnabled || pending || !active || !input.trim()}>
             {pending ? "Wysyłanie…" : "Wyślij"}
           </Button>
         </div>
