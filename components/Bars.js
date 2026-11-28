@@ -13,7 +13,7 @@ export default function Bars({ items, caption }) {
             <XAxis dataKey="label" interval={0} angle={-25} textAnchor="end" height={70} tick={{ fontSize: 12, fill: "#5c6d7a" }} />
             <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#5c6d7a" }} />
             <Tooltip />
-            <Bar dataKey="value" fill="#0f766e" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="value" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>

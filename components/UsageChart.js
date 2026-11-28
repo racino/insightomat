@@ -65,7 +65,7 @@ export function UsageChart({ days, limits }) {
             />
             <Tooltip content={<Tip />} />
             <ReferenceLine y={limit} stroke="#be123c" strokeDasharray="4 4" />
-            <Bar dataKey="value" fill="#0f766e" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="value" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>

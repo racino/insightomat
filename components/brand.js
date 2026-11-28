@@ -1,12 +1,13 @@
 import Link from "next/link";
+import { BRAND_NAME } from "@/lib/config";
 import { statusLabel } from "@/lib/labels";
 import { buttonClass } from "@/lib/styles";
 
 export function Logo({ href = "/" }) {
   const mark = (
     <span className="flex items-center gap-2 font-semibold tracking-tight text-ink">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-sm text-white">A</span>
-      Ankiety AI
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-sm text-white">I</span>
+      {BRAND_NAME}
     </span>
   );
   if (!href) return mark;

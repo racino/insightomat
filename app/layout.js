@@ -1,4 +1,5 @@
 import { Geist } from "next/font/google";
+import { BRAND_NAME } from "@/lib/config";
 import "./globals.css";
 
 const geist = Geist({
@@ -7,7 +8,7 @@ const geist = Geist({
 });
 
 export const metadata = {
-  title: { default: "Ankiety AI", template: "%s · Ankiety AI" },
+  title: { default: BRAND_NAME, template: `%s · ${BRAND_NAME}` },
   description: "Twórz ankiety, zbieraj odpowiedzi i czytaj wyniki.",
 };
 
