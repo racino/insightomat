@@ -1,0 +1,448 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { SurveyRunner } from "@/components/SurveyRunner";
+import { api, Button, Notice } from "@/components/ui";
+import { CHOICE_TYPES, QUESTION_TYPES, typeLabel } from "@/lib/labels";
+import { operatorsFor } from "@/lib/logic";
+import { blankOption, blankPage, blankQuestion } from "@/lib/shape";
+import { fieldClass } from "@/lib/styles";
+
+function swap(list, index, direction) {
+  const target = index + direction;
+  if (target < 0 || target >= list.length) return list;
+  const next = [...list];
+  const [item] = next.splice(index, 1);
+  next.splice(target, 0, item);
+  return next;
+}
+
+function ItemEditor({ items, onChange, addLabel, min = 2, disabled = false }) {
+  return (
+    <div className="space-y-2">
+      {items.map((item, index) => (
+        <div key={item.id} className="flex gap-1">
+          <input
+            className={fieldClass}
+            value={item.label}
+            maxLength={300}
+            disabled={disabled}
+            aria-label={`${addLabel} ${index + 1}`}
+            onChange={(event) => onChange(items.map((entry, itemIndex) => (itemIndex === index ? { ...entry, label: event.target.value } : entry)))}
+          />
+          <Button variant="ghost" aria-label="Przesuń wyżej" disabled={disabled || index === 0} onClick={() => onChange(swap(items, index, -1))}>
+            ↑
+          </Button>
+          <Button variant="ghost" aria-label="Przesuń niżej" disabled={disabled || index === items.length - 1} onClick={() => onChange(swap(items, index, 1))}>
+            ↓
+          </Button>
+          <Button variant="danger" disabled={disabled || items.length <= min} onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))}>
+            Usuń
+          </Button>
+        </div>
+      ))}
+      {disabled ? null : (
+        <Button variant="secondary" onClick={() => onChange([...items, blankOption(`${addLabel} ${items.length + 1}`)])}>
+          Dodaj
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function Builder({ survey, canWrite, aiEnabled }) {
+  const [pages, setPages] = useState(survey.pages || []);
+  const [pageId, setPageId] = useState(survey.pages?.[0]?.id || "");
+  const [questionId, setQuestionId] = useState(survey.pages?.[0]?.questions?.[0]?.id || "");
+  const [preview, setPreview] = useState(false);
+  const [previewKey, setPreviewKey] = useState(0);
+  const [saveState, setSaveState] = useState("");
+  const [suggestion, setSuggestion] = useState(null);
+  const [aiError, setAiError] = useState("");
+  const [aiPending, setAiPending] = useState(false);
+  const skipSave = useRef(true);
+  const page = pages.find((item) => item.id === pageId) || pages[0];
+  const question = page?.questions?.find((item) => item.id === questionId) || page?.questions?.[0];
+
+  useEffect(() => {
+    skipSave.current = true;
+    setPages(survey.pages || []);
+    setPageId(survey.pages?.[0]?.id || "");
+    setQuestionId(survey.pages?.[0]?.questions?.[0]?.id || "");
+  }, [survey.id]);
+
+  useEffect(() => {
+    if (!canWrite) return undefined;
+    if (skipSave.current) {
+      skipSave.current = false;
+      return undefined;
+    }
+    setSaveState("Zapisywanie…");
+    const timer = setTimeout(async () => {
+      try {
+        await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { pages } });
+        setSaveState("Zapisano");
+      } catch (error) {
+        setSaveState(error.message);
+      }
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [pages, canWrite, survey.id]);
+
+  function updatePage(id, patch) {
+    setPages((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
+
+  function updateQuestion(id, patch) {
+    setPages((current) =>
+      current.map((item) => ({
+        ...item,
+        questions: item.questions.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)),
+      }))
+    );
+  }
+
+  function changeType(current, type) {
+    const next = { ...current, type };
+    if (CHOICE_TYPES.has(type) && (next.options || []).length < 2) {
+      next.options = [blankOption("Opcja 1"), blankOption("Opcja 2")];
+    }
+    if (type === "matrix") {
+      if (!next.rows?.length) next.rows = [blankOption("Wiersz 1"), blankOption("Wiersz 2")];
+      if (!next.columns || next.columns.length < 2) next.columns = [blankOption("Źle"), blankOption("Średnio"), blankOption("Dobrze")];
+    }
+    if (type === "rating") next.settings = { max: next.settings?.max || 5 };
+    const operators = operatorsFor(type);
+    next.logic = (current.logic || []).map((rule) => ({
+      ...rule,
+      operator: operators.some((item) => item.id === rule.operator) ? rule.operator : operators[0].id,
+      value: "",
+    }));
+    updateQuestion(current.id, next);
+  }
+
+  const liveSurvey = { ...survey, pages };
+
+  if (preview) {
+    return (
+      <div className="space-y-3">
+        <Button variant="secondary" onClick={() => setPreview(false)}>
+          Wróć do edycji
+        </Button>
+        <SurveyRunner key={previewKey} survey={liveSurvey} mode="preview" embedded />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted" aria-live="polite">
+          {saveState === "Zapisano" ? "Wszystkie zmiany zapisane" : saveState}
+        </p>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setPreviewKey((value) => value + 1);
+            setPreview(true);
+          }}
+        >
+          Podgląd
+        </Button>
+      </div>
+      <div className="grid items-start gap-4 xl:grid-cols-[240px_minmax(0,1fr)_300px]">
+        <aside className="rounded-2xl border border-line bg-card p-3">
+          <div className="space-y-3">
+            {pages.map((item, index) => (
+              <div key={item.id} className={`rounded-xl p-2 ${item.id === page?.id ? "bg-paper" : ""}`}>
+                <div className="flex gap-1">
+                  <button type="button" className="min-w-0 flex-1 truncate px-1 text-left text-sm font-medium" onClick={() => { setPageId(item.id); setQuestionId(item.questions[0]?.id || ""); }}>
+                    {item.title || `Strona ${index + 1}`}
+                  </button>
+                  {canWrite ? (
+                    <>
+                      <Button variant="ghost" aria-label="Przesuń stronę wyżej" disabled={index === 0} onClick={() => setPages(swap(pages, index, -1))}>↑</Button>
+                      <Button variant="ghost" aria-label="Przesuń stronę niżej" disabled={index === pages.length - 1} onClick={() => setPages(swap(pages, index, 1))}>↓</Button>
+                    </>
+                  ) : null}
+                </div>
+                <div className="mt-2 space-y-1">
+                  {item.questions.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => { setPageId(item.id); setQuestionId(entry.id); }}
+                      className={`block w-full rounded-lg px-2 py-1.5 text-left text-sm ${entry.id === question?.id ? "bg-accent-soft text-ink" : "text-muted hover:bg-paper"}`}
+                    >
+                      <span className="block truncate">{entry.title || "Pytanie"}</span>
+                      <span className="text-xs opacity-70">{typeLabel(entry.type)}</span>
+                    </button>
+                  ))}
+                </div>
+                {canWrite ? (
+                  <Button
+                    variant="ghost"
+                    className="mt-1"
+                    onClick={() => {
+                      const created = blankQuestion("single");
+                      updatePage(item.id, { questions: [...item.questions, created] });
+                      setPageId(item.id);
+                      setQuestionId(created.id);
+                    }}
+                  >
+                    Dodaj pytanie
+                  </Button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+          {canWrite ? (
+            <Button
+              variant="secondary"
+              className="mt-3 w-full"
+              onClick={() => {
+                const created = blankPage(pages.length + 1);
+                setPages([...pages, created]);
+                setPageId(created.id);
+                setQuestionId(created.questions[0].id);
+              }}
+            >
+              Dodaj stronę
+            </Button>
+          ) : null}
+        </aside>
+
+        {page && question ? (
+          <section className="rounded-2xl border border-line bg-card p-5">
+            <div className="space-y-3">
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium">Tytuł strony</span>
+                <input className={fieldClass} value={page.title} disabled={!canWrite} maxLength={200} onChange={(event) => updatePage(page.id, { title: event.target.value })} />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium">Opis strony</span>
+                <textarea className={fieldClass} rows={2} value={page.description || ""} disabled={!canWrite} maxLength={1000} onChange={(event) => updatePage(page.id, { description: event.target.value })} />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium">Treść pytania</span>
+                <textarea className={`${fieldClass} text-base font-medium`} rows={3} value={question.title} disabled={!canWrite} maxLength={500} onChange={(event) => updateQuestion(question.id, { title: event.target.value })} />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium">Dopisek</span>
+                <textarea className={fieldClass} rows={2} value={question.description || ""} disabled={!canWrite} maxLength={1000} onChange={(event) => updateQuestion(question.id, { description: event.target.value })} />
+              </label>
+              {CHOICE_TYPES.has(question.type) ? (
+                <div>
+                  <p className="mb-2 text-sm font-medium">Opcje</p>
+                  <ItemEditor items={question.options || []} addLabel="Opcja" disabled={!canWrite} onChange={(options) => updateQuestion(question.id, { options })} />
+                </div>
+              ) : null}
+              {question.type === "matrix" ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div>
+                    <p className="mb-2 text-sm font-medium">Wiersze</p>
+                    <ItemEditor items={question.rows || []} addLabel="Wiersz" min={1} disabled={!canWrite} onChange={(rows) => updateQuestion(question.id, { rows })} />
+                  </div>
+                  <div>
+                    <p className="mb-2 text-sm font-medium">Kolumny</p>
+                    <ItemEditor items={question.columns || []} addLabel="Kolumna" disabled={!canWrite} onChange={(columns) => updateQuestion(question.id, { columns })} />
+                  </div>
+                </div>
+              ) : null}
+              {canWrite && page.questions.length > 1 ? (
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    if (!window.confirm("Usunąć to pytanie?")) return;
+                    const questions = page.questions.filter((entry) => entry.id !== question.id);
+                    updatePage(page.id, { questions });
+                    setQuestionId(questions[0].id);
+                  }}
+                >
+                  Usuń pytanie
+                </Button>
+              ) : null}
+              {canWrite && pages.length > 1 ? (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    if (!window.confirm("Usunąć tę stronę razem z pytaniami?")) return;
+                    const nextPages = pages.filter((item) => item.id !== page.id);
+                    setPages(nextPages);
+                    setPageId(nextPages[0].id);
+                    setQuestionId(nextPages[0].questions[0].id);
+                  }}
+                >
+                  Usuń stronę
+                </Button>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {question ? (
+          <aside className="space-y-4 rounded-2xl border border-line bg-card p-4">
+            <label className="block text-sm">
+              <span className="mb-1.5 block font-medium">Typ pytania</span>
+              <select className={fieldClass} disabled={!canWrite} value={question.type} onChange={(event) => changeType(question, event.target.value)}>
+                {QUESTION_TYPES.map((item) => (
+                  <option key={item.id} value={item.id}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!canWrite} checked={Boolean(question.required)} onChange={(event) => updateQuestion(question.id, { required: event.target.checked })} />
+              Wymagane
+            </label>
+            {question.type === "rating" ? (
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium">Skala do</span>
+                <input className={fieldClass} type="number" min={3} max={10} disabled={!canWrite} value={question.settings?.max || 5} onChange={(event) => updateQuestion(question.id, { settings: { max: Number(event.target.value) } })} />
+              </label>
+            ) : null}
+            {question.type === "number" ? (
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block text-sm">
+                  <span className="mb-1.5 block font-medium">Minimum</span>
+                  <input className={fieldClass} type="number" disabled={!canWrite} value={question.settings?.min ?? ""} onChange={(event) => updateQuestion(question.id, { settings: { ...question.settings, min: event.target.value } })} />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1.5 block font-medium">Maksimum</span>
+                  <input className={fieldClass} type="number" disabled={!canWrite} value={question.settings?.max ?? ""} onChange={(event) => updateQuestion(question.id, { settings: { ...question.settings, max: event.target.value } })} />
+                </label>
+              </div>
+            ) : null}
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">Logika</p>
+                {canWrite ? (
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      updateQuestion(question.id, {
+                        logic: [...(question.logic || []), { id: crypto.randomUUID(), operator: operatorsFor(question.type)[0].id, value: "", action: "end", targetId: "" }],
+                      })
+                    }
+                  >
+                    Dodaj regułę
+                  </Button>
+                ) : null}
+              </div>
+              <p className="mt-1 text-xs text-muted">Pierwsza pasująca reguła wygrywa.</p>
+              <div className="mt-3 space-y-3">
+                {(question.logic || []).map((rule) => (
+                  <div key={rule.id} className="space-y-2 rounded-xl bg-paper p-3">
+                    <select className={fieldClass} disabled={!canWrite} value={rule.operator} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, operator: event.target.value, value: "" } : entry)) })}>
+                      {operatorsFor(question.type).map((item) => (
+                        <option key={item.id} value={item.id}>{item.label}</option>
+                      ))}
+                    </select>
+                    {rule.operator === "selected" ? (
+                      <select className={fieldClass} disabled={!canWrite} value={rule.value} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, value: event.target.value } : entry)) })}>
+                        <option value="">Wybierz opcję</option>
+                        {(question.options || []).map((option) => (
+                          <option key={option.id} value={option.id}>{option.label}</option>
+                        ))}
+                      </select>
+                    ) : null}
+                    {rule.operator !== "selected" && rule.operator !== "not_empty" ? (
+                      <input
+                        className={fieldClass}
+                        disabled={!canWrite}
+                        type={["gte", "lte", "equals"].includes(rule.operator) && ["rating", "nps", "number"].includes(question.type) ? "number" : question.type === "date" ? "date" : "text"}
+                        value={rule.value}
+                        onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, value: event.target.value } : entry)) })}
+                      />
+                    ) : null}
+                    <select className={fieldClass} disabled={!canWrite} value={rule.action} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, action: event.target.value, targetId: "" } : entry)) })}>
+                      <option value="end">Zakończ ankietę</option>
+                      <option value="goto_page">Przejdź do strony</option>
+                      <option value="goto_question">Przejdź do pytania</option>
+                    </select>
+                    {rule.action === "goto_page" ? (
+                      <select className={fieldClass} disabled={!canWrite} value={rule.targetId} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, targetId: event.target.value } : entry)) })}>
+                        <option value="">Wybierz stronę</option>
+                        {pages.map((item) => (
+                          <option key={item.id} value={item.id}>{item.title}</option>
+                        ))}
+                      </select>
+                    ) : null}
+                    {rule.action === "goto_question" ? (
+                      <select className={fieldClass} disabled={!canWrite} value={rule.targetId} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, targetId: event.target.value } : entry)) })}>
+                        <option value="">Wybierz pytanie</option>
+                        {pages.flatMap((item) => item.questions.map((entry) => (
+                          <option key={entry.id} value={entry.id}>{item.title}: {entry.title}</option>
+                        )))}
+                      </select>
+                    ) : null}
+                    {canWrite ? (
+                      <Button variant="danger" onClick={() => updateQuestion(question.id, { logic: question.logic.filter((entry) => entry.id !== rule.id) })}>
+                        Usuń regułę
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+            {aiEnabled && canWrite ? (
+              <div className="space-y-2 border-t border-line pt-4">
+                <Button
+                  variant="secondary"
+                  disabled={aiPending}
+                  onClick={async () => {
+                    setAiPending(true);
+                    setAiError("");
+                    try {
+                      const data = await api(`/api/surveys/${survey.id}/ai/question`, { method: "POST", body: { question } });
+                      const options = data.suggestion.options || [];
+                      setSuggestion({
+                        questionId: question.id,
+                        ...data.suggestion,
+                        replacesLogic: CHOICE_TYPES.has(question.type) && options.length !== (question.options || []).length,
+                      });
+                    } catch (error) {
+                      setAiError(error.message);
+                    } finally {
+                      setAiPending(false);
+                    }
+                  }}
+                >
+                  {aiPending ? "Poprawianie…" : "Ulepsz pytanie"}
+                </Button>
+                <Notice>{aiError}</Notice>
+                {suggestion?.questionId === question.id ? (
+                  <div className="space-y-2 rounded-xl bg-accent-soft p-3 text-sm">
+                    <p className="font-medium">{suggestion.title}</p>
+                    {suggestion.description ? <p className="text-muted">{suggestion.description}</p> : null}
+                    {suggestion.options?.length ? <p>{suggestion.options.join(" · ")}</p> : null}
+                    {suggestion.replacesLogic ? <p className="text-xs">Nowe opcje zastąpią obecne, a reguły tego pytania zostaną usunięte.</p> : null}
+                    <div className="flex gap-2">
+                      <Button
+                        onClick={() => {
+                          const patch = { title: suggestion.title, description: suggestion.description || "" };
+                          if (CHOICE_TYPES.has(question.type) && suggestion.options?.length >= 2) {
+                            if (suggestion.options.length === question.options.length) {
+                              patch.options = question.options.map((option, index) => ({ ...option, label: suggestion.options[index] }));
+                            } else {
+                              patch.options = suggestion.options.map((label) => blankOption(label));
+                              patch.logic = [];
+                            }
+                          }
+                          updateQuestion(question.id, patch);
+                          setSuggestion(null);
+                        }}
+                      >
+                        Zastosuj
+                      </Button>
+                      <Button variant="secondary" onClick={() => setSuggestion(null)}>Odrzuć</Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </aside>
+        ) : null}
+      </div>
+    </div>
+  );
+}

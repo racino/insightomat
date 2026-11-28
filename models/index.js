@@ -1,0 +1,129 @@
+import mongoose from "mongoose";
+import { defaultTheme } from "@/lib/theme";
+
+const { Schema } = mongoose;
+
+function model(name, schema) {
+  return mongoose.models[name] || mongoose.model(name, schema);
+}
+
+const userSchema = new Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true },
+    name: { type: String, required: true, trim: true },
+  },
+  { timestamps: true }
+);
+
+const teamSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+  },
+  { timestamps: true }
+);
+
+const membershipSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    role: { type: String, enum: ["owner", "editor", "viewer"], required: true },
+  },
+  { timestamps: true }
+);
+membershipSchema.index({ userId: 1, teamId: 1 }, { unique: true });
+
+const inviteSchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    role: { type: String, enum: ["editor", "viewer"], required: true },
+    token: { type: String, required: true, unique: true },
+    status: { type: String, enum: ["pending", "accepted", "revoked"], default: "pending" },
+    expiresAt: { type: Date, required: true },
+  },
+  { timestamps: true }
+);
+
+const sessionSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  activeTeamId: { type: Schema.Types.ObjectId, ref: "Team" },
+  expiresAt: { type: Date, required: true },
+});
+
+const surveySchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true, index: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User" },
+    title: { type: String, required: true, trim: true },
+    description: { type: String, default: "" },
+    status: { type: String, enum: ["draft", "open", "closed"], default: "draft" },
+    theme: { type: Schema.Types.Mixed, default: defaultTheme },
+    pages: { type: Schema.Types.Mixed, default: [] },
+    aiSummary: { type: Schema.Types.Mixed, default: null },
+  },
+  { timestamps: true }
+);
+
+const collectorSchema = new Schema(
+  {
+    surveyId: { type: Schema.Types.ObjectId, ref: "Survey", required: true, index: true },
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    type: { type: String, enum: ["link", "email", "embed"], required: true },
+    name: { type: String, required: true },
+    slug: { type: String, required: true, unique: true },
+    status: { type: String, enum: ["active", "closed"], default: "active" },
+    password: { type: String, default: "" },
+    responseLimit: { type: Number, default: null },
+    closeAt: { type: Date, default: null },
+    emailSubject: { type: String, default: "" },
+    emailBody: { type: String, default: "" },
+  },
+  { timestamps: true }
+);
+
+const recipientSchema = new Schema(
+  {
+    collectorId: { type: Schema.Types.ObjectId, ref: "Collector", required: true },
+    surveyId: { type: Schema.Types.ObjectId, ref: "Survey", required: true },
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    token: { type: String, required: true, unique: true },
+    status: { type: String, enum: ["pending", "sent", "opened", "completed"], default: "pending" },
+    sentAt: { type: Date, default: null },
+    openedAt: { type: Date, default: null },
+    completedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+recipientSchema.index({ collectorId: 1, email: 1 }, { unique: true });
+
+const responseSchema = new Schema(
+  {
+    surveyId: { type: Schema.Types.ObjectId, ref: "Survey", required: true },
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    collectorId: { type: Schema.Types.ObjectId, ref: "Collector", required: true },
+    recipientId: { type: Schema.Types.ObjectId, ref: "Recipient", default: null },
+    recipientEmail: { type: String, default: "" },
+    answers: { type: Schema.Types.Mixed, default: [] },
+    path: { type: Schema.Types.Mixed, default: [] },
+    startedAt: { type: Date, required: true },
+    completedAt: { type: Date, required: true },
+    durationMs: { type: Number, default: 0 },
+    status: { type: String, default: "completed" },
+  },
+  { timestamps: true }
+);
+responseSchema.index({ surveyId: 1, completedAt: -1 });
+responseSchema.index({ collectorId: 1 });
+
+export const User = model("User", userSchema);
+export const Team = model("Team", teamSchema);
+export const Membership = model("Membership", membershipSchema);
+export const Invite = model("Invite", inviteSchema);
+export const Session = model("Session", sessionSchema);
+export const Survey = model("Survey", surveySchema);
+export const Collector = model("Collector", collectorSchema);
+export const Recipient = model("Recipient", recipientSchema);
+export const SurveyResponse = model("SurveyResponse", responseSchema);

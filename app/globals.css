@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ink: #14212b;
+  --color-muted: #5c6d7a;
+  --color-paper: #f3f6f7;
+  --color-card: #ffffff;
+  --color-line: #e3e9ed;
+  --color-accent: #0f766e;
+  --color-accent-dark: #115e59;
+  --color-accent-soft: #e6f6f4;
+  --font-sans: var(--font-geist-sans);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans), sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+  accent-color: var(--color-accent);
+}

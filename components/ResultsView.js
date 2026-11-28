@@ -1,0 +1,112 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import { api, Button, Notice } from "@/components/ui";
+import { formatDate, typeLabel } from "@/lib/labels";
+import { cardClass } from "@/lib/styles";
+
+const Bars = dynamic(() => import("@/components/Bars"), { ssr: false });
+
+export function ResultsView({ surveyId, summary, responses, total, limited, aiSummary, aiEnabled, canWrite }) {
+  const [text, setText] = useState(aiSummary);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const stale = text && text.responseCount !== total;
+
+  async function summarize() {
+    setPending(true);
+    setError("");
+    try {
+      const data = await api(`/api/surveys/${surveyId}/ai/summary`, { method: "POST" });
+      setText(data.summary);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {limited ? <Notice tone="info">Podsumowanie obejmuje 10 000 najnowszych odpowiedzi z wybranego filtra.</Notice> : null}
+      <section className={cardClass}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Podsumowanie AI</h2>
+          {aiEnabled && canWrite ? (
+            <Button onClick={summarize} disabled={pending || total === 0}>
+              {pending ? "Czytam odpowiedzi…" : text ? "Odśwież podsumowanie" : "Podsumuj wyniki"}
+            </Button>
+          ) : null}
+        </div>
+        {stale ? <p className="mt-2 text-sm text-muted">Od ostatniego podsumowania doszły nowe odpowiedzi.</p> : null}
+        {text?.text ? <p className="mt-4 whitespace-pre-wrap text-sm leading-6">{text.text}</p> : <p className="mt-3 text-sm text-muted">{total ? (canWrite ? "Podsumowanie pojawi się po kliknięciu." : "Podsumowanie nie zostało jeszcze przygotowane.") : "Brak odpowiedzi do podsumowania."}</p>}
+        {text?.createdAt ? <p className="mt-3 text-xs text-muted">Zapisano {formatDate(text.createdAt)}</p> : null}
+        <div className="mt-3"><Notice>{error}</Notice></div>
+      </section>
+      {summary.map((item) => (
+        <section key={item.questionId} className={cardClass}>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">{typeLabel(item.type)}</p>
+          <h3 className="mt-1 text-lg font-semibold">{item.title}</h3>
+          <p className="mt-1 text-sm text-muted">{item.total} odpowiedzi{item.avg != null ? ` · średnia ${item.avg}` : ""}{item.nps != null ? ` · NPS ${item.nps}` : ""}</p>
+          {item.total && item.items?.length ? <Bars items={item.items} caption={item.caption} /> : null}
+          {item.matrix ? (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th className="p-2 text-left font-medium" />
+                    {item.matrix.columns.map((column) => (
+                      <th key={column.id} className="p-2 text-center font-medium">{column.label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {item.matrix.rows.map((row) => (
+                    <tr key={row.id} className="border-t border-line">
+                      <th className="p-2 text-left font-medium">{row.label}</th>
+                      {item.matrix.columns.map((column) => (
+                        <td key={column.id} className="p-2 text-center">{row.counts[column.id] || 0}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+          {item.textTotal ? (
+            <div className="mt-4 space-y-2">
+              {item.texts.map((entry, index) => (
+                <p key={`${item.questionId}-${index}`} className="rounded-xl bg-paper px-3 py-2 text-sm">{entry}</p>
+              ))}
+              {item.textTotal > item.texts.length ? <p className="text-xs text-muted">Pokazano {item.texts.length} z {item.textTotal}.</p> : null}
+            </div>
+          ) : null}
+          {!item.total ? <p className="mt-3 text-sm text-muted">Brak odpowiedzi na to pytanie.</p> : null}
+        </section>
+      ))}
+      <section className={cardClass}>
+        <h2 className="text-lg font-semibold">Pojedyncze odpowiedzi</h2>
+        <div className="mt-3 space-y-2">
+          {responses.length ? responses.map((response) => (
+            <details key={response.id} className="rounded-xl border border-line px-3 py-2">
+              <summary className="cursor-pointer text-sm font-medium">
+                {formatDate(response.completedAt)} · {response.collectorName}
+                {response.recipientEmail ? ` · ${response.recipientEmail}` : ""}
+              </summary>
+              <dl className="mt-3 space-y-2">
+                {response.items.map((item, index) => (
+                  <div key={`${response.id}-${index}`}>
+                    <dt className="text-xs text-muted">{item.title}</dt>
+                    <dd className="text-sm">{item.value || "—"}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          )) : <p className="text-sm text-muted">Brak odpowiedzi dla tego filtra.</p>}
+        </div>
+        {total > responses.length ? <p className="mt-3 text-xs text-muted">Na liście jest {responses.length} z {total}. Eksport zawiera do 10 000 odpowiedzi.</p> : null}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,184 @@
+"use client";
+
+export function QuestionInput({ question, value, onChange, error, primary }) {
+  const choice = (selected) => ({
+    borderColor: selected ? primary : "color-mix(in srgb, currentColor 16%, transparent)",
+    background: selected ? `color-mix(in srgb, ${primary} 10%, transparent)` : "transparent",
+  });
+
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-base font-semibold">
+        {question.title}
+        {question.required ? <span className="ml-1 text-rose-600">*</span> : null}
+      </legend>
+      {question.description ? <p className="text-sm opacity-75">{question.description}</p> : null}
+
+      {question.type === "single" || question.type === "multi" ? (
+        <div className="space-y-2">
+          {(question.options || []).map((option) => {
+            const selected = question.type === "multi" ? (value || []).includes(option.id) : value === option.id;
+            return (
+              <label key={option.id} className="flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm" style={choice(selected)}>
+                <input
+                  type={question.type === "multi" ? "checkbox" : "radio"}
+                  name={question.id}
+                  checked={selected}
+                  onChange={() => {
+                    if (question.type === "multi") {
+                      const current = Array.isArray(value) ? value : [];
+                      onChange(selected ? current.filter((id) => id !== option.id) : [...current, option.id]);
+                    } else {
+                      onChange(option.id);
+                    }
+                  }}
+                />
+                <span>{option.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {question.type === "dropdown" ? (
+        <select
+          className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm"
+          style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
+          value={value || ""}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          <option value="">Wybierz</option>
+          {(question.options || []).map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      ) : null}
+
+      {question.type === "short_text" || question.type === "email" || question.type === "number" || question.type === "date" ? (
+        <input
+          className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm"
+          style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
+          type={question.type === "short_text" ? "text" : question.type}
+          inputMode={question.type === "number" ? "decimal" : undefined}
+          min={question.type === "number" ? question.settings?.min : undefined}
+          max={question.type === "number" ? question.settings?.max : undefined}
+          value={value ?? ""}
+          onChange={(event) => onChange(question.type === "number" && event.target.value !== "" ? Number(event.target.value) : event.target.value)}
+        />
+      ) : null}
+
+      {question.type === "long_text" ? (
+        <textarea
+          className="min-h-28 w-full rounded-lg border bg-transparent px-3 py-2 text-sm"
+          style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
+          value={value || ""}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : null}
+
+      {question.type === "rating" || question.type === "nps" ? (
+        <div>
+          <div className="flex flex-wrap gap-2">
+            {scale(question).map((score) => {
+              const selected = Number(value) === score;
+              return (
+                <button
+                  key={score}
+                  type="button"
+                  className="h-10 min-w-10 rounded-lg border px-2 text-sm font-medium"
+                  style={choice(selected)}
+                  onClick={() => onChange(score)}
+                >
+                  {score}
+                </button>
+              );
+            })}
+          </div>
+          {question.type === "nps" ? (
+            <div className="mt-2 flex justify-between text-xs opacity-70">
+              <span>Wcale nie polecam</span>
+              <span>Zdecydowanie polecam</span>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {question.type === "matrix" ? (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr>
+                <th className="p-2 text-left font-medium" />
+                {(question.columns || []).map((column) => (
+                  <th key={column.id} className="p-2 text-center font-medium">
+                    {column.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(question.rows || []).map((row) => (
+                <tr key={row.id} className="border-t" style={{ borderColor: "color-mix(in srgb, currentColor 12%, transparent)" }}>
+                  <th className="p-2 text-left font-medium">{row.label}</th>
+                  {(question.columns || []).map((column) => (
+                    <td key={column.id} className="p-2 text-center">
+                      <input
+                        type="radio"
+                        name={`${question.id}-${row.id}`}
+                        checked={value?.[row.id] === column.id}
+                        onChange={() => onChange({ ...(value || {}), [row.id]: column.id })}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      {question.type === "ranking" ? (
+        <ol className="space-y-2">
+          {(value || question.options?.map((option) => option.id) || []).map((id, index, list) => {
+            const option = (question.options || []).find((item) => item.id === id);
+            if (!option) return null;
+            return (
+              <li key={id} className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm" style={choice(false)}>
+                <span>
+                  {index + 1}. {option.label}
+                </span>
+                <span className="flex gap-1">
+                  <button type="button" className="rounded-md px-2 py-1 text-xs" onClick={() => onChange(moveItem(list, index, -1))} disabled={index === 0}>
+                    Wyżej
+                  </button>
+                  <button type="button" className="rounded-md px-2 py-1 text-xs" onClick={() => onChange(moveItem(list, index, 1))} disabled={index === list.length - 1}>
+                    Niżej
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+
+      {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+    </fieldset>
+  );
+}
+
+function scale(question) {
+  if (question.type === "nps") return Array.from({ length: 11 }, (_, index) => index);
+  const max = Math.min(10, Math.max(3, Number(question.settings?.max) || 5));
+  return Array.from({ length: max }, (_, index) => index + 1);
+}
+
+function moveItem(list, index, direction) {
+  const target = index + direction;
+  if (target < 0 || target >= list.length) return list;
+  const next = [...list];
+  const [item] = next.splice(index, 1);
+  next.splice(target, 0, item);
+  return next;
+}
