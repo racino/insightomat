@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, Button, Notice, TextArea } from "@/components/ui";
 import { cardClass } from "@/lib/styles";
 
 export function NewSurvey({ aiEnabled }) {
+  const fileRef = useRef(null);
   const [prompt, setPrompt] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
@@ -21,14 +22,52 @@ export function NewSurvey({ aiEnabled }) {
     }
   }
 
+  async function importFile(file) {
+    setPending("import");
+    setError("");
+    try {
+      const text = await file.text();
+      let body;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        throw new Error("Plik nie jest poprawnym JSON");
+      }
+      const data = await api("/api/surveys/import", { method: "POST", body });
+      window.location.href = `/ankiety/${data.id}`;
+    } catch (err) {
+      setError(err.message);
+      setPending("");
+    }
+  }
+
   return (
     <section className={cardClass}>
       <h2 className="text-lg font-semibold">Nowa ankieta</h2>
-      <p className="mt-1 text-sm text-muted">Zacznij od pustego szkicu albo opisz badanie, a AI ułoży pytania.</p>
-      <div className="mt-4">
+      <p className="mt-1 text-sm text-muted">
+        {aiEnabled
+          ? "Zacznij od pustego szkicu, zaimportuj strukturę z pliku albo opisz badanie, a AI ułoży pytania."
+          : "Zacznij od pustego szkicu albo zaimportuj strukturę z pliku."}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
         <Button onClick={() => create({})} disabled={Boolean(pending)}>
           {pending === "blank" ? "Tworzenie…" : "Pusta ankieta"}
         </Button>
+        <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={Boolean(pending)}>
+          {pending === "import" ? "Importowanie…" : "Importuj z JSON"}
+        </Button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          className="sr-only"
+          aria-label="Plik JSON ze strukturą ankiety"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) importFile(file);
+          }}
+        />
       </div>
       {aiEnabled ? (
         <form
