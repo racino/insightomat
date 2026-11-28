@@ -3,6 +3,7 @@ import { AuthFrame } from "@/components/brand";
 import { ClosedSurvey, PasswordGate } from "@/components/PublicSurvey";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { getPublicState } from "@/lib/access";
+import { captureQueryParams } from "@/lib/params";
 import { unlockCookieName } from "@/lib/unlock";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export default async function PublicSurveyPage({ params, searchParams }) {
   const { slug } = await params;
   const query = await searchParams;
   const recipient = Array.isArray(query.r) ? query.r[0] : query.r || "";
+  const queryParams = captureQueryParams(query);
   const jar = await cookies();
   let state;
   try {
@@ -35,5 +37,5 @@ export default async function PublicSurveyPage({ params, searchParams }) {
   }
   if (state.state === "closed") return <ClosedSurvey theme={state.theme} title={state.title} reason={state.reason} />;
   if (state.state === "password") return <PasswordGate slug={slug} theme={state.theme} title={state.title} />;
-  return <SurveyRunner survey={state.survey} mode="live" slug={slug} recipientToken={state.recipientToken} />;
+  return <SurveyRunner survey={state.survey} mode="live" slug={slug} recipientToken={state.recipientToken} queryParams={queryParams} />;
 }

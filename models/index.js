@@ -4,6 +4,11 @@ import { defaultTheme } from "@/lib/theme";
 const { Schema } = mongoose;
 
 function model(name, schema) {
+  const existing = mongoose.models[name];
+  // W dev mongoose zostawia pierwszy model. Bez podmiany pole params nie zapisuje się do restartu serwera.
+  if (existing && process.env.NODE_ENV !== "production" && name === "SurveyResponse" && !existing.schema.path("params")) {
+    mongoose.deleteModel(name);
+  }
   return mongoose.models[name] || mongoose.model(name, schema);
 }
 
@@ -107,6 +112,7 @@ const responseSchema = new Schema(
     recipientId: { type: Schema.Types.ObjectId, ref: "Recipient", default: null },
     recipientEmail: { type: String, default: "" },
     answers: { type: Schema.Types.Mixed, default: [] },
+    params: { type: Schema.Types.Mixed, default: () => ({}) },
     path: { type: Schema.Types.Mixed, default: [] },
     startedAt: { type: Date, required: true },
     completedAt: { type: Date, required: true },

@@ -7,7 +7,7 @@ import { api } from "@/components/ui";
 import { nextStep, validatePage, visibleQuestions } from "@/lib/logic";
 import { buttonInk, resolveTheme } from "@/lib/theme";
 
-export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken = "", embedded = false }) {
+export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken = "", queryParams = {}, embedded = false }) {
   const theme = resolveTheme(survey.theme);
   const pages = survey.pages || [];
   const [stack, setStack] = useState(() => [{ pageId: pages[0]?.id, startQuestionId: null }]);
@@ -79,7 +79,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
     try {
       await api(`/api/public/${slug}/respond`, {
         method: "POST",
-        body: { answers: readyAnswers, path: stack, startedAt: startedAt.current, recipientToken },
+        body: { answers: readyAnswers, path: stack, startedAt: startedAt.current, recipientToken, params: queryParams },
       });
       window.location.href = `/a/${slug}/dziekujemy`;
     } catch (error) {

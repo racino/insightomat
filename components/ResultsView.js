@@ -118,6 +118,19 @@ export function ResultsView({ surveyId, summary, responses, total, limited, aiSu
                 {formatDate(response.completedAt)} · {response.collectorName}
                 {response.recipientEmail ? ` · ${response.recipientEmail}` : ""}
               </summary>
+              {Object.keys(response.params || {}).length ? (
+                <dl className="mt-3 space-y-2 border-b border-line pb-3">
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-wide text-muted">Parametry</dt>
+                  </div>
+                  {Object.entries(response.params).map(([key, value]) => (
+                    <div key={`${response.id}-param-${key}`}>
+                      <dt className="text-xs text-muted">{key}</dt>
+                      <dd className="text-sm">{value || "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
               <dl className="mt-3 space-y-2">
                 {response.items.map((item, index) => (
                   <div key={`${response.id}-${index}`}>
