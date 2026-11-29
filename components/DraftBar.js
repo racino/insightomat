@@ -57,30 +57,32 @@ export function DraftBar({ survey, canWrite }) {
   if (!dirty && !message) return null;
 
   return (
-    <section className="rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">
-      {dirty ? (
-        <>
-          <p>Zmiany pytań, logiki, tytułu, wyglądu i języków są w kopii roboczej. Respondenci widzą ostatnią opublikowaną wersję.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {canWrite ? (
-              <>
-                <Button onClick={publish} disabled={pending !== ""}>
-                  {pending === "publish" ? "Publikowanie…" : "Opublikuj"}
-                </Button>
-                <Button variant="secondary" onClick={discard} disabled={pending !== ""}>
-                  {pending === "discard" ? "Odrzucanie…" : "Odrzuć"}
-                </Button>
-              </>
-            ) : null}
-            {previewUrl ? (
-              <a className={buttonClass("secondary")} href={previewUrl} target="_blank" rel="noreferrer">
-                Otwórz podgląd
-              </a>
-            ) : null}
-          </div>
-        </>
-      ) : null}
-      {message ? <div className={dirty ? "mt-3" : ""}><Notice>{message}</Notice></div> : null}
-    </section>
+    <div className="sticky top-0 z-20 bg-paper">
+      <section className="rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">
+        {dirty ? (
+          <>
+            <p>Zmiany pytań, logiki, tytułu, wyglądu i języków są w kopii roboczej. Respondenci widzą ostatnią opublikowaną wersję.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {canWrite ? (
+                <>
+                  <Button onClick={publish} disabled={pending !== ""}>
+                    {pending === "publish" ? "Publikowanie…" : "Opublikuj"}
+                  </Button>
+                  <Button variant="secondary" onClick={discard} disabled={pending !== ""}>
+                    {pending === "discard" ? "Odrzucanie…" : "Odrzuć"}
+                  </Button>
+                </>
+              ) : null}
+              {previewUrl ? (
+                <a className={buttonClass("secondary")} href={previewUrl} target="_blank" rel="noreferrer">
+                  Otwórz podgląd
+                </a>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+        {message ? <div className={dirty ? "mt-3" : ""}><Notice>{message}</Notice></div> : null}
+      </section>
+    </div>
   );
 }

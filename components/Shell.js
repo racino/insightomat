@@ -433,7 +433,9 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
             onChange={resizeContent}
           />
         ) : null}
-        <main className="min-h-0 w-full flex-1 overflow-auto px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="min-h-0 w-full flex-1 overflow-auto">
+          <div className="px-4 py-6 md:px-8 md:py-8">{children}</div>
+        </main>
       </div>
     </div>
   );
