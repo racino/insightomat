@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { api, Button, Notice } from "@/components/ui";
+import { languageName } from "@/lib/i18n";
 import { formatDate, typeLabel } from "@/lib/labels";
 import { cardClass } from "@/lib/styles";
 import { useServerSync } from "@/components/sync";
@@ -119,6 +120,7 @@ export function ResultsView({ surveyId, summary, responses, total, limited, aiSu
               <summary className="cursor-pointer text-sm font-medium">
                 {formatDate(response.completedAt)} · {response.collectorName}
                 {response.recipientEmail ? ` · ${response.recipientEmail}` : ""}
+                {response.locale ? ` · ${languageName(response.locale)}` : ""}
               </summary>
               {Object.keys(response.params || {}).length ? (
                 <dl className="mt-3 space-y-2 border-b border-line pb-3">

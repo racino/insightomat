@@ -1,9 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { chromeText, interpolate } from "@/lib/i18n";
 import { maxDiffDesign } from "@/lib/maxdiff";
 
-export function QuestionInput({ question, value, onChange, error, primary }) {
+function polish(key, vars) {
+  return interpolate(chromeText(key), vars);
+}
+
+export function QuestionInput({ question, value, onChange, error, primary, t = polish }) {
   const choice = (selected) => ({
     borderColor: selected ? primary : "color-mix(in srgb, currentColor 16%, transparent)",
     background: selected ? `color-mix(in srgb, ${primary} 10%, transparent)` : "transparent",
@@ -50,7 +55,7 @@ export function QuestionInput({ question, value, onChange, error, primary }) {
           value={value || ""}
           onChange={(event) => onChange(event.target.value)}
         >
-          <option value="">Wybierz</option>
+          <option value="">{t("chrome.choose")}</option>
           {(question.options || []).map((option) => (
             <option key={option.id} value={option.id}>
               {option.label}
@@ -101,8 +106,8 @@ export function QuestionInput({ question, value, onChange, error, primary }) {
           </div>
           {question.type === "nps" ? (
             <div className="mt-2 flex justify-between text-xs opacity-70">
-              <span>Wcale nie polecam</span>
-              <span>Zdecydowanie polecam</span>
+              <span>{t("chrome.nps_low")}</span>
+              <span>{t("chrome.nps_high")}</span>
             </div>
           ) : null}
         </div>
@@ -143,7 +148,7 @@ export function QuestionInput({ question, value, onChange, error, primary }) {
       ) : null}
 
       {question.type === "maxdiff" ? (
-        <MaxDiffInput question={question} value={value} onChange={onChange} choice={choice} />
+        <MaxDiffInput question={question} value={value} onChange={onChange} choice={choice} t={t} />
       ) : null}
 
       {question.type === "ranking" ? (
@@ -158,10 +163,10 @@ export function QuestionInput({ question, value, onChange, error, primary }) {
                 </span>
                 <span className="flex gap-1">
                   <button type="button" className="rounded-md px-2 py-1 text-xs" onClick={() => onChange(moveItem(list, index, -1))} disabled={index === 0}>
-                    Wyżej
+                    {t("chrome.rank_up")}
                   </button>
                   <button type="button" className="rounded-md px-2 py-1 text-xs" onClick={() => onChange(moveItem(list, index, 1))} disabled={index === list.length - 1}>
-                    Niżej
+                    {t("chrome.rank_down")}
                   </button>
                 </span>
               </li>
@@ -175,7 +180,7 @@ export function QuestionInput({ question, value, onChange, error, primary }) {
   );
 }
 
-function MaxDiffInput({ question, value, onChange, choice }) {
+function MaxDiffInput({ question, value, onChange, choice, t }) {
   const { sets } = maxDiffDesign(question);
   const [index, setIndex] = useState(0);
   const safeIndex = Math.min(index, Math.max(0, sets.length - 1));
@@ -195,12 +200,12 @@ function MaxDiffInput({ question, value, onChange, choice }) {
     onChange(next);
   }
 
-  if (!sets.length) return <p className="text-sm opacity-75">Dodaj przynajmniej trzy cechy.</p>;
+  if (!sets.length) return <p className="text-sm opacity-75">{t("chrome.maxdiff_empty")}</p>;
 
   return (
     <div className="space-y-3">
-      <p className="text-sm font-medium">Zestaw {safeIndex + 1} z {sets.length}</p>
-      <p className="text-sm opacity-75">Wskaż najważniejszą i najmniej ważną cechę.</p>
+      <p className="text-sm font-medium">{t("chrome.maxdiff_set", { current: safeIndex + 1, total: sets.length })}</p>
+      <p className="text-sm opacity-75">{t("chrome.maxdiff_hint")}</p>
       <div className="space-y-2">
         {currentSet.map((id) => {
           const option = options.find((item) => item.id === id);
@@ -213,11 +218,11 @@ function MaxDiffInput({ question, value, onChange, choice }) {
               <div className="mt-2 flex flex-wrap gap-4">
                 <label className="flex cursor-pointer items-center gap-2">
                   <input type="radio" name={`${question.id}-${safeIndex}-best`} checked={best} onChange={() => pick("best", id)} />
-                  Najważniejsze
+                  {t("chrome.maxdiff_best")}
                 </label>
                 <label className="flex cursor-pointer items-center gap-2">
                   <input type="radio" name={`${question.id}-${safeIndex}-worst`} checked={worst} onChange={() => pick("worst", id)} />
-                  Najmniej ważne
+                  {t("chrome.maxdiff_worst")}
                 </label>
               </div>
             </div>
@@ -232,7 +237,7 @@ function MaxDiffInput({ question, value, onChange, choice }) {
           onClick={() => setIndex(safeIndex - 1)}
           disabled={safeIndex === 0}
         >
-          Poprzedni zestaw
+          {t("chrome.maxdiff_prev")}
         </button>
         <button
           type="button"
@@ -241,7 +246,7 @@ function MaxDiffInput({ question, value, onChange, choice }) {
           onClick={() => setIndex(safeIndex + 1)}
           disabled={safeIndex >= sets.length - 1}
         >
-          Następny zestaw
+          {t("chrome.maxdiff_next")}
         </button>
       </div>
     </div>

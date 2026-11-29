@@ -7,7 +7,7 @@ export async function POST(request, { params }) {
   const { slug } = await params;
   const body = await readJson(request);
   try {
-    const result = await checkCollectorPassword(slug, body.password);
+    const result = await checkCollectorPassword(slug, body.password, body.locale);
     if (result.error) return fail(result.error, result.status || 400);
     const jar = await cookies();
     jar.set(unlockCookieName(slug), await signUnlock(slug), {

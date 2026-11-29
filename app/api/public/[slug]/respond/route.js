@@ -17,6 +17,7 @@ export async function POST(request, { params }) {
       path: body.path,
       startedAt: body.startedAt,
       params: body.params,
+      locale: body.locale,
     });
     if (result.error) return fail(result.error, result.status || 400);
     return ok({ ok: true });

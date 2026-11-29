@@ -9,8 +9,8 @@ function model(name, schema) {
   if (existing && process.env.NODE_ENV !== "production") {
     const smtpPass = existing.schema.path("smtp.passEnc");
     const stale =
-      (name === "SurveyResponse" && !existing.schema.path("params")) ||
-      (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key"))) ||
+      (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale"))) ||
+      (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n"))) ||
       (name === "SurveyRevision" && !existing.schema.path("contentHash")) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false)) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
@@ -90,6 +90,11 @@ const surveySchema = new Schema(
     },
     draftPreviewToken: { type: String },
     publishedRevisionId: { type: Schema.Types.ObjectId, default: null },
+    i18n: {
+      source: { type: String, default: "pl" },
+      locales: { type: [String], default: () => ["pl"] },
+      translations: { type: Schema.Types.Mixed, default: () => ({}) },
+    },
   },
   { timestamps: true }
 );
@@ -160,6 +165,7 @@ const responseSchema = new Schema(
     startedAt: { type: Date, required: true },
     completedAt: { type: Date, required: true },
     durationMs: { type: Number, default: 0 },
+    locale: { type: String, default: "" },
     status: { type: String, default: "completed" },
   },
   { timestamps: true }
