@@ -10,7 +10,10 @@ function model(name, schema) {
     const smtpPass = existing.schema.path("smtp.passEnc");
     const collectorType = existing.schema.path("type");
     const stale =
-      (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale"))) ||
+      (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale") || !existing.schema.path("attributes"))) ||
+      (name === "Recipient" && (!existing.schema.path("searchTokens") || !existing.schema.path("contactId") || !existing.schema.path("reminderCount"))) ||
+      (name === "Contact" && !existing.schema.path("searchTokens")) ||
+      (name === "AttributeKey" && !existing.schema.path("key")) ||
       (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n"))) ||
       (name === "SurveyRevision" && (!existing.schema.path("contentHash") || !existing.schema.path("i18n") || !existing.schema.path("logo"))) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false || !existing.schema.path("activeBranchImportId"))) ||
@@ -161,10 +164,20 @@ const recipientSchema = new Schema(
     sentAt: { type: Date, default: null },
     openedAt: { type: Date, default: null },
     completedAt: { type: Date, default: null },
+    contactId: { type: Schema.Types.ObjectId, ref: "Contact", default: null },
+    attributes: { type: Schema.Types.Mixed, default: () => ({}) },
+    searchTokens: { type: [String], default: [] },
+    reminderCount: { type: Number, default: 0 },
+    lastRemindedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 recipientSchema.index({ collectorId: 1, email: 1 }, { unique: true });
+recipientSchema.index({ collectorId: 1, status: 1, email: 1 });
+recipientSchema.index({ collectorId: 1, searchTokens: 1 });
+recipientSchema.index({ collectorId: 1, status: 1, lastRemindedAt: 1 });
+recipientSchema.index({ teamId: 1, email: 1 });
+recipientSchema.index({ surveyId: 1, status: 1 });
 
 const responseSchema = new Schema(
   {
@@ -173,6 +186,7 @@ const responseSchema = new Schema(
     collectorId: { type: Schema.Types.ObjectId, ref: "Collector", required: true },
     recipientId: { type: Schema.Types.ObjectId, ref: "Recipient", default: null },
     recipientEmail: { type: String, default: "" },
+    attributes: { type: Schema.Types.Mixed, default: () => ({}) },
     answers: { type: Schema.Types.Mixed, default: [] },
     params: { type: Schema.Types.Mixed, default: () => ({}) },
     path: { type: Schema.Types.Mixed, default: [] },
@@ -228,6 +242,27 @@ const branchImportSchema = new Schema(
 );
 branchImportSchema.index({ teamId: 1, number: 1 }, { unique: true });
 
+const contactSchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    attributes: { type: Schema.Types.Mixed, default: () => ({}) },
+    searchTokens: { type: [String], default: [] },
+  },
+  { timestamps: true }
+);
+contactSchema.index({ teamId: 1, email: 1 }, { unique: true });
+contactSchema.index({ teamId: 1, searchTokens: 1 });
+
+const attributeKeySchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    key: { type: String, required: true, trim: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+attributeKeySchema.index({ teamId: 1, key: 1 }, { unique: true });
+
 export const User = model("User", userSchema);
 export const Team = model("Team", teamSchema);
 export const Membership = model("Membership", membershipSchema);
@@ -241,3 +276,5 @@ export const SurveyResponse = model("SurveyResponse", responseSchema);
 export const ApiKey = model("ApiKey", apiKeySchema);
 export const UsageDay = model("UsageDay", usageDaySchema);
 export const BranchImport = model("BranchImport", branchImportSchema);
+export const Contact = model("Contact", contactSchema);
+export const AttributeKey = model("AttributeKey", attributeKeySchema);

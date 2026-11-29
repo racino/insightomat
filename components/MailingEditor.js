@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AttributeTags } from "@/components/AttributeTags";
 import { api, Button, Notice, TextArea, TextField } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { escapeHtml } from "@/lib/text";
@@ -75,7 +76,7 @@ function fileBase64(file) {
   });
 }
 
-export function MailingEditor({ surveyId, surveyTitle, collector, canWrite }) {
+export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attributeKeys = [] }) {
   const router = useRouter();
   const hostRef = useRef(null);
   const editorRef = useRef(null);
@@ -267,6 +268,7 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite }) {
     return (
       <div className="space-y-3">
         <p className="text-sm"><span className="font-medium">Temat. </span>{collector.emailSubjectDraft}</p>
+        <AttributeTags keys={attributeKeys} />
         {unpublished ? <Notice tone="info">Jest nieopublikowany szkic. Wysłana zostanie ostatnia opublikowana wersja.</Notice> : null}
         <iframe title="Podgląd mailingu" sandbox="" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(collector.emailHtmlDraft, surveyTitle, collector.url)} />
       </div>
@@ -281,6 +283,7 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite }) {
       {unpublished ? <Notice tone="info">Szkic nie jest jeszcze wysyłany. Odbiorcy dostaną ostatnią opublikowaną wersję.</Notice> : null}
       <TextField label="Temat szkicu" maxLength={200} value={subject} disabled={Boolean(busy)} onChange={(event) => setSubject(event.target.value)} />
       <p className="text-xs text-muted">Zostaw {"{{ankieta}}"} oraz link {"{{link}}"}. Publikacja bez {"{{link}}"} nie przejdzie. Wysyłka używa opublikowanej wersji.</p>
+      <AttributeTags keys={attributeKeys} />
       <div className="flex gap-1 overflow-auto border-b border-line">
         {TABS.map((item) => (
           <button

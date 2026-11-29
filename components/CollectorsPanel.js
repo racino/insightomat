@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CountPill } from "@/components/brand";
 import { MailingEditor } from "@/components/MailingEditor";
+import { RecipientList } from "@/components/RecipientList";
 import { api, Button, CopyButton, Notice, SelectField, TextArea, TextField } from "@/components/ui";
-import { COLLECTOR_LABELS, RECIPIENT_LABELS, formatDate } from "@/lib/labels";
+import { COLLECTOR_LABELS } from "@/lib/labels";
 import { cardClass, fieldClass } from "@/lib/styles";
 import { useServerSync } from "@/components/sync";
 import { widgetCalls, widgetSnippet } from "@/lib/widget";
@@ -41,10 +42,9 @@ function settingsOf(collector) {
   return body;
 }
 
-export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady }) {
+export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady, attributeKeys = [], accountEmail = "" }) {
   const router = useRouter();
   const [items, setItems] = useState(collectors);
-  const [emails, setEmails] = useState({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -278,49 +278,8 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
             ) : null}
             {collector.type === "email" ? (
               <div className="mt-4 space-y-3">
-                <MailingEditor surveyId={surveyId} surveyTitle={surveyTitle} collector={collector} canWrite={canWrite} />
-                {canWrite ? (
-                  <div className="space-y-2">
-                    <TextArea label="Odbiorcy, jeden adres w wierszu" rows={4} value={emails[collector.id] || ""} onChange={(event) => setEmails((current) => ({ ...current, [collector.id]: event.target.value }))} />
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        variant="secondary"
-                        icon="plus"
-                        disabled={Boolean(busy)}
-                        onClick={async () => {
-                          const data = await mutate(`${collector.id}-add`, `/api/surveys/${surveyId}/collectors/${collector.id}/recipients`, {
-                            method: "POST",
-                            body: { emails: emails[collector.id] || "" },
-                          });
-                          if (data) setEmails((current) => ({ ...current, [collector.id]: "" }));
-                        }}
-                      >
-                        Dodaj adresy
-                      </Button>
-                      <Button
-                        icon="send"
-                        disabled={Boolean(busy)}
-                        onClick={async () => {
-                          const data = await mutate(`${collector.id}-send`, `/api/surveys/${surveyId}/collectors/${collector.id}/send`, { method: "POST", body: {} });
-                          if (!data) return;
-                          const failed = (data.failed || []).map((item) => `${item.email}: ${item.error}`).join(" ");
-                          setMessage(`Wysłano ${data.sent}.${data.remaining ? ` Pozostało ${data.remaining}.` : ""} ${failed}`.trim());
-                        }}
-                      >
-                        Wyślij oczekujące
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-                <ul className="divide-y divide-line">
-                  {collector.recipients.length ? collector.recipients.map((recipient) => (
-                    <li key={recipient.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                      <span>{recipient.email}</span>
-                      <span className="text-muted">{RECIPIENT_LABELS[recipient.status]}{recipient.sentAt ? ` · ${formatDate(recipient.sentAt)}` : ""}</span>
-                      {recipient.url ? <CopyButton value={recipient.url} label="Kopiuj link" /> : null}
-                    </li>
-                  )) : <li className="py-2 text-sm text-muted">Brak odbiorców.</li>}
-                </ul>
+                <MailingEditor surveyId={surveyId} surveyTitle={surveyTitle} collector={collector} canWrite={canWrite} attributeKeys={attributeKeys} />
+                <RecipientList surveyId={surveyId} collectorId={collector.id} attributeKeys={attributeKeys} canWrite={canWrite} accountEmail={accountEmail} onChanged={() => router.refresh()} />
               </div>
             ) : null}
             {canWrite ? (

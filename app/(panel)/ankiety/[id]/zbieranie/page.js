@@ -4,6 +4,7 @@ import { SurveyHeader } from "@/components/SurveyHeader";
 import { getSession } from "@/lib/auth";
 import { mailConfigured } from "@/lib/config";
 import { connectDb } from "@/lib/db";
+import { listAttributeKeys } from "@/lib/contacts";
 import { loadWorkspace } from "@/lib/repo";
 import { noticeClass } from "@/lib/styles";
 import { Team } from "@/models";
@@ -16,9 +17,10 @@ export default async function CollectPage({ params }) {
   if (!ctx) redirect("/logowanie");
   const canWrite = ctx.role !== "viewer";
   await connectDb();
-  const [workspace, team] = await Promise.all([
+  const [workspace, team, attributeKeys] = await Promise.all([
     loadWorkspace(ctx.teamId, id, canWrite, canWrite),
     Team.findById(ctx.teamId).select("smtp").lean(),
+    listAttributeKeys(ctx.teamId),
   ]);
   if (!workspace) return null;
   return (
@@ -29,7 +31,7 @@ export default async function CollectPage({ params }) {
           Zbieranie jest wyłączone. Odbiorcy zobaczą ankietę, gdy je włączysz.
         </p>
       ) : null}
-      <CollectorsPanel surveyId={id} surveyTitle={workspace.survey.title} collectors={workspace.collectors} canWrite={canWrite} mailReady={mailConfigured(team)} />
+      <CollectorsPanel surveyId={id} surveyTitle={workspace.survey.title} collectors={workspace.collectors} canWrite={canWrite} mailReady={mailConfigured(team)} attributeKeys={attributeKeys} accountEmail={ctx.user.email} />
     </div>
   );
 }

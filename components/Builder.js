@@ -9,6 +9,7 @@ import { QuestionTypePicker } from "@/components/QuestionTypePicker";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { WhyPanel } from "@/components/WhyPanel";
 import { Icon } from "@/components/icons";
+import { AttributeTags } from "@/components/AttributeTags";
 import { api, Button } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { BRANCH_LABEL_PARTS, branchLabel, labelPartsOf } from "@/lib/branchList";
@@ -301,7 +302,7 @@ function editorPages(survey, canWrite) {
   return { pages, inserted: pages[0]?.questions?.[0]?.id !== source[0]?.questions?.[0]?.id };
 }
 
-export function Builder({ survey, canWrite, branches = [] }) {
+export function Builder({ survey, canWrite, branches = [], attributeKeys = [] }) {
   const boot = useRef(null);
   if (!boot.current) boot.current = editorPages(survey, canWrite);
   const [pages, setPages] = useState(boot.current.pages);
@@ -861,6 +862,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
           <>
           <section className="rounded-2xl border border-line bg-card p-5">
             <div className="space-y-3">
+              <AttributeTags keys={attributeKeys} />
               {question.type === "html" ? (
                 <HtmlSourceEditor key={question.id} settings={question.settings} disabled={!canWrite} onChange={(settings) => updateQuestion(question.id, { settings })} />
               ) : question.type === "text" ? (
