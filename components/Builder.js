@@ -34,6 +34,70 @@ function swap(list, index, direction) {
   return next;
 }
 
+const nudgeClass =
+  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm text-muted transition hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-40";
+
+function questionMoveState(pages, pageId, questionId) {
+  const pageIndex = pages.findIndex((item) => item.id === pageId);
+  const page = pages[pageIndex];
+  const questionIndex = page?.questions?.findIndex((item) => item.id === questionId) ?? -1;
+  if (!page || questionIndex < 0) return null;
+  const atTop = questionIndex === 0;
+  const atBottom = questionIndex === page.questions.length - 1;
+  const hasPrev = pageIndex > 0;
+  const hasNext = pageIndex < pages.length - 1;
+  return {
+    canUp: !atTop || hasPrev,
+    canDown: !atBottom || hasNext,
+    upLabel: atTop && hasPrev ? "Na poprzednią stronę" : "Wyżej",
+    downLabel: atBottom && hasNext ? "Na następną stronę" : "Niżej",
+    upAria: atTop && hasPrev ? "Przenieś pytanie na poprzednią stronę" : "Przesuń pytanie wyżej",
+    downAria: atBottom && hasNext ? "Przenieś pytanie na następną stronę" : "Przesuń pytanie niżej",
+  };
+}
+
+function moveQuestionTo(pages, questionId, targetPageId, targetIndex) {
+  const sourcePageIndex = pages.findIndex((page) => page.questions.some((entry) => entry.id === questionId));
+  if (sourcePageIndex < 0) return pages;
+  const targetPageIndex = pages.findIndex((page) => page.id === targetPageId);
+  if (targetPageIndex < 0) return pages;
+  const sourceIndex = pages[sourcePageIndex].questions.findIndex((entry) => entry.id === questionId);
+  if (sourcePageIndex === targetPageIndex && (targetIndex === sourceIndex || targetIndex === sourceIndex + 1)) return pages;
+
+  const question = pages[sourcePageIndex].questions[sourceIndex];
+  const insertAt = sourcePageIndex === targetPageIndex && sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
+  const next = pages.map((page, index) => {
+    if (index !== sourcePageIndex && index !== targetPageIndex) return page;
+    const questions = page.questions.filter((entry) => entry.id !== questionId);
+    if (index === targetPageIndex) questions.splice(Math.max(0, Math.min(insertAt, questions.length)), 0, question);
+    return { ...page, questions };
+  });
+  const kept = next.filter((page) => page.questions.length > 0);
+  return kept.length ? kept : pages;
+}
+
+function dropIndex(container, clientY) {
+  const rows = container.querySelectorAll("[data-question-id]");
+  for (let index = 0; index < rows.length; index += 1) {
+    const rect = rows[index].getBoundingClientRect();
+    if (clientY < rect.top + rect.height / 2) return index;
+  }
+  return rows.length;
+}
+
+function GripIcon() {
+  return (
+    <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" className="shrink-0">
+      <circle cx="2" cy="2.5" r="1.15" fill="currentColor" />
+      <circle cx="8" cy="2.5" r="1.15" fill="currentColor" />
+      <circle cx="2" cy="8" r="1.15" fill="currentColor" />
+      <circle cx="8" cy="8" r="1.15" fill="currentColor" />
+      <circle cx="2" cy="13.5" r="1.15" fill="currentColor" />
+      <circle cx="8" cy="13.5" r="1.15" fill="currentColor" />
+    </svg>
+  );
+}
+
 function ItemEditor({ items, onChange, addLabel, min = 2, disabled = false }) {
   return (
     <div className="space-y-2">
@@ -85,7 +149,12 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
   const [suggestion, setSuggestion] = useState(null);
   const [aiError, setAiError] = useState("");
   const [aiPending, setAiPending] = useState(false);
+  const [dragId, setDragId] = useState("");
+  const [dropAt, setDropAt] = useState(null);
   const skipSave = useRef(true);
+  const pagesRef = useRef(pages);
+  const dragRef = useRef("");
+  pagesRef.current = pages;
   const page = pages.find((item) => item.id === pageId) || pages[0];
   const question = page?.questions?.find((item) => item.id === questionId) || page?.questions?.[0];
 
@@ -164,7 +233,79 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
     updateQuestion(current.id, next);
   }
 
+  function placeQuestion(questionId, targetPageId, targetIndex) {
+    const next = moveQuestionTo(pagesRef.current, questionId, targetPageId, targetIndex);
+    pagesRef.current = next;
+    const host = next.find((item) => item.questions.some((entry) => entry.id === questionId));
+    setPages(next);
+    if (host) setPageId(host.id);
+    setQuestionId(questionId);
+  }
+
+  function shiftQuestion(questionId, direction) {
+    const current = pagesRef.current;
+    const pageIndex = current.findIndex((item) => item.questions.some((entry) => entry.id === questionId));
+    if (pageIndex < 0) return;
+    const source = current[pageIndex];
+    const questionIndex = source.questions.findIndex((entry) => entry.id === questionId);
+    if (direction < 0 && questionIndex > 0) {
+      placeQuestion(questionId, source.id, questionIndex - 1);
+      return;
+    }
+    if (direction > 0 && questionIndex < source.questions.length - 1) {
+      placeQuestion(questionId, source.id, questionIndex + 2);
+      return;
+    }
+    const other = current[pageIndex + direction];
+    if (!other) return;
+    placeQuestion(questionId, other.id, direction < 0 ? other.questions.length : 0);
+  }
+
+  function beginQuestionDrag(event, pageIdToSelect, questionId) {
+    if (event.target instanceof Element && event.target.closest("[data-nudge]")) {
+      event.preventDefault();
+      return;
+    }
+    dragRef.current = questionId;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", questionId);
+    requestAnimationFrame(() => {
+      if (dragRef.current !== questionId) return;
+      setDragId(questionId);
+      setPageId(pageIdToSelect);
+      setQuestionId(questionId);
+    });
+  }
+
+  function endQuestionDrag() {
+    dragRef.current = "";
+    setDragId("");
+    setDropAt(null);
+  }
+
+  function onPageDragOver(event) {
+    if (!dragRef.current) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const targetPageId = event.currentTarget.getAttribute("data-page-id");
+    if (!targetPageId) return;
+    const index = dropIndex(event.currentTarget, event.clientY);
+    setDropAt((current) => (current && current.pageId === targetPageId && current.index === index ? current : { pageId: targetPageId, index }));
+  }
+
+  function onPageDrop(event) {
+    event.preventDefault();
+    const questionId = event.dataTransfer.getData("text/plain") || dragRef.current;
+    const targetPageId = event.currentTarget.getAttribute("data-page-id");
+    if (!questionId || !targetPageId) return;
+    placeQuestion(questionId, targetPageId, dropIndex(event.currentTarget, event.clientY));
+    dragRef.current = "";
+    setDragId("");
+    setDropAt(null);
+  }
+
   const liveSurvey = { ...survey, pages };
+  const move = page && question ? questionMoveState(pages, page.id, question.id) : null;
 
   if (preview) {
     return (
@@ -197,35 +338,68 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
         <aside className="rounded-2xl border border-line bg-card p-3">
           <div className="space-y-3">
             {pages.map((item, index) => (
-              <div key={item.id} className={`rounded-xl p-2 ${item.id === page?.id ? "bg-paper" : ""}`}>
+              <div
+                key={item.id}
+                data-page-id={item.id}
+                className={`rounded-xl p-2 ${item.id === page?.id ? "bg-paper" : ""} ${dragId && dropAt?.pageId === item.id ? "ring-1 ring-accent" : ""}`}
+                onDragOver={canWrite ? onPageDragOver : undefined}
+                onDrop={canWrite ? onPageDrop : undefined}
+              >
                 <div className="flex gap-1">
                   <button type="button" className="min-w-0 flex-1 truncate px-1 text-left text-sm font-medium" onClick={() => { setPageId(item.id); setQuestionId(item.questions[0]?.id || ""); }}>
                     {item.title || `Strona ${index + 1}`}
                   </button>
                   {canWrite ? (
                     <>
-                      <Button variant="ghost" aria-label="Przesuń stronę wyżej" disabled={index === 0} onClick={() => setPages(swap(pages, index, -1))}>↑</Button>
-                      <Button variant="ghost" aria-label="Przesuń stronę niżej" disabled={index === pages.length - 1} onClick={() => setPages(swap(pages, index, 1))}>↓</Button>
+                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę wyżej" disabled={index === 0} onClick={() => setPages(swap(pages, index, -1))}>↑</button>
+                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę niżej" disabled={index === pages.length - 1} onClick={() => setPages(swap(pages, index, 1))}>↓</button>
                     </>
                   ) : null}
                 </div>
                 <div className="mt-2 space-y-1">
-                  {item.questions.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      onClick={() => { setPageId(item.id); setQuestionId(entry.id); }}
-                      className={`block w-full rounded-lg px-2 py-1.5 text-left text-sm ${entry.id === question?.id ? "bg-accent-soft text-ink" : "text-muted hover:bg-paper"}`}
-                    >
-                      <span className="block truncate">{entry.title || "Pytanie"}</span>
-                      <span className="text-xs opacity-70">{typeLabel(entry.type)}</span>
-                    </button>
-                  ))}
+                  {item.questions.map((entry, questionIndex) => {
+                    const shift = questionMoveState(pages, item.id, entry.id);
+                    const selected = entry.id === question?.id;
+                    const markBefore = dragId && dropAt?.pageId === item.id && dropAt.index === questionIndex;
+                    const markAfter = dragId && dropAt?.pageId === item.id && dropAt.index === item.questions.length && questionIndex === item.questions.length - 1;
+                    return (
+                      <div
+                        key={entry.id}
+                        data-question-id={entry.id}
+                        draggable={canWrite}
+                        onDragStart={canWrite ? (event) => beginQuestionDrag(event, item.id, entry.id) : undefined}
+                        onDragEnd={canWrite ? endQuestionDrag : undefined}
+                        className={`flex items-center gap-0.5 rounded-lg ${canWrite ? "cursor-grab active:cursor-grabbing" : ""} ${selected ? "bg-accent-soft text-ink" : "text-muted hover:bg-paper"} ${dragId === entry.id ? "opacity-40" : ""} ${markBefore ? "shadow-[inset_0_2px_0_0_#5d16cd]" : ""} ${markAfter ? "shadow-[inset_0_-2px_0_0_#5d16cd]" : ""}`}
+                      >
+                          {canWrite ? (
+                            <span aria-hidden="true" className="flex h-8 w-5 shrink-0 items-center justify-center">
+                              <GripIcon />
+                            </span>
+                          ) : null}
+                          <button
+                            type="button"
+                            draggable={canWrite}
+                            onDragStart={canWrite ? (event) => beginQuestionDrag(event, item.id, entry.id) : undefined}
+                            onDragEnd={canWrite ? endQuestionDrag : undefined}
+                            onClick={() => { setPageId(item.id); setQuestionId(entry.id); }}
+                            className="min-w-0 flex-1 cursor-grab rounded-lg px-1 py-1.5 text-left text-sm active:cursor-grabbing"
+                          >
+                            <span className="block truncate">{entry.title || "Pytanie"}</span>
+                            <span className="block truncate text-xs opacity-70">{typeLabel(entry.type)}</span>
+                          </button>
+                          {canWrite && shift ? (
+                            <>
+                              <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.upAria} disabled={!shift.canUp} onClick={() => shiftQuestion(entry.id, -1)}>↑</button>
+                              <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.downAria} disabled={!shift.canDown} onClick={() => shiftQuestion(entry.id, 1)}>↓</button>
+                            </>
+                          ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
                 {canWrite ? (
                   <Button
-                    variant="ghost"
-                    className="mt-1"
+                    className="mt-1 w-full"
                     onClick={() => {
                       const created = blankQuestion("single");
                       updatePage(item.id, { questions: [...item.questions, created] });
@@ -302,32 +476,46 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                   </div>
                 </div>
               ) : null}
-              {canWrite && page.questions.length > 1 ? (
-                <Button
-                  variant="danger"
-                  onClick={() => {
-                    if (!window.confirm("Usunąć to pytanie?")) return;
-                    const questions = page.questions.filter((entry) => entry.id !== question.id);
-                    updatePage(page.id, { questions });
-                    setQuestionId(questions[0].id);
-                  }}
-                >
-                  Usuń pytanie
-                </Button>
-              ) : null}
-              {canWrite && pages.length > 1 ? (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    if (!window.confirm("Usunąć tę stronę razem z pytaniami?")) return;
-                    const nextPages = pages.filter((item) => item.id !== page.id);
-                    setPages(nextPages);
-                    setPageId(nextPages[0].id);
-                    setQuestionId(nextPages[0].questions[0].id);
-                  }}
-                >
-                  Usuń stronę
-                </Button>
+              {canWrite ? (
+                <div className="flex flex-wrap gap-2">
+                  {move ? (
+                    <>
+                      <Button variant="secondary" aria-label={move.upAria} disabled={!move.canUp} onClick={() => shiftQuestion(question.id, -1)}>
+                        {move.upLabel}
+                      </Button>
+                      <Button variant="secondary" aria-label={move.downAria} disabled={!move.canDown} onClick={() => shiftQuestion(question.id, 1)}>
+                        {move.downLabel}
+                      </Button>
+                    </>
+                  ) : null}
+                  {page.questions.length > 1 ? (
+                    <Button
+                      variant="danger"
+                      onClick={() => {
+                        if (!window.confirm("Usunąć to pytanie?")) return;
+                        const questions = page.questions.filter((entry) => entry.id !== question.id);
+                        updatePage(page.id, { questions });
+                        setQuestionId(questions[0].id);
+                      }}
+                    >
+                      Usuń pytanie
+                    </Button>
+                  ) : null}
+                  {pages.length > 1 ? (
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        if (!window.confirm("Usunąć tę stronę razem z pytaniami?")) return;
+                        const nextPages = pages.filter((item) => item.id !== page.id);
+                        setPages(nextPages);
+                        setPageId(nextPages[0].id);
+                        setQuestionId(nextPages[0].questions[0].id);
+                      }}
+                    >
+                      Usuń stronę
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           </section>
