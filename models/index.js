@@ -8,13 +8,15 @@ function model(name, schema) {
   // W dev mongoose zostawia pierwszy model. Bez podmiany nowe pola nie zapisują się do restartu serwera.
   if (existing && process.env.NODE_ENV !== "production") {
     const smtpPass = existing.schema.path("smtp.passEnc");
+    const collectorType = existing.schema.path("type");
     const stale =
       (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale"))) ||
       (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n"))) ||
       (name === "SurveyRevision" && (!existing.schema.path("contentHash") || !existing.schema.path("i18n") || !existing.schema.path("logo"))) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false)) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
-      (name === "UsageDay" && !existing.schema.path("apiOperations"));
+      (name === "UsageDay" && !existing.schema.path("apiOperations")) ||
+      (name === "Collector" && (!existing.schema.path("widget") || !collectorType?.enumValues?.includes("widget")));
     if (stale) mongoose.deleteModel(name);
   }
   return mongoose.models[name] || mongoose.model(name, schema);
@@ -125,7 +127,7 @@ const collectorSchema = new Schema(
   {
     surveyId: { type: Schema.Types.ObjectId, ref: "Survey", required: true, index: true },
     teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
-    type: { type: String, enum: ["link", "email", "embed"], required: true },
+    type: { type: String, enum: ["link", "email", "embed", "widget"], required: true },
     name: { type: String, required: true },
     slug: { type: String, required: true, unique: true },
     status: { type: String, enum: ["active", "closed"], default: "active" },
@@ -138,6 +140,7 @@ const collectorSchema = new Schema(
     emailSubjectDraft: { type: String, default: "" },
     emailHtmlDraft: { type: String, default: "" },
     emailDesignDraft: { type: String, default: "" },
+    widget: { type: Schema.Types.Mixed },
   },
   { timestamps: true }
 );

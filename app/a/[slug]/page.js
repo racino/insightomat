@@ -15,6 +15,7 @@ export default async function PublicSurveyPage({ params, searchParams }) {
   const recipient = Array.isArray(query.r) ? query.r[0] : query.r || "";
   const requestedLang = Array.isArray(query.lang) ? query.lang[0] : query.lang || "";
   const queryParams = captureQueryParams(query);
+  const embedded = (Array.isArray(query.embed) ? query.embed[0] : query.embed) === "1";
   const jar = await cookies();
   const headerStore = await headers();
   let state;
@@ -54,6 +55,7 @@ export default async function PublicSurveyPage({ params, searchParams }) {
     hasLogo: state.hasLogo,
     logoFileUrl: state.logoFileUrl,
     logoVersion: state.logoVersion,
+    embedded,
   };
   if (state.state === "closed") return <ClosedSurvey {...chrome} reasonCode={state.reasonCode} />;
   if (state.state === "password") return <PasswordGate {...chrome} />;
@@ -65,6 +67,7 @@ export default async function PublicSurveyPage({ params, searchParams }) {
       recipientToken={state.recipientToken}
       queryParams={queryParams}
       initialLocale={initialLocale}
+      embedded={embedded}
     />
   );
 }

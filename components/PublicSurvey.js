@@ -7,7 +7,7 @@ import { ThemedFrame } from "@/components/ThemedFrame";
 import { rememberLocale, translator } from "@/lib/i18n";
 import { buttonInk, resolveTheme } from "@/lib/theme";
 
-export function PasswordGate({ slug, theme, title, i18n, initialLocale = "", hasLogo = false, logoFileUrl = "", logoVersion = 0 }) {
+export function PasswordGate({ slug, theme, title, i18n, initialLocale = "", hasLogo = false, logoFileUrl = "", logoVersion = 0, embedded = false }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -42,7 +42,7 @@ export function PasswordGate({ slug, theme, title, i18n, initialLocale = "", has
   }
 
   return (
-    <ThemedFrame theme={theme}>
+    <ThemedFrame theme={theme} embedded={embedded}>
       <LanguageSwitch locales={copy.locales} locale={copy.locale} label={copy.t("chrome.language")} primary={colors.primary} ink={ink} onChange={choose} />
       {logo}
       <h1 className="text-2xl font-semibold tracking-tight">{copy.field("survey.title", title)}</h1>
@@ -66,13 +66,13 @@ export function PasswordGate({ slug, theme, title, i18n, initialLocale = "", has
   );
 }
 
-export function ClosedSurvey({ theme, title, reasonCode, i18n, initialLocale = "", slug = "", hasLogo = false, logoFileUrl = "", logoVersion = 0 }) {
+export function ClosedSurvey({ theme, title, reasonCode, i18n, initialLocale = "", slug = "", hasLogo = false, logoFileUrl = "", logoVersion = 0, embedded = false }) {
   const [locale, setLocale] = useState(initialLocale || i18n?.source || "pl");
   const copy = translator(i18n, locale);
   const colors = resolveTheme(theme);
   const ink = buttonInk(colors.primary);
   return (
-    <ThemedFrame theme={theme}>
+    <ThemedFrame theme={theme} embedded={embedded}>
       <LanguageSwitch
         locales={copy.locales}
         locale={copy.locale}

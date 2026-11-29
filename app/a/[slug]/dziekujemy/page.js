@@ -13,6 +13,7 @@ export default async function ThanksPage({ params, searchParams }) {
   const { slug } = await params;
   const query = await searchParams;
   const requested = Array.isArray(query.lang) ? query.lang[0] : query.lang || "";
+  const embedded = (Array.isArray(query.embed) ? query.embed[0] : query.embed) === "1";
   let data = null;
   try {
     data = await publicTheme(slug);
@@ -43,7 +44,7 @@ export default async function ThanksPage({ params, searchParams }) {
   });
   const ink = buttonInk(theme.primary);
   return (
-    <ThemedFrame theme={data.theme}>
+    <ThemedFrame theme={data.theme} embedded={embedded}>
       <LocaleCookie slug={slug} locale={copy.locale} />
       {copy.locales.length > 1 ? (
         <nav className="mb-4 flex flex-wrap gap-2" aria-label={copy.t("chrome.language")}>
@@ -52,7 +53,7 @@ export default async function ThanksPage({ params, searchParams }) {
             return (
               <a
                 key={item.code}
-                href={`?lang=${item.code}`}
+                href={`?lang=${item.code}${embedded ? "&embed=1" : ""}`}
                 className="rounded-full border px-2.5 py-1 text-xs font-medium"
                 style={{
                   borderColor: active ? theme.primary : "color-mix(in srgb, currentColor 18%, transparent)",

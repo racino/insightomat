@@ -3,19 +3,38 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MailingEditor } from "@/components/MailingEditor";
-import { api, Button, CopyButton, Notice, TextArea, TextField } from "@/components/ui";
+import { api, Button, CopyButton, Notice, SelectField, TextArea, TextField } from "@/components/ui";
 import { COLLECTOR_LABELS, RECIPIENT_LABELS, formatDate } from "@/lib/labels";
 import { cardClass, fieldClass } from "@/lib/styles";
 import { useServerSync } from "@/components/sync";
+import { widgetCalls, widgetSnippet } from "@/lib/widget";
+
+const WIDGET_POSITIONS = [
+  ["bottom-right", "Prawy dolny róg"],
+  ["bottom-left", "Lewy dolny róg"],
+  ["top-right", "Prawy górny róg"],
+  ["top-left", "Lewy górny róg"],
+  ["center", "Środek"],
+];
+
+const WIDGET_TRIGGERS = [
+  ["manual", "Tylko z kodu"],
+  ["delay", "Po czasie na stronie"],
+  ["scroll", "Po scrollu"],
+  ["click", "Po kliknięciu"],
+  ["page", "Po wejściu na stronę"],
+];
 
 function settingsOf(collector) {
-  return {
+  const body = {
     name: collector.name,
     status: collector.status,
     password: collector.password || "",
     responseLimit: collector.responseLimit,
     closeAt: collector.closeAt || "",
   };
+  if (collector.type === "widget") body.widget = collector.widget;
+  return body;
 }
 
 export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady }) {
@@ -29,6 +48,23 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
 
   function patchLocal(id, patch) {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
+
+  function patchWidget(id, patch) {
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, widget: { ...item.widget, ...patch } } : item)));
+  }
+
+  function previewWidget(collector) {
+    setError("");
+    const script = document.createElement("script");
+    script.src = `${collector.scriptUrl}?t=${Date.now()}`;
+    script.async = true;
+    script.onload = () => {
+      if (window.Webankieta && typeof window.Webankieta.show === "function") window.Webankieta.show(collector.slug);
+      else setError("Nie udało się uruchomić widgetu.");
+    };
+    script.onerror = () => setError("Nie udało się wczytać skryptu widgetu.");
+    document.body.appendChild(script);
   }
 
   async function mutate(key, path, options) {
@@ -56,7 +92,7 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
       {!mailReady ? <Notice tone="info">Poczta nie jest skonfigurowana. Listy i linki działają, a wysyłka pokaże błąd konfiguracji.</Notice> : null}
       {canWrite ? (
         <div className="flex flex-wrap gap-2">
-          {["link", "embed", "email"].map((type) => (
+          {["link", "embed", "widget", "email"].map((type) => (
             <Button key={type} variant="secondary" disabled={Boolean(busy)} onClick={() => mutate(type, `/api/surveys/${surveyId}/collectors`, { method: "POST", body: { type } })}>
               Dodaj {COLLECTOR_LABELS[type].toLowerCase()}
             </Button>
@@ -117,6 +153,81 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
                 <p className="text-sm font-medium">Kod osadzenia</p>
                 <textarea className={fieldClass} readOnly rows={3} value={embed} />
                 <CopyButton value={embed} label="Kopiuj kod" />
+              </div>
+            ) : null}
+            {collector.type === "widget" && collector.widget ? (
+              <div className="mt-4 space-y-3">
+                <TextArea label="Tekst ekranu startowego" disabled={!canWrite} rows={4} maxLength={2000} value={collector.widget.text} onChange={(event) => patchWidget(collector.id, { text: event.target.value })} />
+                <div className="grid gap-3 md:grid-cols-2">
+                  <TextField label="Etykieta przycisku" disabled={!canWrite} maxLength={40} value={collector.widget.button} onChange={(event) => patchWidget(collector.id, { button: event.target.value })} />
+                  <SelectField label="Otwarcie ankiety" disabled={!canWrite} value={collector.widget.openMode} onChange={(event) => patchWidget(collector.id, { openMode: event.target.value })}>
+                    <option value="overlay">W oknie na stronie</option>
+                    <option value="window">W nowym oknie</option>
+                  </SelectField>
+                  <TextField label="Szerokość (px)" type="number" min="280" max="960" disabled={!canWrite} value={collector.widget.width} onChange={(event) => patchWidget(collector.id, { width: event.target.value })} />
+                  <TextField label="Wysokość (px)" type="number" min="320" max="900" disabled={!canWrite} value={collector.widget.height} onChange={(event) => patchWidget(collector.id, { height: event.target.value })} />
+                  <SelectField label="Pozycja" disabled={!canWrite} value={collector.widget.position} onChange={(event) => patchWidget(collector.id, { position: event.target.value })}>
+                    {WIDGET_POSITIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </SelectField>
+                  <SelectField label="Trigger" disabled={!canWrite} value={collector.widget.trigger} onChange={(event) => patchWidget(collector.id, { trigger: event.target.value })}>
+                    {WIDGET_TRIGGERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </SelectField>
+                  {collector.widget.trigger === "delay" ? (
+                    <TextField label="Sekundy na stronie" type="number" min="0" max="3600" disabled={!canWrite} value={collector.widget.delay} onChange={(event) => patchWidget(collector.id, { delay: event.target.value })} />
+                  ) : null}
+                  {collector.widget.trigger === "scroll" ? (
+                    <>
+                      <TextField label="Próg scrolla" type="number" min="1" max={collector.widget.scrollUnit === "px" ? "20000" : "100"} disabled={!canWrite} value={collector.widget.scroll} onChange={(event) => patchWidget(collector.id, { scroll: event.target.value })} />
+                      <SelectField
+                        label="Jednostka scrolla"
+                        disabled={!canWrite}
+                        value={collector.widget.scrollUnit}
+                        onChange={(event) => {
+                          const scrollUnit = event.target.value;
+                          const scroll = scrollUnit === "percent" && Number(collector.widget.scroll) > 100 ? 50 : collector.widget.scroll;
+                          patchWidget(collector.id, { scrollUnit, scroll });
+                        }}
+                      >
+                        <option value="percent">Procent strony</option>
+                        <option value="px">Piksele</option>
+                      </SelectField>
+                    </>
+                  ) : null}
+                  {collector.widget.trigger === "click" ? (
+                    <TextField label="Selektor CSS" disabled={!canWrite} maxLength={200} placeholder="#opinia" value={collector.widget.selector} onChange={(event) => patchWidget(collector.id, { selector: event.target.value })} />
+                  ) : null}
+                  {collector.widget.trigger === "page" || collector.widget.trigger === "delay" || collector.widget.trigger === "scroll" || collector.widget.trigger === "click" ? (
+                    <TextField
+                      label={collector.widget.trigger === "page" ? "Adres zawiera" : "Tylko gdy adres zawiera"}
+                      disabled={!canWrite}
+                      maxLength={300}
+                      placeholder="/cennik"
+                      value={collector.widget.page}
+                      onChange={(event) => patchWidget(collector.id, { page: event.target.value })}
+                    />
+                  ) : null}
+                  {collector.widget.trigger !== "manual" ? (
+                    <SelectField label="Częstotliwość" disabled={!canWrite} value={collector.widget.frequency} onChange={(event) => patchWidget(collector.id, { frequency: event.target.value })}>
+                      <option value="always">Przy każdej wizycie</option>
+                      <option value="session">Raz na sesję</option>
+                      <option value="once">Raz na przeglądarkę</option>
+                    </SelectField>
+                  ) : null}
+                </div>
+                <p className="text-xs text-muted">Pusty tekst i okno na stronie pokazują ankietę od razu. Nowe okno otwiera się po kliknięciu, bo przeglądarka blokuje je bez gestu. Wypróbuj używa zapisanych ustawień.</p>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Kod skryptu</p>
+                  <textarea className={fieldClass} readOnly rows={8} value={widgetSnippet(collector.scriptUrl)} />
+                  <CopyButton value={widgetSnippet(collector.scriptUrl)} label="Kopiuj kod" />
+                </div>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Wywołanie z kodu strony</p>
+                  <textarea className={fieldClass} readOnly rows={2} value={widgetCalls(collector.slug)} />
+                  <div className="flex flex-wrap gap-2">
+                    <CopyButton value={widgetCalls(collector.slug)} label="Kopiuj wywołanie" />
+                    <Button variant="secondary" onClick={() => previewWidget(collector)}>Wypróbuj</Button>
+                  </div>
+                </div>
               </div>
             ) : null}
             {collector.type === "email" ? (

@@ -135,7 +135,9 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
           locale: localized.locale,
         },
       });
-      window.location.href = `/a/${slug}/dziekujemy?lang=${encodeURIComponent(localized.locale)}`;
+      const thanks = new URLSearchParams({ lang: localized.locale });
+      if (embedded) thanks.set("embed", "1");
+      window.location.href = `/a/${slug}/dziekujemy?${thanks.toString()}`;
     } catch (error) {
       setFormError(error.message);
       setPending(false);
