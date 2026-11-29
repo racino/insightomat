@@ -186,6 +186,25 @@ function TextBlockIcon({ className }) {
   );
 }
 
+function AudioIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M6.5 11a5.5 5.5 0 0 0 11 0" />
+      <path d="M12 16.5V20M8.5 20h7" />
+    </Icon>
+  );
+}
+
+function VideoIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <rect x="3" y="6.5" width="12" height="11" rx="2" />
+      <path d="M15 10.2 20.5 7.4v9.2L15 13.8" />
+    </Icon>
+  );
+}
+
 function HtmlIcon({ className }) {
   return (
     <Icon className={className}>
@@ -211,6 +230,8 @@ const ICONS = {
   date: DateIcon,
   email: EmailIcon,
   number: NumberIcon,
+  audio: AudioIcon,
+  video: VideoIcon,
   html: HtmlIcon,
   text: TextBlockIcon,
 };

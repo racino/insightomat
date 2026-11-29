@@ -5,10 +5,28 @@ import { useState } from "react";
 import { api, Button, Notice } from "@/components/ui";
 import { languageName } from "@/lib/i18n";
 import { formatDate, typeLabel } from "@/lib/labels";
+import { formatSentiment } from "@/lib/recording";
 import { cardClass } from "@/lib/styles";
 import { useServerSync } from "@/components/sync";
 
 const Bars = dynamic(() => import("@/components/Bars"), { ssr: false });
+const SentimentBars = dynamic(() => import("@/components/SentimentBars"), { ssr: false });
+
+function MediaBlock({ surveyId, media }) {
+  if (!media?.key) return null;
+  const src = `/api/surveys/${surveyId}/media?key=${encodeURIComponent(media.key)}`;
+  const video = String(media.contentType || "").startsWith("video/");
+  return (
+    <div className="space-y-2">
+      {video ? <video src={src} controls playsInline className="max-h-80 w-full rounded-xl bg-black" /> : <audio src={src} controls className="w-full" />}
+      {media.status === "pending" ? <p className="text-xs text-muted">Transkrypcja w toku.</p> : null}
+      {media.status === "failed" ? <p className="text-xs text-muted">Nie udało się przetworzyć nagrania.</p> : null}
+      {media.transcript ? <p className="whitespace-pre-wrap text-sm">{media.transcript}</p> : null}
+      {media.summary ? <p className="whitespace-pre-wrap text-sm text-muted">{media.summary}</p> : null}
+      {media.topics?.length ? <p className="text-sm">{media.topics.map((topic) => `${topic.name}: ${formatSentiment(topic.score)}`).join(" · ")}</p> : null}
+    </div>
+  );
+}
 
 export function ResultsView({ surveyId, summary, responses, total, limited, aiSummary, aiEnabled, canWrite }) {
   const [text, setText] = useState(aiSummary);
@@ -101,6 +119,17 @@ export function ResultsView({ surveyId, summary, responses, total, limited, aiSu
               </table>
             </div>
           ) : null}
+          {item.sentiment?.length ? <SentimentBars items={item.sentiment} /> : null}
+          {item.clipTotal ? (
+            <div className="mt-4 space-y-3">
+              {item.clips.map((clip) => (
+                <div key={clip.key} className="rounded-xl bg-paper px-3 py-2">
+                  <MediaBlock surveyId={surveyId} media={clip} />
+                </div>
+              ))}
+              {item.clipTotal > item.clips.length ? <p className="text-xs text-muted">Pokazano {item.clips.length} z {item.clipTotal}.</p> : null}
+            </div>
+          ) : null}
           {item.textTotal ? (
             <div className="mt-4 space-y-2">
               {item.texts.map((entry, index) => (
@@ -139,7 +168,18 @@ export function ResultsView({ surveyId, summary, responses, total, limited, aiSu
                 {response.items.map((item, index) => (
                   <div key={`${response.id}-${index}`}>
                     <dt className="text-xs text-muted">{item.title}</dt>
-                    <dd className="text-sm">{item.value || "—"}</dd>
+                    <dd className="text-sm">
+                      {item.media ? (
+                        <>
+                          <span>{item.value || "—"}</span>
+                          <div className="mt-2">
+                            <MediaBlock surveyId={surveyId} media={item.media} />
+                          </div>
+                        </>
+                      ) : (
+                        item.value || "—"
+                      )}
+                    </dd>
                   </div>
                 ))}
               </dl>

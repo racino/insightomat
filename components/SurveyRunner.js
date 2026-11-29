@@ -18,8 +18,10 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
+  const [mediaPending, setMediaPending] = useState(false);
   const [done, setDone] = useState(false);
   const startedAt = useRef(new Date().toISOString());
+  const mediaBusy = useRef(new Set());
   const localized = useMemo(() => localizedSurvey(survey, locale), [survey, locale]);
   const view = useMemo(() => attachBranchOptions(localized.survey, branches), [localized.survey, branches]);
   const t = localized.t;
@@ -194,6 +196,15 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
             primary={theme.primary}
             branches={question.type === "branch" ? branches : []}
             t={t}
+            mode={mode}
+            slug={slug}
+            recipientToken={recipientToken}
+            locale={localized.locale}
+            onBusy={(busy) => {
+              if (busy) mediaBusy.current.add(question.id);
+              else mediaBusy.current.delete(question.id);
+              setMediaPending(mediaBusy.current.size > 0);
+            }}
           />
         ))}
       </div>
@@ -218,7 +229,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
           className="rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60"
           style={{ background: theme.primary, color: ink }}
           onClick={goNext}
-          disabled={pending}
+          disabled={pending || mediaPending}
         >
           {pending ? t("chrome.sending") : upcoming.type === "end" ? (mode === "preview" ? t("chrome.finish") : t("chrome.submit")) : theme.buttonText}
         </button>

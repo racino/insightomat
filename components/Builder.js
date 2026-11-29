@@ -12,12 +12,99 @@ import { CHOICE_TYPES, typeLabel } from "@/lib/labels";
 import { operatorsFor } from "@/lib/logic";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
 import { noteDraftSave } from "@/lib/draftSession";
+import { blankRecordingSettings } from "@/lib/recording";
 import { blankOption, blankPage, blankQuestion } from "@/lib/shape";
 import { fieldClass } from "@/lib/styles";
 
 function missingMaxDiffFeatures(question) {
   const shown = new Set(maxDiffDesign(question).sets.flat());
   return (question.options || []).some((option) => option.id && !shown.has(option.id));
+}
+
+function recordingSettingsOf(question) {
+  const settings = question.settings || {};
+  return {
+    maxDurationSec: Number(settings.maxDurationSec) || 120,
+    transcript: settings.transcript !== false,
+    summary: Boolean(settings.summary),
+    topicsEnabled: Boolean(settings.topicsEnabled),
+    topics: Array.isArray(settings.topics) ? settings.topics : [],
+  };
+}
+
+function RecordingSettings({ question, disabled, onChange }) {
+  const settings = recordingSettingsOf(question);
+  function patch(next) {
+    onChange({ ...settings, ...next });
+  }
+  return (
+    <div className="space-y-3">
+      <label className="block text-sm">
+        <span className="mb-1.5 block font-medium">Maksymalny czas (sekundy)</span>
+        <input
+          className={fieldClass}
+          type="number"
+          min={15}
+          max={180}
+          disabled={disabled}
+          value={settings.maxDurationSec}
+          onChange={(event) => patch({ maxDurationSec: Math.min(180, Math.max(15, Number(event.target.value) || 120)) })}
+        />
+      </label>
+      <p className="text-xs text-muted">Po wysłaniu odpowiedzi nagranie trafia do magazynu. Zaznaczone analizy uruchamiają się same.</p>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5" disabled={disabled} checked={settings.transcript} onChange={(event) => patch({ transcript: event.target.checked })} />
+        <span>Transkrypcja</span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5" disabled={disabled} checked={settings.summary} onChange={(event) => patch({ summary: event.target.checked })} />
+        <span>Podsumowanie AI</span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5" disabled={disabled} checked={settings.topicsEnabled} onChange={(event) => patch({ topicsEnabled: event.target.checked })} />
+        <span>Szukaj tematów</span>
+      </label>
+      {settings.topicsEnabled ? (
+        <div className="space-y-2">
+          {settings.topics.map((topic) => (
+            <div key={topic.id} className="space-y-2 rounded-xl bg-paper p-3">
+              <input
+                className={fieldClass}
+                disabled={disabled}
+                maxLength={80}
+                placeholder="Obsługa klienta"
+                value={topic.name}
+                onChange={(event) => patch({ topics: settings.topics.map((item) => (item.id === topic.id ? { ...item, name: event.target.value } : item)) })}
+              />
+              <textarea
+                className={fieldClass}
+                rows={2}
+                disabled={disabled}
+                maxLength={400}
+                placeholder="Jak klient ocenia kontakt z pracownikiem"
+                value={topic.description || ""}
+                onChange={(event) => patch({ topics: settings.topics.map((item) => (item.id === topic.id ? { ...item, description: event.target.value } : item)) })}
+              />
+              {disabled ? null : (
+                <Button variant="danger" onClick={() => patch({ topics: settings.topics.filter((item) => item.id !== topic.id) })}>
+                  Usuń temat
+                </Button>
+              )}
+            </div>
+          ))}
+          {disabled || settings.topics.length >= 8 ? null : (
+            <Button
+              variant="ghost"
+              onClick={() => patch({ topics: [...settings.topics, { id: crypto.randomUUID(), name: "", description: "" }] })}
+            >
+              Dodaj temat
+            </Button>
+          )}
+          <p className="text-xs text-muted">Na wynikach pojawi się wykres sentymentu, na przykład obsługa klienta: 0,9.</p>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function setsPhrase(count) {
@@ -236,6 +323,12 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
       next.rows = [];
       next.columns = [];
       next.settings = { geolocation: false, showAll: false };
+    }
+    if (type === "audio" || type === "video") {
+      next.options = [];
+      next.rows = [];
+      next.columns = [];
+      if (current.type !== "audio" && current.type !== "video") next.settings = blankRecordingSettings();
     }
     if (type === "html" || type === "text") {
       next.options = [];
@@ -565,6 +658,9 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                 <input type="checkbox" disabled={!canWrite} checked={Boolean(question.required)} onChange={(event) => updateQuestion(question.id, { required: event.target.checked })} />
                 Wymagane
               </label>
+            ) : null}
+            {question.type === "audio" || question.type === "video" ? (
+              <RecordingSettings question={question} disabled={!canWrite} onChange={(settings) => updateQuestion(question.id, { settings })} />
             ) : null}
             {question.type === "rating" ? (
               <label className="block text-sm">

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BranchPicker } from "@/components/BranchPicker";
 import { HtmlBlock } from "@/components/HtmlBlock";
+import { MediaCapture } from "@/components/MediaCapture";
 import { chromeText, interpolate } from "@/lib/i18n";
 import { maxDiffDesign } from "@/lib/maxdiff";
 
@@ -10,7 +11,7 @@ function polish(key, vars) {
   return interpolate(chromeText(key), vars);
 }
 
-export function QuestionInput({ question, value, onChange, error, primary, branches = [], t = polish }) {
+export function QuestionInput({ question, value, onChange, error, primary, branches = [], t = polish, mode = "live", slug = "", recipientToken = "", locale = "", onBusy }) {
   if (question.type === "html") return <HtmlBlock question={question} />;
   if (question.type === "text") {
     const title = String(question.title || "").trim();
@@ -21,6 +22,20 @@ export function QuestionInput({ question, value, onChange, error, primary, branc
         {title ? <h2 className="text-lg font-semibold">{title}</h2> : null}
         {description ? <p className="text-sm leading-6 opacity-80">{description}</p> : null}
       </div>
+    );
+  }
+
+  if (question.type === "audio" || question.type === "video") {
+    return (
+      <fieldset className="space-y-3">
+        <legend className="text-base font-semibold">
+          {question.title}
+          {question.required ? <span className="ml-1 text-rose-600">*</span> : null}
+        </legend>
+        {question.description ? <p className="text-sm opacity-75">{question.description}</p> : null}
+        <MediaCapture question={question} value={value} onChange={onChange} onBusy={onBusy} primary={primary} slug={slug} mode={mode} recipientToken={recipientToken} locale={locale} t={t} />
+        {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+      </fieldset>
     );
   }
 
