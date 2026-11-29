@@ -2,12 +2,23 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { MailingEditor } from "@/components/MailingEditor";
 import { api, Button, CopyButton, Notice, TextArea, TextField } from "@/components/ui";
 import { COLLECTOR_LABELS, RECIPIENT_LABELS, formatDate } from "@/lib/labels";
 import { cardClass, fieldClass } from "@/lib/styles";
 import { useServerSync } from "@/components/sync";
 
-export function CollectorsPanel({ surveyId, collectors, canWrite, mailReady }) {
+function settingsOf(collector) {
+  return {
+    name: collector.name,
+    status: collector.status,
+    password: collector.password || "",
+    responseLimit: collector.responseLimit,
+    closeAt: collector.closeAt || "",
+  };
+}
+
+export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady }) {
   const router = useRouter();
   const [items, setItems] = useState(collectors);
   const [emails, setEmails] = useState({});
@@ -110,9 +121,7 @@ export function CollectorsPanel({ surveyId, collectors, canWrite, mailReady }) {
             ) : null}
             {collector.type === "email" ? (
               <div className="mt-4 space-y-3">
-                <TextField label="Temat" disabled={!canWrite} maxLength={200} value={collector.emailSubject} onChange={(event) => patchLocal(collector.id, { emailSubject: event.target.value })} />
-                <TextArea label="Treść" disabled={!canWrite} rows={6} maxLength={5000} value={collector.emailBody} onChange={(event) => patchLocal(collector.id, { emailBody: event.target.value })} />
-                <p className="text-xs text-muted">W treści możesz użyć {"{{ankieta}}"} i {"{{link}}"}.</p>
+                <MailingEditor surveyId={surveyId} surveyTitle={surveyTitle} collector={collector} canWrite={canWrite} />
                 {canWrite ? (
                   <div className="space-y-2">
                     <TextArea label="Odbiorcy, jeden adres w wierszu" rows={4} value={emails[collector.id] || ""} onChange={(event) => setEmails((current) => ({ ...current, [collector.id]: event.target.value }))} />
@@ -157,7 +166,7 @@ export function CollectorsPanel({ surveyId, collectors, canWrite, mailReady }) {
             ) : null}
             {canWrite ? (
               <div className="mt-4">
-                <Button disabled={busy === collector.id} onClick={() => mutate(collector.id, `/api/surveys/${surveyId}/collectors/${collector.id}`, { method: "PATCH", body: collector })}>
+                <Button disabled={busy === collector.id} onClick={() => mutate(collector.id, `/api/surveys/${surveyId}/collectors/${collector.id}`, { method: "PATCH", body: settingsOf(collector) })}>
                   {busy === collector.id ? "Zapisywanie…" : "Zapisz zbieranie"}
                 </Button>
               </div>

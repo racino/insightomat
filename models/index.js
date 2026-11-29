@@ -134,6 +134,10 @@ const collectorSchema = new Schema(
     closeAt: { type: Date, default: null },
     emailSubject: { type: String, default: "" },
     emailBody: { type: String, default: "" },
+    emailHtml: { type: String, default: "" },
+    emailSubjectDraft: { type: String, default: "" },
+    emailHtmlDraft: { type: String, default: "" },
+    emailDesignDraft: { type: String, default: "" },
   },
   { timestamps: true }
 );

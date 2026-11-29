@@ -17,7 +17,7 @@ export default async function CollectPage({ params }) {
   const canWrite = ctx.role !== "viewer";
   await connectDb();
   const [workspace, team] = await Promise.all([
-    loadWorkspace(ctx.teamId, id, canWrite),
+    loadWorkspace(ctx.teamId, id, canWrite, canWrite),
     Team.findById(ctx.teamId).select("smtp").lean(),
   ]);
   if (!workspace) return null;
@@ -28,7 +28,7 @@ export default async function CollectPage({ params }) {
           Ankieta ma status {statusLabel(workspace.survey.status)}. Odbiorcy zobaczą ją, gdy ustawisz status Otwarta.
         </p>
       ) : null}
-      <CollectorsPanel surveyId={id} collectors={workspace.collectors} canWrite={canWrite} mailReady={mailConfigured(team)} />
+      <CollectorsPanel surveyId={id} surveyTitle={workspace.survey.title} collectors={workspace.collectors} canWrite={canWrite} mailReady={mailConfigured(team)} />
     </div>
   );
 }

@@ -28,3 +28,14 @@ textarea,
 select {
   accent-color: var(--color-accent);
 }
+
+.mailing-editor {
+  --gjs-left-width: 200px;
+}
+
+.mailing-editor .gjs-block {
+  min-height: 72px;
+  padding: 8px 4px;
+  font-size: 11px;
+  line-height: 1.2;
+}
