@@ -31,12 +31,13 @@ const samplePages = [
   },
 ];
 
-export function ThemeEditor({ survey, canWrite }) {
+export function ThemeEditor({ survey, canWrite, aiEnabled = false }) {
   const [theme, setTheme] = useState(() => resolveTheme(survey.theme));
   const [hasLogo, setHasLogo] = useState(Boolean(survey.hasLogo));
   const [logoFileUrl, setLogoFileUrl] = useState(survey.logoFileUrl || "");
   const [logoVersion, setLogoVersion] = useState(survey.logoVersion || 0);
   const [message, setMessage] = useState("");
+  const [picking, setPicking] = useState(false);
   const skipSave = useRef(true);
   const logoSrc = surveyLogoSrc({
     hasLogo,
@@ -71,6 +72,30 @@ export function ThemeEditor({ survey, canWrite }) {
 
   function setPreset(preset) {
     setTheme((current) => ({ ...current, preset, ...colorsFromPreset(preset) }));
+  }
+
+  async function pickFromLogo() {
+    setPicking(true);
+    setMessage("Dobieranie kolorów…");
+    try {
+      const data = await api(`/api/surveys/${survey.id}/ai/theme`, { method: "POST" });
+      if (![data.primary, data.background, data.text, data.card].every((color) => /^#[0-9a-f]{6}$/.test(String(color || "")))) {
+        throw new Error("AI zwróciło nieprawidłowy kolor");
+      }
+      setTheme((current) => ({
+        ...current,
+        preset: "logo",
+        primary: data.primary,
+        background: data.background,
+        text: data.text,
+        card: data.card,
+      }));
+      setMessage("Zapisano");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setPicking(false);
+    }
   }
 
   async function onLogoFile(event) {
@@ -140,7 +165,22 @@ export function ThemeEditor({ survey, canWrite }) {
               {preset.label}
             </button>
           ))}
+          {hasLogo ? (
+            <button
+              type="button"
+              disabled={!canWrite || !aiEnabled || picking}
+              onClick={pickFromLogo}
+              className={`rounded-xl border p-3 text-left text-sm ${theme.preset === "logo" ? "border-accent ring-2 ring-accent" : "border-line"}`}
+            >
+              <span className="mb-2 flex gap-1">
+                <span className="h-4 w-4 rounded-full" style={{ background: theme.preset === "logo" ? theme.primary : "#0f766e" }} />
+                <span className="h-4 w-4 rounded-full border border-line" style={{ background: theme.preset === "logo" ? theme.background : "#f4f7f8" }} />
+              </span>
+              {picking ? "Dobieranie…" : "Pobierz z logo"}
+            </button>
+          ) : null}
         </div>
+        {hasLogo && !aiEnabled ? <p className="text-sm text-muted">Brak klucza OPENAI_API_KEY. Dobieranie kolorów z logo jest wyłączone.</p> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {[
             ["primary", "Kolor akcentu"],
