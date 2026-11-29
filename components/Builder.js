@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { api, Button, Notice } from "@/components/ui";
@@ -66,7 +67,15 @@ function ItemEditor({ items, onChange, addLabel, min = 2, disabled = false }) {
   );
 }
 
-export function Builder({ survey, canWrite, aiEnabled }) {
+function branchPhrase(count) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (count === 1) return "1 oddział";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} oddziały`;
+  return `${count} oddziałów`;
+}
+
+export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
   const [pages, setPages] = useState(survey.pages || []);
   const [pageId, setPageId] = useState(survey.pages?.[0]?.id || "");
   const [questionId, setQuestionId] = useState(survey.pages?.[0]?.questions?.[0]?.id || "");
@@ -140,6 +149,12 @@ export function Builder({ survey, canWrite, aiEnabled }) {
       next.options = options;
       next.settings = { perSet: maxDiffPerSet(options.length, next.settings?.perSet || 4) };
     }
+    if (type === "branch") {
+      next.options = [];
+      next.rows = [];
+      next.columns = [];
+      next.settings = { geolocation: false, showAll: false };
+    }
     const operators = operatorsFor(type);
     next.logic = (current.logic || []).map((rule) => ({
       ...rule,
@@ -157,7 +172,7 @@ export function Builder({ survey, canWrite, aiEnabled }) {
         <Button variant="secondary" onClick={() => setPreview(false)}>
           Wróć do edycji
         </Button>
-        <SurveyRunner key={previewKey} survey={liveSurvey} mode="preview" embedded />
+        <SurveyRunner key={previewKey} survey={liveSurvey} mode="preview" embedded branches={branches} />
       </div>
     );
   }
@@ -355,6 +370,47 @@ export function Builder({ survey, canWrite, aiEnabled }) {
                 <p className="text-xs text-muted">
                   Respondent zobaczy {setsPhrase(maxDiffDesign(question).sets.length)} i w każdym wskaże najważniejszą oraz najmniej ważną cechę.
                   {missingMaxDiffFeatures(question) ? " Zwiększ liczbę cech w zestawie albo skróć listę, żeby każda cecha pojawiła się w zestawach." : ""}
+                </p>
+              </div>
+            ) : null}
+            {question.type === "branch" ? (
+              <div className="space-y-3">
+                {branches.length ? (
+                  <p className="text-xs text-muted">Aktywny katalog liczy {branchPhrase(branches.length)}.</p>
+                ) : (
+                  <p className="text-xs text-muted">
+                    Dodaj oddziały w{" "}
+                    <Link href="/ustawienia/oddzialy" className="font-medium text-accent-dark underline">
+                      ustawieniach firmy
+                    </Link>
+                    , żeby respondent mógł je wybrać.
+                  </p>
+                )}
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    disabled={!canWrite}
+                    checked={Boolean(question.settings?.showAll)}
+                    onChange={(event) => updateQuestion(question.id, { settings: { ...question.settings, showAll: event.target.checked } })}
+                  />
+                  <span>Pokaż od razu wszystkie oddziały</span>
+                </label>
+                <p className="text-xs text-muted">Domyślnie respondent szuka oddziału w polu z podpowiedziami.</p>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    disabled={!canWrite || !branches.some((branch) => branch.lat != null && branch.lng != null)}
+                    checked={Boolean(question.settings?.geolocation)}
+                    onChange={(event) => updateQuestion(question.id, { settings: { ...question.settings, geolocation: event.target.checked } })}
+                  />
+                  <span>Pozwól użyć geolokalizacji</span>
+                </label>
+                <p className="text-xs text-muted">
+                  {branches.some((branch) => branch.lat != null && branch.lng != null)
+                    ? "Po zgodzie lista ustawi się od najbliższego oddziału."
+                    : "Geolokalizacja włączy się, gdy aktywny plik będzie miał współrzędne."}
                 </p>
               </div>
             ) : null}

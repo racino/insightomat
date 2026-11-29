@@ -6,11 +6,12 @@ import { QuestionInput } from "@/components/QuestionInput";
 import { SurveyLogo, surveyLogoSrc } from "@/components/SurveyLogo";
 import { ThemedFrame } from "@/components/ThemedFrame";
 import { api } from "@/components/ui";
+import { attachBranchOptions } from "@/lib/branchList";
 import { answerText, localizedSurvey, rememberLocale } from "@/lib/i18n";
 import { nextStep, validatePage, visibleQuestions } from "@/lib/logic";
 import { buttonInk, resolveTheme } from "@/lib/theme";
 
-export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "" }) {
+export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [] }) {
   const [locale, setLocale] = useState(initialLocale || survey.i18n?.source || "pl");
   const [stack, setStack] = useState(() => [{ pageId: survey.pages?.[0]?.id, startQuestionId: null }]);
   const [answers, setAnswers] = useState({});
@@ -20,7 +21,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   const [done, setDone] = useState(false);
   const startedAt = useRef(new Date().toISOString());
   const localized = useMemo(() => localizedSurvey(survey, locale), [survey, locale]);
-  const view = localized.survey;
+  const view = useMemo(() => attachBranchOptions(localized.survey, branches), [localized.survey, branches]);
   const t = localized.t;
   const theme = resolveTheme(view.theme);
   const pages = view.pages || [];
@@ -194,6 +195,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
             onChange={(value) => setValue(question.id, value)}
             error={errors[question.id] ? answerText(errors[question.id], t) : ""}
             primary={theme.primary}
+            branches={question.type === "branch" ? branches : []}
             t={t}
           />
         ))}

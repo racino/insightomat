@@ -67,6 +67,7 @@ export default async function PublicSurveyPage({ params, searchParams }) {
       recipientToken={state.recipientToken}
       queryParams={queryParams}
       initialLocale={initialLocale}
+      branches={state.branches || []}
       embedded={embedded}
     />
   );

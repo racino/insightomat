@@ -7,6 +7,7 @@ export function SettingsTabs() {
   const pathname = usePathname();
   const tabs = [
     { href: "/ustawienia", label: "Poczta i klucze", exact: true },
+    { href: "/ustawienia/oddzialy", label: "Oddziały firmy" },
     { href: "/ustawienia/zuzycie", label: "Zużycie" },
   ];
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BranchPicker } from "@/components/BranchPicker";
 import { chromeText, interpolate } from "@/lib/i18n";
 import { maxDiffDesign } from "@/lib/maxdiff";
 
@@ -8,7 +9,7 @@ function polish(key, vars) {
   return interpolate(chromeText(key), vars);
 }
 
-export function QuestionInput({ question, value, onChange, error, primary, t = polish }) {
+export function QuestionInput({ question, value, onChange, error, primary, branches = [], t = polish }) {
   const choice = (selected) => ({
     borderColor: selected ? primary : "color-mix(in srgb, currentColor 16%, transparent)",
     background: selected ? `color-mix(in srgb, ${primary} 10%, transparent)` : "transparent",
@@ -46,6 +47,18 @@ export function QuestionInput({ question, value, onChange, error, primary, t = p
             );
           })}
         </div>
+      ) : null}
+
+      {question.type === "branch" ? (
+        <BranchPicker
+          branches={branches}
+          value={typeof value === "string" ? value : ""}
+          onChange={onChange}
+          showAll={Boolean(question.settings?.showAll)}
+          geolocation={Boolean(question.settings?.geolocation)}
+          primary={primary}
+          t={t}
+        />
       ) : null}
 
       {question.type === "dropdown" ? (

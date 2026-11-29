@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { ThemeEditor } from "@/components/ThemeEditor";
+import { activeBranches } from "@/lib/branchDirectory";
 import { getSession } from "@/lib/auth";
 import { aiEnabled } from "@/lib/config";
 import { loadWorkspace } from "@/lib/repo";
@@ -12,5 +13,6 @@ export default async function ThemePage({ params }) {
   if (!ctx) redirect("/logowanie");
   const workspace = await loadWorkspace(ctx.teamId, id, ctx.role !== "viewer");
   if (!workspace) return null;
-  return <ThemeEditor key={workspace.survey.id} survey={workspace.survey} canWrite={ctx.role !== "viewer"} aiEnabled={aiEnabled()} />;
+  const branches = await activeBranches(ctx.teamId);
+  return <ThemeEditor key={workspace.survey.id} survey={workspace.survey} canWrite={ctx.role !== "viewer"} aiEnabled={aiEnabled()} branches={branches} />;
 }

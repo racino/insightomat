@@ -31,7 +31,7 @@ const samplePages = [
   },
 ];
 
-export function ThemeEditor({ survey, canWrite, aiEnabled = false }) {
+export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = [] }) {
   const [theme, setTheme] = useState(() => resolveTheme(survey.theme));
   const [hasLogo, setHasLogo] = useState(Boolean(survey.hasLogo));
   const [logoFileUrl, setLogoFileUrl] = useState(survey.logoFileUrl || "");
@@ -253,6 +253,7 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false }) {
         survey={{ id: survey.id, title: survey.title, description: survey.description, theme, pages: samplePages, hasLogo, logoFileUrl, logoVersion }}
         mode="preview"
         embedded
+        branches={branches}
       />
     </div>
   );

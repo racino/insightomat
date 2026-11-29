@@ -1,5 +1,7 @@
 import { AuthFrame } from "@/components/brand";
 import { SurveyRunner } from "@/components/SurveyRunner";
+import { activeBranches } from "@/lib/branchDirectory";
+import { surveyUsesBranches } from "@/lib/branchList";
 import { resolvePreview } from "@/lib/revisions";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +26,7 @@ export default async function PreviewPage({ params }) {
       </AuthFrame>
     );
   }
+  const branches = preview.teamId && surveyUsesBranches(preview.survey) ? await activeBranches(preview.teamId) : [];
   return (
     <div>
       <div className="sticky top-0 z-10 border-b border-line bg-card px-4 py-2 text-center text-sm">
@@ -31,7 +34,7 @@ export default async function PreviewPage({ params }) {
         {preview.detail ? <span className="text-muted"> — {preview.detail}</span> : null}
         <span className="text-muted">. Odpowiedzi nie są zapisywane.</span>
       </div>
-      <SurveyRunner survey={preview.survey} mode="preview" />
+      <SurveyRunner survey={preview.survey} mode="preview" branches={branches} />
     </div>
   );
 }

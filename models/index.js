@@ -13,7 +13,7 @@ function model(name, schema) {
       (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale"))) ||
       (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n"))) ||
       (name === "SurveyRevision" && (!existing.schema.path("contentHash") || !existing.schema.path("i18n") || !existing.schema.path("logo"))) ||
-      (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false)) ||
+      (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false || !existing.schema.path("activeBranchImportId"))) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
       (name === "UsageDay" && !existing.schema.path("apiOperations")) ||
       (name === "Collector" && (!existing.schema.path("widget") || !collectorType?.enumValues?.includes("widget")));
@@ -42,6 +42,7 @@ const teamSchema = new Schema(
       passEnc: { type: String, default: "", select: false },
       from: { type: String, default: "" },
     },
+    activeBranchImportId: { type: Schema.Types.ObjectId, ref: "BranchImport", default: null },
   },
   { timestamps: true }
 );
@@ -209,6 +210,22 @@ const usageDaySchema = new Schema({
 });
 usageDaySchema.index({ teamId: 1, day: 1, surveyId: 1 }, { unique: true });
 
+const branchImportSchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true, index: true },
+    number: { type: Number, required: true },
+    filename: { type: String, default: "" },
+    headers: { type: [String], default: [] },
+    mapping: { type: Schema.Types.Mixed, default: {} },
+    rowCount: { type: Number, default: 0 },
+    rows: { type: Schema.Types.Mixed, default: [] },
+    authorId: { type: Schema.Types.ObjectId, ref: "User" },
+    authorName: { type: String, default: "" },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+branchImportSchema.index({ teamId: 1, number: 1 }, { unique: true });
+
 export const User = model("User", userSchema);
 export const Team = model("Team", teamSchema);
 export const Membership = model("Membership", membershipSchema);
@@ -221,3 +238,4 @@ export const Recipient = model("Recipient", recipientSchema);
 export const SurveyResponse = model("SurveyResponse", responseSchema);
 export const ApiKey = model("ApiKey", apiKeySchema);
 export const UsageDay = model("UsageDay", usageDaySchema);
+export const BranchImport = model("BranchImport", branchImportSchema);
