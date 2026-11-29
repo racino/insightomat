@@ -17,11 +17,16 @@ function num(value) {
   return numberFormat.format(value || 0);
 }
 
+function mb(value) {
+  return new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 3 }).format(value || 0);
+}
+
 const CARDS = [
   { key: "tokens", label: "Tokeny" },
   { key: "surveysSent", label: "Wysłane ankiety" },
   { key: "emailsSent", label: "Wysłane e-maile" },
   { key: "apiOperations", label: "Operacje API" },
+  { key: "storageMb", label: "Przechowywanie" },
 ];
 
 export default async function UsagePage({ searchParams }) {
@@ -78,12 +83,16 @@ export default async function UsagePage({ searchParams }) {
         <Link className={buttonClass("secondary")} href="/ustawienia/zuzycie"><Icon name="eraser" />Wyczyść</Link>
       </form>
       {idle ? <Notice tone="info">Licznik rusza od bieżących działań. Wcześniejsze wysyłki nie są w tym widoku.</Notice> : null}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {CARDS.map((card) => (
           <div key={card.key} className={cardClass}>
             <p className="text-sm text-muted">{card.label}</p>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">{num(report.totals[card.key])}</p>
-            <p className="mt-2 text-sm text-muted">Limit dzienny: {num(report.limits[card.key])}</p>
+            <p className="mt-2 text-3xl font-semibold tabular-nums">
+              {card.key === "storageMb" ? `${mb(report.totals[card.key])} MB` : num(report.totals[card.key])}
+            </p>
+            <p className="mt-2 text-sm text-muted">
+              Limit dzienny: {card.key === "storageMb" ? `${num(report.limits[card.key])} MB` : num(report.limits[card.key])}
+            </p>
             {card.key === "tokens" && report.totals.tokens ? (
               <p className="mt-1 text-xs text-muted">
                 prompt {num(report.totals.promptTokens)} · completion {num(report.totals.completionTokens)}
@@ -104,6 +113,7 @@ export default async function UsagePage({ searchParams }) {
               <th className="px-3 py-2 text-right font-medium whitespace-nowrap">Ankiety</th>
               <th className="px-3 py-2 text-right font-medium whitespace-nowrap">E-maile</th>
               <th className="px-3 py-2 text-right font-medium whitespace-nowrap">Operacje API</th>
+              <th className="px-3 py-2 text-right font-medium whitespace-nowrap">Dane (MB)</th>
             </tr>
           </thead>
           <tbody>
@@ -114,6 +124,7 @@ export default async function UsagePage({ searchParams }) {
                 <td className={cellClass(day.over.surveysSent)}>{num(day.surveysSent)}</td>
                 <td className={cellClass(day.over.emailsSent)}>{num(day.emailsSent)}</td>
                 <td className={cellClass(day.over.apiOperations)}>{num(day.apiOperations)}</td>
+                <td className={cellClass(day.over.storageMb)}>{mb(day.storageMb)}</td>
               </tr>
             ))}
           </tbody>

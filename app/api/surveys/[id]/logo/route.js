@@ -52,7 +52,7 @@ export async function POST(request, { params }) {
   if (!contentType) return fail("Dozwolone formaty: PNG, JPEG, WebP i GIF");
   let stored = null;
   try {
-    stored = await storeSurveyLogo(survey._id, bytes, contentType);
+    stored = await storeSurveyLogo(survey._id, bytes, contentType, survey.teamId);
     const result = await saveDraft(survey, { logo: stored }, authorOf(ctx));
     if (result.error) throw new Error(result.error);
     return logoResponse(survey, result);

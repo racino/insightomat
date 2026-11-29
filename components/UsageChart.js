@@ -10,19 +10,22 @@ const METRICS = [
   { id: "surveysSent", label: "Wysłane ankiety", icon: "send" },
   { id: "emailsSent", label: "Wysłane e-maile", icon: "mail" },
   { id: "apiOperations", label: "Operacje API", icon: "external" },
+  { id: "storageMb", label: "Przechowywanie", icon: "storage" },
 ];
 
-function formatNumber(value) {
-  return new Intl.NumberFormat("pl-PL").format(value || 0);
+function formatNumber(value, metric) {
+  const digits = metric === "storageMb" ? 3 : 0;
+  return new Intl.NumberFormat("pl-PL", { maximumFractionDigits: digits }).format(value || 0);
 }
 
-function Tip({ active, payload }) {
+function Tip({ active, payload, metric }) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
+  const suffix = metric === "storageMb" ? " MB" : "";
   return (
     <div className="rounded-lg border border-line bg-card px-3 py-2 text-sm shadow-sm">
       <p className="text-muted">{point.label}</p>
-      <p className="font-medium">{formatNumber(point.value)}</p>
+      <p className="font-medium">{formatNumber(point.value, metric)}{suffix}</p>
     </div>
   );
 }
@@ -36,6 +39,7 @@ export function UsageChart({ days, limits }) {
     value: day[current.id] || 0,
   }));
   const limit = limits?.[current.id] || 0;
+  const storage = current.id === "storageMb";
   const tickInterval = items.length > 24 ? Math.floor(items.length / 12) : 0;
   return (
     <div>
@@ -59,19 +63,19 @@ export function UsageChart({ days, limits }) {
             <CartesianGrid vertical={false} stroke="#e3e9ed" />
             <XAxis dataKey="axis" interval={tickInterval} tick={{ fontSize: 12, fill: "#5c6d7a" }} />
             <YAxis
-              allowDecimals={false}
+              allowDecimals={storage}
               width={80}
               domain={[0, (dataMax) => Math.max(Number(dataMax) || 0, limit)]}
               tick={{ fontSize: 12, fill: "#5c6d7a" }}
-              tickFormatter={formatNumber}
+              tickFormatter={(value) => formatNumber(value, current.id)}
             />
-            <Tooltip content={<Tip />} />
+            <Tooltip content={<Tip metric={current.id} />} />
             <ReferenceLine y={limit} stroke="#be123c" strokeDasharray="4 4" />
             <Bar dataKey="value" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-xs text-muted">Linia przerywana to limit dzienny: {formatNumber(limit)}.</p>
+      <p className="text-xs text-muted">Linia przerywana to limit dzienny: {formatNumber(limit, current.id)}{storage ? " MB" : ""}.</p>
     </div>
   );
 }

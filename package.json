@@ -17,6 +17,7 @@
     "grapesjs": "^0.23.9",
     "grapesjs-preset-newsletter": "^1.0.2",
     "jose": "^5.9.6",
+    "mammoth": "^1.13.0",
     "mermaid": "^12.4.0",
     "mongoose": "^8.12.1",
     "next": "^15.5.29",
@@ -26,6 +27,7 @@
     "react-dom": "^19.0.0",
     "recharts": "^2.15.4",
     "sanitize-html": "^2.18.2",
+    "unpdf": "^2.2.3",
     "xlsx": "^0.18.5",
     "zod": "^3.25.76"
   },

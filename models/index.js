@@ -18,7 +18,7 @@ function model(name, schema) {
       (name === "SurveyRevision" && (!existing.schema.path("contentHash") || !existing.schema.path("i18n") || !existing.schema.path("logo"))) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false || !existing.schema.path("activeBranchImportId"))) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
-      (name === "UsageDay" && !existing.schema.path("apiOperations")) ||
+      (name === "UsageDay" && (!existing.schema.path("apiOperations") || !existing.schema.path("storageBytes"))) ||
       (name === "Collector" && (!existing.schema.path("widget") || !collectorType?.enumValues?.includes("widget")));
     if (stale) mongoose.deleteModel(name);
   }
@@ -223,6 +223,7 @@ const usageDaySchema = new Schema({
   surveysSent: { type: Number, default: 0 },
   emailsSent: { type: Number, default: 0 },
   apiOperations: { type: Number, default: 0 },
+  storageBytes: { type: Number, default: 0 },
 });
 usageDaySchema.index({ teamId: 1, day: 1, surveyId: 1 }, { unique: true });
 

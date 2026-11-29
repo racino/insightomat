@@ -55,6 +55,12 @@ const icons = {
       <path d="M4 3h16" />
     </>
   ),
+  file: (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 3v5h5" />
+    </>
+  ),
   check: <path d="M20 6 9 17l-5-5" />,
   publish: (
     <>
@@ -247,6 +253,13 @@ const icons = {
       <circle cx="6" cy="12" r="1.15" fill="currentColor" stroke="none" />
       <circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none" />
       <circle cx="18" cy="12" r="1.15" fill="currentColor" stroke="none" />
+    </>
+  ),
+  storage: (
+    <>
+      <ellipse cx="12" cy="6" rx="7" ry="3" />
+      <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
+      <path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" />
     </>
   ),
 };
