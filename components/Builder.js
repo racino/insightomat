@@ -17,6 +17,7 @@ import { rulesAffectedByOption, rulesAffectedByPage, rulesAffectedByQuestion, st
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
 import { noteDraftSave } from "@/lib/draftSession";
 import { blankProbeSettings, clampFollowups, DEFAULT_PROBE_PROMPT } from "@/lib/probe";
+import { blankFileSettings, normalizeFileSettings } from "@/lib/files";
 import { blankRecordingSettings } from "@/lib/recording";
 import { blankOption, blankPage, blankQuestion, leadParagraph, pageName } from "@/lib/shape";
 import { buttonClass, fieldClass } from "@/lib/styles";
@@ -113,6 +114,60 @@ function RecordingSettings({ question, disabled, onChange }) {
           <p className="text-xs text-muted">Na wynikach pojawi się wykres sentymentu, na przykład obsługa klienta: 0,9.</p>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function FileSettings({ question, disabled, onChange }) {
+  const settings = normalizeFileSettings(question.settings);
+  const [extensionsText, setExtensionsText] = useState(() => settings.extensions.join(", "));
+  function patch(next) {
+    onChange(normalizeFileSettings({ ...settings, ...next }));
+  }
+  return (
+    <div className="space-y-3">
+      <label className="block text-sm">
+        <span className="mb-1.5 block font-medium">Rozszerzenia</span>
+        <input
+          className={fieldClass}
+          disabled={disabled}
+          placeholder="Wszystkie, na przykład pdf, docx"
+          value={extensionsText}
+          onChange={(event) => {
+            const text = event.target.value;
+            setExtensionsText(text);
+            patch({ extensions: text });
+          }}
+        />
+      </label>
+      <p className="text-xs text-muted">Puste pole przyjmuje każdy plik. Wpisz listę, żeby ograniczyć wybór.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-medium">Maksymalny rozmiar (MB)</span>
+          <input
+            className={fieldClass}
+            type="number"
+            min={1}
+            max={25}
+            disabled={disabled}
+            value={settings.maxMb}
+            onChange={(event) => patch({ maxMb: event.target.value })}
+          />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-medium">Liczba plików</span>
+          <input
+            className={fieldClass}
+            type="number"
+            min={1}
+            max={10}
+            disabled={disabled}
+            value={settings.maxFiles}
+            onChange={(event) => patch({ maxFiles: event.target.value })}
+          />
+        </label>
+      </div>
+      <p className="text-xs text-muted">Domyślnie 5 MB i jeden plik. Górna granica to 25 MB i 10 plików.</p>
     </div>
   );
 }
@@ -389,6 +444,12 @@ export function Builder({ survey, canWrite, branches = [] }) {
       next.rows = [];
       next.columns = [];
       if (current.type !== "audio" && current.type !== "video") next.settings = blankRecordingSettings();
+    }
+    if (type === "file") {
+      next.options = [];
+      next.rows = [];
+      next.columns = [];
+      if (current.type !== "file") next.settings = blankFileSettings();
     }
     if (type === "html" || type === "text") {
       next.options = [];
@@ -981,6 +1042,9 @@ export function Builder({ survey, canWrite, branches = [] }) {
             ) : null}
             {question.type === "audio" || question.type === "video" ? (
               <RecordingSettings question={question} disabled={!canWrite} onChange={(settings) => updateQuestion(question.id, { settings })} />
+            ) : null}
+            {question.type === "file" ? (
+              <FileSettings key={question.id} question={question} disabled={!canWrite} onChange={(settings) => updateQuestion(question.id, { settings })} />
             ) : null}
             {question.type === "rating" ? (
               <label className="block text-sm">

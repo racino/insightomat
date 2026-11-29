@@ -216,6 +216,17 @@ function VideoIcon({ className }) {
   );
 }
 
+function FileIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M7 3.5h6l5 5V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z" />
+      <path d="M13 3.5V8.5h5.5" />
+      <path d="M9 13h6" />
+      <path d="M9 16.5h4" />
+    </Icon>
+  );
+}
+
 function HtmlIcon({ className }) {
   return (
     <Icon className={className}>
@@ -244,6 +255,7 @@ const ICONS = {
   number: NumberIcon,
   audio: AudioIcon,
   video: VideoIcon,
+  file: FileIcon,
   html: HtmlIcon,
   text: TextBlockIcon,
 };

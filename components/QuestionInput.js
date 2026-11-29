@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BranchPicker } from "@/components/BranchPicker";
+import { FileUpload } from "@/components/FileUpload";
 import { HtmlBlock } from "@/components/HtmlBlock";
 import { MediaCapture } from "@/components/MediaCapture";
 import { chromeText, interpolate } from "@/lib/i18n";
@@ -51,6 +52,20 @@ export function QuestionInput({
         </legend>
         {question.description ? <p className="text-sm opacity-75">{question.description}</p> : null}
         <MediaCapture question={question} value={value} onChange={onChange} onBusy={onBusy} primary={primary} slug={slug} mode={mode} recipientToken={recipientToken} locale={locale} t={t} />
+        {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+      </fieldset>
+    );
+  }
+
+  if (question.type === "file") {
+    return (
+      <fieldset className="space-y-3">
+        <legend className="text-base font-semibold">
+          {question.title}
+          {question.required ? <span className="ml-1 text-rose-600">*</span> : null}
+        </legend>
+        {question.description ? <p className="text-sm opacity-75">{question.description}</p> : null}
+        <FileUpload question={question} value={value} onChange={onChange} onBusy={onBusy} primary={primary} slug={slug} mode={mode} recipientToken={recipientToken} locale={locale} t={t} />
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
       </fieldset>
     );

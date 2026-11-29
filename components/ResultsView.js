@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { api, Button, Notice } from "@/components/ui";
 import { languageName } from "@/lib/i18n";
+import { formatFileSize } from "@/lib/files";
 import { formatDate, typeLabel } from "@/lib/labels";
 import { formatSentiment } from "@/lib/recording";
 import { cardClass } from "@/lib/styles";
@@ -25,6 +26,22 @@ function MediaBlock({ surveyId, media }) {
       {media.summary ? <p className="whitespace-pre-wrap text-sm text-muted">{media.summary}</p> : null}
       {media.topics?.length ? <p className="text-sm">{media.topics.map((topic) => `${topic.name}: ${formatSentiment(topic.score)}`).join(" · ")}</p> : null}
     </div>
+  );
+}
+
+function FileLinks({ surveyId, files }) {
+  if (!files?.length) return null;
+  return (
+    <ul className="space-y-1">
+      {files.map((file) => (
+        <li key={file.key}>
+          <a className="font-medium text-accent-dark underline" href={`/api/surveys/${surveyId}/media?key=${encodeURIComponent(file.key)}`}>
+            {file.name}
+          </a>
+          {file.size ? <span className="text-muted"> · {formatFileSize(file.size)}</span> : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -150,6 +167,12 @@ export function ResultsView({ surveyId, summary, responses, total, limited, aiSu
               {item.clipTotal > item.clips.length ? <p className="text-xs text-muted">Pokazano {item.clips.length} z {item.clipTotal}.</p> : null}
             </div>
           ) : null}
+          {item.fileTotal ? (
+            <div className="mt-4 space-y-2">
+              <FileLinks surveyId={surveyId} files={item.files} />
+              {item.fileTotal > item.files.length ? <p className="text-xs text-muted">Pokazano {item.files.length} z {item.fileTotal}.</p> : null}
+            </div>
+          ) : null}
           {item.textTotal ? (
             <div className="mt-4 space-y-2">
               {item.texts.map((entry, index) => (
@@ -198,6 +221,8 @@ export function ResultsView({ surveyId, summary, responses, total, limited, aiSu
                             <MediaBlock surveyId={surveyId} media={item.media} />
                           </div>
                         </>
+                      ) : item.files?.length ? (
+                        <FileLinks surveyId={surveyId} files={item.files} />
                       ) : (
                         item.value || "—"
                       )}
