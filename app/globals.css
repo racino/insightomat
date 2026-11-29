@@ -50,11 +50,6 @@ select {
   line-height: 1.35;
 }
 
-.survey-flow .edgeLabel {
-  color: var(--color-muted);
-  font-size: 12px;
-}
-
 .mailing-editor {
   --gjs-left-width: 200px;
 }
