@@ -21,6 +21,7 @@ import { noteDraftSave } from "@/lib/draftSession";
 import { blankProbeSettings, clampFollowups, DEFAULT_PROBE_PROMPT } from "@/lib/probe";
 import { blankFileSettings, normalizeFileSettings } from "@/lib/files";
 import { blankRecordingSettings } from "@/lib/recording";
+import { duplicatePage, duplicateQuestion } from "@/lib/duplicate";
 import { blankOption, blankPage, blankQuestion, leadParagraph, pageName } from "@/lib/shape";
 import { buttonClass, fieldClass } from "@/lib/styles";
 
@@ -196,6 +197,7 @@ const iconButtonClass =
   "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm text-muted transition disabled:cursor-not-allowed disabled:opacity-40";
 const nudgeClass = `${iconButtonClass} hover:bg-black/5`;
 const trashClass = `${iconButtonClass} hover:bg-rose-50 hover:text-rose-700`;
+const actionGroupClass = "flex shrink-0 items-center gap-0.5";
 
 function questionMoveState(pages, pageId, questionId) {
   const pageIndex = pages.findIndex((item) => item.id === pageId);
@@ -648,6 +650,35 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
     setPages(next);
   }
 
+  function copyQuestion(pageId, entryId) {
+    const current = pagesRef.current;
+    const host = current.find((item) => item.id === pageId);
+    const index = host?.questions.findIndex((entry) => entry.id === entryId) ?? -1;
+    if (!host || index < 0) return;
+    const created = duplicateQuestion(host.questions[index]);
+    const next = current.map((item) => {
+      if (item.id !== pageId) return item;
+      const questions = [...item.questions];
+      questions.splice(index + 1, 0, created);
+      return { ...item, questions };
+    });
+    finishPages(next);
+    setPageId(pageId);
+    setQuestionId(created.id);
+  }
+
+  function copyPage(index) {
+    const current = pagesRef.current;
+    const source = current[index];
+    if (!source) return;
+    const created = duplicatePage(source);
+    const next = [...current];
+    next.splice(index + 1, 0, created);
+    finishPages(next);
+    setPageId(created.id);
+    setQuestionId(created.questions[0]?.id || "");
+  }
+
   if (preview) {
     return (
       <div className="space-y-3">
@@ -743,14 +774,15 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                     </span>
                   ) : null}
                   {canWrite ? (
-                    <>
+                    <div className={actionGroupClass}>
+                      <button type="button" className={nudgeClass} aria-label="Kopiuj stronę" onClick={() => copyPage(index)}><Icon name="copy" /></button>
                       <button type="button" className={nudgeClass} aria-label="Przesuń stronę wyżej" disabled={index === 0} onClick={() => movePage(index, -1)}><Icon name="arrow-up" /></button>
                       <button type="button" className={nudgeClass} aria-label="Przesuń stronę niżej" disabled={index === pages.length - 1} onClick={() => movePage(index, 1)}><Icon name="arrow-down" /></button>
                       <button type="button" className={trashClass} aria-label="Usuń stronę" disabled={pages.length < 2} onClick={() => removePage(item.id)}><Icon name="trash" /></button>
-                    </>
+                    </div>
                   ) : null}
                 </div>
-                <div className="space-y-1 p-2">
+                <div className="space-y-1 px-3 py-2">
                   {item.questions.map((entry, questionIndex) => {
                     const shift = questionMoveState(pages, item.id, entry.id);
                     const selected = entry.id === question?.id;
@@ -801,11 +833,12 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                             </button>
                           ) : null}
                           {canWrite && shift ? (
-                            <>
+                            <div className={actionGroupClass}>
+                              <button type="button" data-nudge="" className={nudgeClass} aria-label="Kopiuj pytanie" onClick={() => copyQuestion(item.id, entry.id)}><Icon name="copy" /></button>
                               <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.upAria} disabled={!shift.canUp} onClick={() => shiftQuestion(entry.id, -1)}><Icon name="arrow-up" /></button>
                               <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.downAria} disabled={!shift.canDown} onClick={() => shiftQuestion(entry.id, 1)}><Icon name="arrow-down" /></button>
                               <button type="button" data-nudge="" className={trashClass} aria-label="Usuń pytanie" disabled={item.questions.length < 2} onClick={() => removeQuestion(item, entry.id)}><Icon name="trash" /></button>
-                            </>
+                            </div>
                           ) : null}
                       </div>
                     );

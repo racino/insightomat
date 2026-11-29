@@ -9,17 +9,24 @@ export function SurveyTabs({ id, count }) {
   const pathname = usePathname();
   const tabs = [
     { href: `/ankiety/${id}`, label: "Edytuj", icon: "pencil", exact: true },
-    { href: `/ankiety/${id}/przejscia`, label: "Reguły przejścia", icon: "logic" },
+
     { href: `/ankiety/${id}/wyglad`, label: "Wygląd", icon: "palette" },
     { href: `/ankiety/${id}/jezyki`, label: "Języki", icon: "languages" },
     { href: `/ankiety/${id}/zbieranie`, label: "Zbieranie", icon: "inbox" },
     { href: `/ankiety/${id}/historia`, label: "Historia", icon: "history" },
     { href: `/ankiety/${id}/wyniki`, label: "Wyniki", icon: "chart", count },
+    {
+      href: `/ankiety/${id}/przejscia`,
+      label: "Reguły przejścia",
+      icon: "logic",
+    },
   ];
   return (
     <nav className="flex gap-1 overflow-auto border-b border-line">
       {tabs.map((tab) => {
-        const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
+        const active = tab.exact
+          ? pathname === tab.href
+          : pathname.startsWith(tab.href);
         return (
           <Link
             key={tab.href}
