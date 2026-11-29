@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { CountPill } from "@/components/brand";
 import { MailingEditor } from "@/components/MailingEditor";
 import { RecipientList } from "@/components/RecipientList";
+import { Icon } from "@/components/icons";
 import { api, Button, CopyButton, Notice, SelectField, TextArea, TextField } from "@/components/ui";
 import { COLLECTOR_LABELS } from "@/lib/labels";
-import { cardClass, fieldClass } from "@/lib/styles";
+import { buttonClass, cardClass, fieldClass } from "@/lib/styles";
 import { useServerSync } from "@/components/sync";
 import { widgetCalls, widgetSnippet } from "@/lib/widget";
 
@@ -185,11 +186,19 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
                 <div className="flex flex-wrap items-center gap-2">
                   <code className="min-w-0 flex-1 truncate rounded-lg bg-paper px-3 py-2 text-xs">{collector.url}</code>
                   <CopyButton value={collector.url} label="Kopiuj link" />
+                  <a className={buttonClass("secondary")} href={collector.url} target="_blank" rel="noreferrer">
+                    <Icon name="external" />
+                    Otwórz
+                  </a>
                 </div>
                 {collector.type === "link" && collector.subdomain ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <code className="min-w-0 flex-1 truncate rounded-lg bg-paper px-3 py-2 text-xs">{collector.classicUrl}</code>
                     <CopyButton value={collector.classicUrl} label="Kopiuj link techniczny" />
+                    <a className={buttonClass("secondary")} href={collector.classicUrl} target="_blank" rel="noreferrer">
+                      <Icon name="external" />
+                      Otwórz
+                    </a>
                   </div>
                 ) : null}
               </div>

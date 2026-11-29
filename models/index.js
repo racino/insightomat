@@ -84,7 +84,7 @@ const surveySchema = new Schema(
     createdBy: { type: Schema.Types.ObjectId, ref: "User" },
     title: { type: String, required: true, trim: true },
     description: { type: String, default: "" },
-    status: { type: String, enum: ["draft", "open", "closed"], default: "closed" },
+    status: { type: String, enum: ["draft", "open", "closed"], default: "open" },
     theme: { type: Schema.Types.Mixed, default: defaultTheme },
     pages: { type: Schema.Types.Mixed, default: [] },
     variables: { type: Schema.Types.Mixed, default: [] },

@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { CountPill } from "@/components/brand";
 import { Icon } from "@/components/icons";
+import { buttonClass } from "@/lib/styles";
 
 function tabClass(active) {
   return `inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${active ? "border-accent text-accent-dark" : "border-transparent text-muted hover:text-ink"}`;
@@ -133,7 +134,7 @@ function MoreTabs({ items }) {
   );
 }
 
-export function SurveyTabs({ id, count }) {
+export function SurveyTabs({ id, count, publicUrl = "" }) {
   const pathname = usePathname();
   const tabs = [
     { href: `/ankiety/${id}`, label: "Pytania", icon: "pencil", exact: true },
@@ -149,7 +150,7 @@ export function SurveyTabs({ id, count }) {
   ];
 
   return (
-    <nav className="flex items-end border-b border-line">
+    <nav className="flex items-end gap-2 border-b border-line">
       <div className="flex min-w-0 gap-1 overflow-x-auto">
         {tabs.map((tab) => {
           const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
@@ -163,6 +164,12 @@ export function SurveyTabs({ id, count }) {
         })}
       </div>
       <MoreTabs items={more} />
+      {publicUrl ? (
+        <a className={`${buttonClass("secondary")} mb-1.5 ml-auto shrink-0`} href={publicUrl} target="_blank" rel="noreferrer">
+          <Icon name="external" />
+          Otwórz
+        </a>
+      ) : null}
     </nav>
   );
 }

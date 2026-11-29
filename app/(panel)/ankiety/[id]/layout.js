@@ -16,7 +16,11 @@ export default async function SurveyLayout({ children, params }) {
   return (
     <div className="space-y-6">
       <DraftBar survey={workspace.survey} canWrite={ctx.role !== "viewer"} />
-      <SurveyTabs id={id} count={workspace.responseCount} />
+      <SurveyTabs
+        id={id}
+        count={workspace.responseCount}
+        publicUrl={workspace.collectors.find((collector) => collector.type === "link")?.url || ""}
+      />
       {children}
     </div>
   );
