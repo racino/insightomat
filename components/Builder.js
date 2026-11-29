@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { api, Button, Notice } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
+import { BRANCH_LABEL_PARTS, branchLabel, labelPartsOf } from "@/lib/branchList";
 import { CHOICE_TYPES, QUESTION_TYPES, typeLabel } from "@/lib/labels";
 import { operatorsFor } from "@/lib/logic";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
@@ -137,6 +138,16 @@ function branchPhrase(count) {
   if (count === 1) return "1 oddział";
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} oddziały`;
   return `${count} oddziałów`;
+}
+
+function labelPartSettings(question, id, checked) {
+  const current = labelPartsOf(question.settings);
+  if (!checked && current.length === 1) return question.settings;
+  const next = BRANCH_LABEL_PARTS.map((part) => part.id).filter((partId) => (partId === id ? checked : current.includes(partId)));
+  const settings = { ...question.settings };
+  if (next.length === BRANCH_LABEL_PARTS.length) delete settings.labelParts;
+  else settings.labelParts = next;
+  return settings;
 }
 
 export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
@@ -574,6 +585,30 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                     , żeby respondent mógł je wybrać.
                   </p>
                 )}
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Podpowiedź</p>
+                  {BRANCH_LABEL_PARTS.map((part) => {
+                    const parts = labelPartsOf(question.settings);
+                    const checked = parts.includes(part.id);
+                    return (
+                      <label key={part.id} className="flex items-start gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          disabled={!canWrite || (checked && parts.length === 1)}
+                          checked={checked}
+                          onChange={(event) => updateQuestion(question.id, { settings: labelPartSettings(question, part.id, event.target.checked) })}
+                        />
+                        <span>{part.label}</span>
+                      </label>
+                    );
+                  })}
+                  {branches.length ? (
+                    <p className="text-xs text-muted">
+                      Na przykład: {branchLabel(branches.find((branch) => branchLabel(branch, labelPartsOf(question.settings))) || branches[0], labelPartsOf(question.settings))}
+                    </p>
+                  ) : null}
+                </div>
                 <label className="flex items-start gap-2 text-sm">
                   <input
                     type="checkbox"

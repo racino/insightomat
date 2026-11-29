@@ -56,6 +56,7 @@ export function QuestionInput({ question, value, onChange, error, primary, branc
           onChange={onChange}
           showAll={Boolean(question.settings?.showAll)}
           geolocation={Boolean(question.settings?.geolocation)}
+          labelParts={question.settings?.labelParts}
           primary={primary}
           t={t}
         />
