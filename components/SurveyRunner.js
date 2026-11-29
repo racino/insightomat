@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { QuestionInput } from "@/components/QuestionInput";
+import { SurveyLogo, surveyLogoSrc } from "@/components/SurveyLogo";
 import { ThemedFrame } from "@/components/ThemedFrame";
 import { api } from "@/components/ui";
 import { nextStep, validatePage, visibleQuestions } from "@/lib/logic";
@@ -25,6 +26,19 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   const progress = pages.length ? Math.round(((pageIndex + 1) / pages.length) * 100) : 0;
   const upcoming = page ? nextStep(survey, page.id, current?.startQuestionId, readyAnswers) : { type: "end" };
   const ink = buttonInk(theme.primary);
+  const logo = (
+    <SurveyLogo
+      src={surveyLogoSrc({
+        hasLogo: survey.hasLogo,
+        logoUrl: theme.logoUrl,
+        surveyId: survey.id,
+        slug,
+        version: survey.logoVersion,
+        logoToken: survey.logoToken,
+        prefer: mode === "preview" ? "editor" : "public",
+      })}
+    />
+  );
 
   useEffect(() => {
     if (mode !== "live" || !recipientToken || !slug) return;
@@ -38,6 +52,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   if (!pages.length || !page) {
     return (
       <ThemedFrame theme={theme} embedded={embedded}>
+        {logo}
         <p>Ta ankieta nie ma jeszcze pytań.</p>
       </ThemedFrame>
     );
@@ -91,6 +106,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   if (done) {
     return (
       <ThemedFrame theme={theme} embedded={embedded}>
+        {logo}
         <h2 className="text-2xl font-semibold">{theme.thankYouTitle}</h2>
         <p className="mt-3 text-sm leading-6 opacity-80">{theme.thankYouText}</p>
         <button
@@ -113,10 +129,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   return (
     <ThemedFrame theme={theme} embedded={embedded}>
       {mode === "preview" ? <p className="mb-4 text-xs font-medium uppercase tracking-wide opacity-60">Podgląd — odpowiedzi nie są zapisywane</p> : null}
-      {theme.logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={theme.logoUrl} alt="" className="mb-5 max-h-12 max-w-full object-contain" />
-      ) : null}
+      {logo}
       <div className="mb-5 h-1.5 overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, currentColor 12%, transparent)" }}>
         <div className="h-full rounded-full" style={{ width: `${progress}%`, background: theme.primary }} />
       </div>

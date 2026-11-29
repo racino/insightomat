@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SurveyLogo, surveyLogoSrc } from "@/components/SurveyLogo";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { api, Button } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { noteDraftSave } from "@/lib/draftSession";
 import { colorsFromPreset, PRESETS, resolveTheme } from "@/lib/theme";
-import { fieldClass } from "@/lib/styles";
+import { buttonClass, fieldClass } from "@/lib/styles";
 
 const samplePages = [
   {
@@ -32,8 +33,17 @@ const samplePages = [
 
 export function ThemeEditor({ survey, canWrite }) {
   const [theme, setTheme] = useState(() => resolveTheme(survey.theme));
+  const [hasLogo, setHasLogo] = useState(Boolean(survey.hasLogo));
+  const [logoVersion, setLogoVersion] = useState(survey.logoVersion || 0);
   const [message, setMessage] = useState("");
   const skipSave = useRef(true);
+  const logoSrc = surveyLogoSrc({
+    hasLogo,
+    logoUrl: resolveTheme(theme).logoUrl,
+    surveyId: survey.id,
+    version: logoVersion,
+    prefer: "editor",
+  });
 
   useServerSync(JSON.stringify(survey.theme || {}), () => {
     skipSave.current = true;
@@ -61,6 +71,46 @@ export function ThemeEditor({ survey, canWrite }) {
 
   function setPreset(preset) {
     setTheme((current) => ({ ...current, preset, ...colorsFromPreset(preset) }));
+  }
+
+  async function onLogoFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !canWrite) return;
+    if (file.size > 1_000_000) {
+      setMessage("Logo może mieć najwyżej 1 MB");
+      return;
+    }
+    if (file.type && !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
+      setMessage("Dozwolone formaty: PNG, JPEG, WebP i GIF");
+      return;
+    }
+    setMessage("Wgrywanie logo…");
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch(`/api/surveys/${survey.id}/logo`, { method: "POST", body });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Nie udało się dodać logo");
+      setHasLogo(true);
+      setLogoVersion(data.logoVersion || Date.now());
+      setMessage("Zapisano");
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  async function removeLogo() {
+    setMessage("Usuwanie logo…");
+    try {
+      const data = await api(`/api/surveys/${survey.id}/logo`, { method: "DELETE" });
+      setHasLogo(false);
+      setLogoVersion(data.logoVersion || Date.now());
+      setTheme((current) => (current.logoUrl ? { ...current, logoUrl: "" } : current));
+      setMessage("Zapisano");
+    } catch (error) {
+      setMessage(error.message);
+    }
   }
 
   return (
@@ -108,8 +158,30 @@ export function ThemeEditor({ survey, canWrite }) {
             </label>
           ))}
         </div>
+        <div className="block text-sm">
+          <span className="mb-1.5 block font-medium">Logo</span>
+          {logoSrc ? <SurveyLogo src={logoSrc} /> : <p className="mb-3 text-xs text-muted">Brak logo. Wgraj plik albo podaj adres.</p>}
+          <div className="flex flex-wrap gap-2">
+            <label className={buttonClass("secondary", canWrite ? "cursor-pointer" : "pointer-events-none opacity-50")}>
+              Dodaj logo
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="sr-only"
+                disabled={!canWrite}
+                onChange={onLogoFile}
+              />
+            </label>
+            {logoSrc ? (
+              <Button variant="ghost" disabled={!canWrite} onClick={removeLogo}>
+                Usuń
+              </Button>
+            ) : null}
+          </div>
+          <p className="mt-2 text-xs text-muted">PNG, JPEG, WebP lub GIF, do 1 MB. Wgrany plik ma pierwszeństwo przed adresem.</p>
+        </div>
         <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Logo (adres URL)</span>
+          <span className="mb-1.5 block font-medium">Adres logo</span>
           <input className={fieldClass} disabled={!canWrite} value={theme.logoUrl || ""} placeholder="https://" onChange={(event) => setTheme((current) => ({ ...current, logoUrl: event.target.value }))} />
         </label>
         <label className="block text-sm">
@@ -133,7 +205,11 @@ export function ThemeEditor({ survey, canWrite }) {
         </label>
         {!canWrite ? <p className="text-sm text-muted">Obserwator może oglądać wygląd, bez zapisywania zmian.</p> : null}
       </section>
-      <SurveyRunner survey={{ title: survey.title, description: survey.description, theme, pages: samplePages }} mode="preview" embedded />
+      <SurveyRunner
+        survey={{ id: survey.id, title: survey.title, description: survey.description, theme, pages: samplePages, hasLogo, logoVersion }}
+        mode="preview"
+        embedded
+      />
     </div>
   );
 }
