@@ -130,6 +130,7 @@ const collectorSchema = new Schema(
     type: { type: String, enum: ["link", "email", "embed", "widget"], required: true },
     name: { type: String, required: true },
     slug: { type: String, required: true, unique: true },
+    subdomain: { type: String },
     status: { type: String, enum: ["active", "closed"], default: "active" },
     password: { type: String, default: "" },
     responseLimit: { type: Number, default: null },
@@ -144,6 +145,7 @@ const collectorSchema = new Schema(
   },
   { timestamps: true }
 );
+collectorSchema.index({ subdomain: 1 }, { unique: true, sparse: true });
 
 const recipientSchema = new Schema(
   {

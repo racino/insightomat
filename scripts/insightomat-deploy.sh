@@ -98,4 +98,6 @@ mv "$NEW_DIST" .next
 
 NODE_ENV=production pm2 startOrRestart ecosystem.config.cjs --update-env
 pm2 save
+install -m 755 "$APP/scripts/insightomat-subdomain.sh" /usr/local/bin/insightomat-subdomain
+/usr/local/bin/insightomat-subdomain ensure
 echo "===== $(date -Is) deploy ok $AFTER_SHORT ====="

@@ -36,6 +36,7 @@ function settingsOf(collector) {
     closeAt: collector.closeAt || "",
   };
   if (collector.type === "widget") body.widget = collector.widget;
+  if (collector.type === "link") body.subdomain = collector.subdomain || "";
   return body;
 }
 
@@ -158,11 +159,36 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
               )}
               <TextField label="Limit odpowiedzi" type="number" min="1" disabled={!canWrite} value={collector.responseLimit} placeholder="Bez limitu" onChange={(event) => patchLocal(collector.id, { responseLimit: event.target.value })} />
               <TextField label="Zamknij dnia" type="datetime-local" disabled={!canWrite} value={collector.closeAt || ""} onChange={(event) => patchLocal(collector.id, { closeAt: event.target.value })} />
+              {collector.type === "link" ? (
+                <label className="block text-sm md:col-span-2">
+                  <span className="mb-1.5 block font-medium text-ink">Adres</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <input
+                      className={fieldClass}
+                      disabled={!canWrite}
+                      maxLength={32}
+                      placeholder="nazwa"
+                      value={collector.subdomain || ""}
+                      onChange={(event) => patchLocal(collector.id, { subdomain: event.target.value.toLowerCase() })}
+                    />
+                    <span className="shrink-0 text-sm text-muted">.insightomat.com</span>
+                  </span>
+                  <span className="mt-1 block text-xs text-muted">Zapis chwilę trwa, bo powstaje certyfikat. Puste pole zdejmuje adres.</span>
+                </label>
+              ) : null}
             </div>
             {collector.type !== "email" ? (
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-lg bg-paper px-3 py-2 text-xs">{collector.url}</code>
-                <CopyButton value={collector.url} label="Kopiuj link" />
+              <div className="mt-4 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="min-w-0 flex-1 truncate rounded-lg bg-paper px-3 py-2 text-xs">{collector.url}</code>
+                  <CopyButton value={collector.url} label="Kopiuj link" />
+                </div>
+                {collector.type === "link" && collector.subdomain ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <code className="min-w-0 flex-1 truncate rounded-lg bg-paper px-3 py-2 text-xs">{collector.classicUrl}</code>
+                    <CopyButton value={collector.classicUrl} label="Kopiuj link techniczny" />
+                  </div>
+                ) : null}
               </div>
             ) : null}
             {collector.type === "embed" ? (

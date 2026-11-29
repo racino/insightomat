@@ -137,7 +137,10 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
       });
       const thanks = new URLSearchParams({ lang: localized.locale });
       if (embedded) thanks.set("embed", "1");
-      window.location.href = `/a/${slug}/dziekujemy?${thanks.toString()}`;
+      const host = window.location.hostname;
+      const onSubdomain = host.endsWith(".insightomat.com") && host !== "www.insightomat.com";
+      const path = onSubdomain ? "/dziekujemy" : `/a/${slug}/dziekujemy`;
+      window.location.href = `${path}?${thanks.toString()}`;
     } catch (error) {
       setFormError(error.message);
       setPending(false);
