@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { HtmlSourceEditor } from "@/components/HtmlBlock";
 import { QuestionTypePicker } from "@/components/QuestionTypePicker";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { api, Button, Notice } from "@/components/ui";
@@ -236,6 +237,19 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
       next.columns = [];
       next.settings = { geolocation: false, showAll: false };
     }
+    if (type === "html" || type === "text") {
+      next.options = [];
+      next.rows = [];
+      next.columns = [];
+      next.settings = type === "html" ? { html: "", css: "", js: "" } : {};
+      next.required = false;
+      next.logic = [];
+      const untitled = !String(next.title || "").trim() || next.title === "Nowe pytanie" || next.title === "Pytanie" || next.title === "HTML";
+      if (type === "html" && untitled) next.title = "HTML";
+      if (type === "text" && untitled) next.title = "";
+      updateQuestion(current.id, next);
+      return;
+    }
     const operators = operatorsFor(type);
     next.logic = (current.logic || []).map((rule) => ({
       ...rule,
@@ -396,7 +410,7 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                             onClick={() => { setPageId(item.id); setQuestionId(entry.id); }}
                             className="min-w-0 flex-1 cursor-grab rounded-lg px-1 py-1.5 text-left text-sm active:cursor-grabbing"
                           >
-                            <span className="block truncate">{entry.title || "Pytanie"}</span>
+                            <span className="block truncate">{entry.type === "text" ? entry.title || "Paragraf" : entry.title || "Pytanie"}</span>
                             <span className="block truncate text-xs opacity-70">{typeLabel(entry.type)}</span>
                           </button>
                           {canWrite && shift ? (
@@ -444,14 +458,22 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
         {page && question ? (
           <section className="rounded-2xl border border-line bg-card p-5">
             <div className="space-y-3">
-              <label className="block text-sm">
-                <span className="mb-1.5 block font-medium">Tytuł strony</span>
-                <input className={fieldClass} value={page.title} disabled={!canWrite} maxLength={200} onChange={(event) => updatePage(page.id, { title: event.target.value })} />
-              </label>
-              <label className="block text-sm">
-                <span className="mb-1.5 block font-medium">Opis strony</span>
-                <textarea className={fieldClass} rows={2} value={page.description || ""} disabled={!canWrite} maxLength={1000} onChange={(event) => updatePage(page.id, { description: event.target.value })} />
-              </label>
+              {question.type === "html" ? (
+                <HtmlSourceEditor key={question.id} settings={question.settings} disabled={!canWrite} onChange={(settings) => updateQuestion(question.id, { settings })} />
+              ) : question.type === "text" ? (
+                <>
+                  <p className="text-sm text-muted">Tytuł i opis są opcjonalne. Możesz podać tylko jeden z nich.</p>
+                  <label className="block text-sm">
+                    <span className="mb-1.5 block font-medium">Tytuł</span>
+                    <textarea className={`${fieldClass} text-base font-medium`} rows={2} value={question.title} disabled={!canWrite} maxLength={500} placeholder="Opcjonalny" onChange={(event) => updateQuestion(question.id, { title: event.target.value })} />
+                  </label>
+                  <label className="block text-sm">
+                    <span className="mb-1.5 block font-medium">Opis</span>
+                    <textarea className={fieldClass} rows={3} value={question.description || ""} disabled={!canWrite} maxLength={1000} placeholder="Opcjonalny" onChange={(event) => updateQuestion(question.id, { description: event.target.value })} />
+                  </label>
+                </>
+              ) : (
+                <>
               <label className="block text-sm">
                 <span className="mb-1.5 block font-medium">Treść pytania</span>
                 <textarea className={`${fieldClass} text-base font-medium`} rows={3} value={question.title} disabled={!canWrite} maxLength={500} onChange={(event) => updateQuestion(question.id, { title: event.target.value })} />
@@ -488,6 +510,8 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                   </div>
                 </div>
               ) : null}
+                </>
+              )}
               {canWrite ? (
                 <div className="flex flex-wrap gap-2">
                   {move ? (
@@ -536,10 +560,12 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
         {question ? (
           <aside className="space-y-4 rounded-2xl border border-line bg-card p-4">
             <QuestionTypePicker value={question.type} disabled={!canWrite} onChange={(type) => changeType(question, type)} />
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" disabled={!canWrite} checked={Boolean(question.required)} onChange={(event) => updateQuestion(question.id, { required: event.target.checked })} />
-              Wymagane
-            </label>
+            {question.type !== "html" && question.type !== "text" ? (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" disabled={!canWrite} checked={Boolean(question.required)} onChange={(event) => updateQuestion(question.id, { required: event.target.checked })} />
+                Wymagane
+              </label>
+            ) : null}
             {question.type === "rating" ? (
               <label className="block text-sm">
                 <span className="mb-1.5 block font-medium">Skala do</span>
@@ -643,6 +669,7 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                 </label>
               </div>
             ) : null}
+            {operatorsFor(question.type).length ? (
             <div>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-medium">Logika</p>
@@ -702,7 +729,7 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                       <select className={fieldClass} disabled={!canWrite} value={rule.targetId} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, targetId: event.target.value } : entry)) })}>
                         <option value="">Wybierz pytanie</option>
                         {pages.flatMap((item) => item.questions.map((entry) => (
-                          <option key={entry.id} value={entry.id}>{item.title}: {entry.title}</option>
+                          <option key={entry.id} value={entry.id}>{item.title}: {entry.type === "text" ? entry.title || "Paragraf" : entry.title || "Pytanie"}</option>
                         )))}
                       </select>
                     ) : null}
@@ -715,7 +742,8 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                 ))}
               </div>
             </div>
-            {aiEnabled && canWrite ? (
+            ) : null}
+            {aiEnabled && canWrite && question.type !== "html" && question.type !== "text" ? (
               <div className="space-y-2 border-t border-line pt-4">
                 <Button
                   variant="secondary"

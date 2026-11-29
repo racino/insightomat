@@ -177,6 +177,25 @@ function NumberIcon({ className }) {
   );
 }
 
+function TextBlockIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M4 6.2h9.5" strokeWidth="2.2" />
+      <path d="M4 11.2h16M4 15.2h16M4 19.2h9" />
+    </Icon>
+  );
+}
+
+function HtmlIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M8.2 8.2 4.5 12l3.7 3.8" />
+      <path d="M15.8 8.2 19.5 12l-3.7 3.8" />
+      <path d="M13.2 5.5 10.8 18.5" />
+    </Icon>
+  );
+}
+
 const ICONS = {
   single: SingleIcon,
   multi: MultiIcon,
@@ -192,6 +211,8 @@ const ICONS = {
   date: DateIcon,
   email: EmailIcon,
   number: NumberIcon,
+  html: HtmlIcon,
+  text: TextBlockIcon,
 };
 
 export function QuestionTypeIcon({ type, className }) {

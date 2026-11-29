@@ -181,11 +181,8 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
         <div className="h-full rounded-full" style={{ width: `${progress}%`, background: theme.primary }} />
       </div>
       <p className="text-xs font-medium uppercase tracking-wide opacity-60">{t("chrome.page", { page: pageIndex + 1, total: pages.length })}</p>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight">{stack.length === 1 ? view.title : page.title}</h1>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight">{view.title}</h1>
       {stack.length === 1 && view.description ? <p className="mt-2 text-sm leading-6 opacity-80">{view.description}</p> : null}
-      {stack.length > 1 && page.description ? <p className="mt-2 text-sm leading-6 opacity-80">{page.description}</p> : null}
-      {stack.length === 1 && page.title && page.title !== view.title ? <h2 className="mt-6 text-lg font-semibold">{page.title}</h2> : null}
-      {stack.length === 1 && page.description ? <p className="mt-1 text-sm opacity-75">{page.description}</p> : null}
       <div className="mt-6 space-y-7">
         {visible.map((question) => (
           <QuestionInput

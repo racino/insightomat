@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BranchPicker } from "@/components/BranchPicker";
+import { HtmlBlock } from "@/components/HtmlBlock";
 import { chromeText, interpolate } from "@/lib/i18n";
 import { maxDiffDesign } from "@/lib/maxdiff";
 
@@ -10,6 +11,19 @@ function polish(key, vars) {
 }
 
 export function QuestionInput({ question, value, onChange, error, primary, branches = [], t = polish }) {
+  if (question.type === "html") return <HtmlBlock question={question} />;
+  if (question.type === "text") {
+    const title = String(question.title || "").trim();
+    const description = String(question.description || "").trim();
+    if (!title && !description) return null;
+    return (
+      <div className="space-y-2">
+        {title ? <h2 className="text-lg font-semibold">{title}</h2> : null}
+        {description ? <p className="text-sm leading-6 opacity-80">{description}</p> : null}
+      </div>
+    );
+  }
+
   const choice = (selected) => ({
     borderColor: selected ? primary : "color-mix(in srgb, currentColor 16%, transparent)",
     background: selected ? `color-mix(in srgb, ${primary} 10%, transparent)` : "transparent",
