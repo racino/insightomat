@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { HtmlSourceEditor } from "@/components/HtmlBlock";
 import { QuestionTypePicker } from "@/components/QuestionTypePicker";
 import { SurveyRunner } from "@/components/SurveyRunner";
-import { api, Button, Notice } from "@/components/ui";
+import { api, Button } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { BRANCH_LABEL_PARTS, branchLabel, labelPartsOf } from "@/lib/branchList";
 import { CHOICE_TYPES, typeLabel } from "@/lib/labels";
@@ -13,7 +13,7 @@ import { operatorsFor } from "@/lib/logic";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
 import { noteDraftSave } from "@/lib/draftSession";
 import { blankRecordingSettings } from "@/lib/recording";
-import { blankOption, blankPage, blankQuestion, leadParagraph } from "@/lib/shape";
+import { blankOption, blankPage, blankQuestion, leadParagraph, pageName } from "@/lib/shape";
 import { buttonClass, fieldClass } from "@/lib/styles";
 
 function missingMaxDiffFeatures(question) {
@@ -124,8 +124,10 @@ function swap(list, index, direction) {
   return next;
 }
 
-const nudgeClass =
-  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm text-muted transition hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-40";
+const iconButtonClass =
+  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm text-muted transition disabled:cursor-not-allowed disabled:opacity-40";
+const nudgeClass = `${iconButtonClass} hover:bg-black/5`;
+const trashClass = `${iconButtonClass} hover:bg-rose-50 hover:text-rose-700`;
 
 function questionMoveState(pages, pageId, questionId) {
   const pageIndex = pages.findIndex((item) => item.id === pageId);
@@ -139,8 +141,6 @@ function questionMoveState(pages, pageId, questionId) {
   return {
     canUp: !atTop || hasPrev,
     canDown: !atBottom || hasNext,
-    upLabel: atTop && hasPrev ? "Na poprzednią stronę" : "Wyżej",
-    downLabel: atBottom && hasNext ? "Na następną stronę" : "Niżej",
     upAria: atTop && hasPrev ? "Przenieś pytanie na poprzednią stronę" : "Przesuń pytanie wyżej",
     downAria: atBottom && hasNext ? "Przenieś pytanie na następną stronę" : "Przesuń pytanie niżej",
   };
@@ -181,6 +181,17 @@ function ExportIcon() {
       <path d="M12 3v12" strokeLinecap="round" />
       <path d="m7 11 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M4 21h16" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.25 4.5h9.5" />
+      <path d="M6.25 4.4V3.25h3.5V4.4" />
+      <path d="M4.5 4.5l.55 8.25h6.9L12.5 4.5" />
+      <path d="M7 7.1v3.3M9 7.1v3.3" />
     </svg>
   );
 }
@@ -256,7 +267,7 @@ function editorPages(survey, canWrite) {
   return { pages, inserted: pages[0]?.questions?.[0]?.id !== source[0]?.questions?.[0]?.id };
 }
 
-export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
+export function Builder({ survey, canWrite, branches = [] }) {
   const boot = useRef(null);
   if (!boot.current) boot.current = editorPages(survey, canWrite);
   const [pages, setPages] = useState(boot.current.pages);
@@ -265,9 +276,6 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
   const [preview, setPreview] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
   const [saveState, setSaveState] = useState("");
-  const [suggestion, setSuggestion] = useState(null);
-  const [aiError, setAiError] = useState("");
-  const [aiPending, setAiPending] = useState(false);
   const [dragId, setDragId] = useState("");
   const [dropAt, setDropAt] = useState(null);
   const skipSave = useRef(!boot.current.inserted);
@@ -399,6 +407,24 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
     placeQuestion(questionId, other.id, direction < 0 ? other.questions.length : 0);
   }
 
+  function removeQuestion(host, entryId) {
+    if (!host || host.questions.length < 2) return;
+    if (!window.confirm("Usunąć to pytanie?")) return;
+    const questions = host.questions.filter((entry) => entry.id !== entryId);
+    updatePage(host.id, { questions });
+    if (question?.id === entryId) setQuestionId(questions[0].id);
+  }
+
+  function removePage(pageIdToRemove) {
+    if (pages.length < 2) return;
+    if (!window.confirm("Usunąć tę stronę razem z pytaniami?")) return;
+    const nextPages = pages.filter((item) => item.id !== pageIdToRemove);
+    setPages(nextPages);
+    if (page?.id !== pageIdToRemove) return;
+    setPageId(nextPages[0].id);
+    setQuestionId(nextPages[0].questions[0].id);
+  }
+
   function beginQuestionDrag(event, pageIdToSelect, questionId) {
     if (event.target instanceof Element && event.target.closest("[data-nudge]")) {
       event.preventDefault();
@@ -443,7 +469,16 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
   }
 
   const liveSurvey = { ...survey, pages };
-  const move = page && question ? questionMoveState(pages, page.id, question.id) : null;
+  const questionNumbers = new Map();
+  {
+    let number = 0;
+    for (const item of pages) {
+      for (const entry of item.questions) {
+        number += 1;
+        questionNumbers.set(entry.id, number);
+      }
+    }
+  }
 
   if (preview) {
     return (
@@ -478,29 +513,30 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
           </Button>
         </div>
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-[240px_minmax(0,1fr)_300px]">
-        <aside className="rounded-2xl border border-line bg-card p-3">
-          <div className="space-y-3">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <aside className="min-w-0">
+          <div>
             {pages.map((item, index) => (
-              <div
-                key={item.id}
+              <div key={item.id}>
+              <section
                 data-page-id={item.id}
-                className={`rounded-xl p-2 ${item.id === page?.id ? "bg-paper" : ""} ${dragId && dropAt?.pageId === item.id ? "ring-1 ring-accent" : ""}`}
+                className={`rounded-2xl border bg-card ${item.id === page?.id ? "border-accent" : "border-line"} ${dragId && dropAt?.pageId === item.id ? "ring-1 ring-accent" : ""}`}
                 onDragOver={canWrite ? onPageDragOver : undefined}
                 onDrop={canWrite ? onPageDrop : undefined}
               >
-                <div className="flex gap-1">
+                <div className="flex items-center gap-1 border-b border-line px-3 py-2">
                   <button type="button" className="min-w-0 flex-1 truncate px-1 text-left text-sm font-medium" onClick={() => { setPageId(item.id); setQuestionId(item.questions[0]?.id || ""); }}>
-                    {item.title || `Strona ${index + 1}`}
+                    {pageName(index)}
                   </button>
                   {canWrite ? (
                     <>
                       <button type="button" className={nudgeClass} aria-label="Przesuń stronę wyżej" disabled={index === 0} onClick={() => setPages(swap(pages, index, -1))}>↑</button>
                       <button type="button" className={nudgeClass} aria-label="Przesuń stronę niżej" disabled={index === pages.length - 1} onClick={() => setPages(swap(pages, index, 1))}>↓</button>
+                      <button type="button" className={trashClass} aria-label="Usuń stronę" disabled={pages.length < 2} onClick={() => removePage(item.id)}><TrashIcon /></button>
                     </>
                   ) : null}
                 </div>
-                <div className="mt-2 space-y-1">
+                <div className="space-y-1 p-2">
                   {item.questions.map((entry, questionIndex) => {
                     const shift = questionMoveState(pages, item.id, entry.id);
                     const selected = entry.id === question?.id;
@@ -526,15 +562,19 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                             onDragStart={canWrite ? (event) => beginQuestionDrag(event, item.id, entry.id) : undefined}
                             onDragEnd={canWrite ? endQuestionDrag : undefined}
                             onClick={() => { setPageId(item.id); setQuestionId(entry.id); }}
-                            className="min-w-0 flex-1 cursor-grab rounded-lg px-1 py-1.5 text-left text-sm active:cursor-grabbing"
+                            className="flex min-w-0 flex-1 cursor-grab items-start gap-1.5 rounded-lg px-1 py-1.5 text-left text-sm active:cursor-grabbing"
                           >
-                            <span className="block truncate">{entry.type === "text" ? entry.title || "Paragraf" : entry.title || "Pytanie"}</span>
-                            <span className="block truncate text-xs opacity-70">{typeLabel(entry.type)}</span>
+                            <span className="mt-0.5 w-5 shrink-0 text-xs tabular-nums opacity-70">{questionNumbers.get(entry.id)}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">{entry.type === "text" ? entry.title || "Paragraf" : entry.title || "Pytanie"}</span>
+                              <span className="block truncate text-xs opacity-70">{typeLabel(entry.type)}</span>
+                            </span>
                           </button>
                           {canWrite && shift ? (
                             <>
                               <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.upAria} disabled={!shift.canUp} onClick={() => shiftQuestion(entry.id, -1)}>↑</button>
                               <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.downAria} disabled={!shift.canDown} onClick={() => shiftQuestion(entry.id, 1)}>↓</button>
+                              <button type="button" data-nudge="" className={trashClass} aria-label="Usuń pytanie" disabled={item.questions.length < 2} onClick={() => removeQuestion(item, entry.id)}><TrashIcon /></button>
                             </>
                           ) : null}
                       </div>
@@ -542,38 +582,51 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                   })}
                 </div>
                 {canWrite ? (
+                  <div className="px-3 pb-3">
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        const created = blankQuestion("single");
+                        updatePage(item.id, { questions: [...item.questions, created] });
+                        setPageId(item.id);
+                        setQuestionId(created.id);
+                      }}
+                    >
+                      Dodaj pytanie
+                    </Button>
+                  </div>
+                ) : null}
+              </section>
+              {canWrite ? (
+                <div className="flex flex-col items-center">
+                  <span aria-hidden="true" className="h-3 w-px bg-line" />
                   <Button
-                    className="mt-1 w-full"
+                    variant="secondary"
+                    className="my-1"
                     onClick={() => {
-                      const created = blankQuestion("single");
-                      updatePage(item.id, { questions: [...item.questions, created] });
-                      setPageId(item.id);
-                      setQuestionId(created.id);
+                      const created = blankPage(index + 2);
+                      const next = [...pages];
+                      next.splice(index + 1, 0, created);
+                      setPages(next);
+                      setPageId(created.id);
+                      setQuestionId(created.questions[0].id);
                     }}
                   >
-                    Dodaj pytanie
+                    Dodaj stronę
                   </Button>
-                ) : null}
+                  {index < pages.length - 1 ? <span aria-hidden="true" className="h-3 w-px bg-line" /> : null}
+                </div>
+              ) : index < pages.length - 1 ? (
+                <div aria-hidden="true" className="mx-auto h-6 w-px bg-line" />
+              ) : null}
               </div>
             ))}
           </div>
-          {canWrite ? (
-            <Button
-              variant="secondary"
-              className="mt-3 w-full"
-              onClick={() => {
-                const created = blankPage(pages.length + 1);
-                setPages([...pages, created]);
-                setPageId(created.id);
-                setQuestionId(created.questions[0].id);
-              }}
-            >
-              Dodaj stronę
-            </Button>
-          ) : null}
         </aside>
 
-        {page && question ? (
+        {question ? (
+          <div className="min-w-0 space-y-4 lg:sticky lg:top-[calc(1rem+var(--draft-sticky,0px))] lg:z-10 lg:max-h-[calc(100dvh-2rem-var(--draft-sticky,0px))] lg:self-start lg:overflow-y-auto">
+          {page ? (
           <section className="rounded-2xl border border-line bg-card p-5">
             <div className="space-y-3">
               {question.type === "html" ? (
@@ -630,52 +683,9 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
               ) : null}
                 </>
               )}
-              {canWrite ? (
-                <div className="flex flex-wrap gap-2">
-                  {move ? (
-                    <>
-                      <Button variant="secondary" aria-label={move.upAria} disabled={!move.canUp} onClick={() => shiftQuestion(question.id, -1)}>
-                        {move.upLabel}
-                      </Button>
-                      <Button variant="secondary" aria-label={move.downAria} disabled={!move.canDown} onClick={() => shiftQuestion(question.id, 1)}>
-                        {move.downLabel}
-                      </Button>
-                    </>
-                  ) : null}
-                  {page.questions.length > 1 ? (
-                    <Button
-                      variant="danger"
-                      onClick={() => {
-                        if (!window.confirm("Usunąć to pytanie?")) return;
-                        const questions = page.questions.filter((entry) => entry.id !== question.id);
-                        updatePage(page.id, { questions });
-                        setQuestionId(questions[0].id);
-                      }}
-                    >
-                      Usuń pytanie
-                    </Button>
-                  ) : null}
-                  {pages.length > 1 ? (
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        if (!window.confirm("Usunąć tę stronę razem z pytaniami?")) return;
-                        const nextPages = pages.filter((item) => item.id !== page.id);
-                        setPages(nextPages);
-                        setPageId(nextPages[0].id);
-                        setQuestionId(nextPages[0].questions[0].id);
-                      }}
-                    >
-                      Usuń stronę
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
             </div>
           </section>
-        ) : null}
-
-        {question ? (
+          ) : null}
           <aside className="space-y-4 rounded-2xl border border-line bg-card p-4">
             <QuestionTypePicker value={question.type} disabled={!canWrite} onChange={(type) => changeType(question, type)} />
             {question.type !== "html" && question.type !== "text" ? (
@@ -841,16 +851,16 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                     {rule.action === "goto_page" ? (
                       <select className={fieldClass} disabled={!canWrite} value={rule.targetId} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, targetId: event.target.value } : entry)) })}>
                         <option value="">Wybierz stronę</option>
-                        {pages.map((item) => (
-                          <option key={item.id} value={item.id}>{item.title}</option>
+                        {pages.map((item, index) => (
+                          <option key={item.id} value={item.id}>{pageName(index)}</option>
                         ))}
                       </select>
                     ) : null}
                     {rule.action === "goto_question" ? (
                       <select className={fieldClass} disabled={!canWrite} value={rule.targetId} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, targetId: event.target.value } : entry)) })}>
                         <option value="">Wybierz pytanie</option>
-                        {pages.flatMap((item) => item.questions.map((entry) => (
-                          <option key={entry.id} value={entry.id}>{item.title}: {entry.type === "text" ? entry.title || "Paragraf" : entry.title || "Pytanie"}</option>
+                        {pages.flatMap((item, index) => item.questions.map((entry) => (
+                          <option key={entry.id} value={entry.id}>{pageName(index)}: {entry.type === "text" ? entry.title || "Paragraf" : entry.title || "Pytanie"}</option>
                         )))}
                       </select>
                     ) : null}
@@ -864,67 +874,8 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
               </div>
             </div>
             ) : null}
-            {aiEnabled && canWrite && question.type !== "html" && question.type !== "text" ? (
-              <div className="space-y-2 border-t border-line pt-4">
-                <Button
-                  variant="secondary"
-                  disabled={aiPending}
-                  onClick={async () => {
-                    setAiPending(true);
-                    setAiError("");
-                    try {
-                      const data = await api(`/api/surveys/${survey.id}/ai/question`, { method: "POST", body: { question } });
-                      const options = data.suggestion.options || [];
-                      const usesOptions = CHOICE_TYPES.has(question.type) || question.type === "maxdiff";
-                      setSuggestion({
-                        questionId: question.id,
-                        ...data.suggestion,
-                        replacesLogic: usesOptions && options.length !== (question.options || []).length,
-                      });
-                    } catch (error) {
-                      setAiError(error.message);
-                    } finally {
-                      setAiPending(false);
-                    }
-                  }}
-                >
-                  {aiPending ? "Poprawianie…" : "Ulepsz pytanie"}
-                </Button>
-                <Notice>{aiError}</Notice>
-                {suggestion?.questionId === question.id ? (
-                  <div className="space-y-2 rounded-xl bg-accent-soft p-3 text-sm">
-                    <p className="font-medium">{suggestion.title}</p>
-                    {suggestion.description ? <p className="text-muted">{suggestion.description}</p> : null}
-                    {suggestion.options?.length ? <p>{suggestion.options.join(" · ")}</p> : null}
-                    {suggestion.replacesLogic ? <p className="text-xs">Nowe opcje zastąpią obecne, a reguły tego pytania zostaną usunięte.</p> : null}
-                    <div className="flex gap-2">
-                      <Button
-                        onClick={() => {
-                          const patch = { title: suggestion.title, description: suggestion.description || "" };
-                          const usesOptions = CHOICE_TYPES.has(question.type) || question.type === "maxdiff";
-                          const minOptions = question.type === "maxdiff" ? 3 : 2;
-                          if (usesOptions && suggestion.options?.length >= minOptions) {
-                            if (suggestion.options.length === question.options.length) {
-                              patch.options = question.options.map((option, index) => ({ ...option, label: suggestion.options[index] }));
-                            } else {
-                              patch.options = suggestion.options.map((label) => blankOption(label));
-                              patch.logic = [];
-                            }
-                            if (question.type === "maxdiff") patch.settings = { perSet: maxDiffPerSet(patch.options.length, question.settings?.perSet) };
-                          }
-                          updateQuestion(question.id, patch);
-                          setSuggestion(null);
-                        }}
-                      >
-                        Zastosuj
-                      </Button>
-                      <Button variant="secondary" onClick={() => setSuggestion(null)}>Odrzuć</Button>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
           </aside>
+          </div>
         ) : null}
       </div>
     </div>

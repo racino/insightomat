@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { QuestionTypeIcon } from "@/components/QuestionTypeIcon";
 import { QUESTION_TYPES, typeLabel } from "@/lib/labels";
 
@@ -28,6 +29,36 @@ function columnCount(grid) {
   return count || 1;
 }
 
+function sameBox(current, next) {
+  if (!current || !next) return current === next;
+  return current.left === next.left
+    && current.width === next.width
+    && current.maxHeight === next.maxHeight
+    && current.top === next.top
+    && current.bottom === next.bottom;
+}
+
+function measureBox(button) {
+  const rect = button?.getBoundingClientRect();
+  if (!rect || !rect.width) return null;
+  const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 16);
+  const spaceAbove = Math.max(0, rect.top - 16);
+  const up = spaceBelow < 280 && spaceAbove > spaceBelow;
+  const maxHeight = Math.max(220, Math.min(448, up ? spaceAbove : spaceBelow));
+  const margin = 8;
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const available = Math.max(0, rect.right - margin);
+  const preferred = window.innerWidth >= 640 ? Math.min(34 * rem, window.innerWidth - margin * 2) : rect.width;
+  const width = Math.min(preferred, available);
+  const left = Math.max(margin, rect.right - width);
+  return {
+    left,
+    width,
+    maxHeight,
+    ...(up ? { bottom: window.innerHeight - rect.top + 8 } : { top: rect.bottom + 8 }),
+  };
+}
+
 function nextIndex(index, key, columns) {
   const last = QUESTION_TYPES.length - 1;
   if (key === "ArrowRight") return Math.min(last, index + 1);
@@ -41,11 +72,11 @@ function nextIndex(index, key, columns) {
 
 export function QuestionTypePicker({ value, onChange, disabled = false }) {
   const [open, setOpen] = useState(false);
-  const [placement, setPlacement] = useState("down");
-  const [panelMax, setPanelMax] = useState(448);
+  const [box, setBox] = useState(null);
   const [activeId, setActiveId] = useState(value);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
+  const listRef = useRef(null);
   const gridRef = useRef(null);
   const optionRefs = useRef([]);
   const labelId = useId();
@@ -65,8 +96,15 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
     selected?.focus({ preventScroll: true });
     revealOption(selected);
 
+    function place() {
+      const next = measureBox(buttonRef.current);
+      setBox((current) => (sameBox(current, next) ? current : next));
+    }
+    place();
     function onPointer(event) {
-      if (!rootRef.current?.contains(event.target)) setOpen(false);
+      const target = event.target;
+      if (rootRef.current?.contains(target) || listRef.current?.contains(target)) return;
+      setOpen(false);
     }
     function onKey(event) {
       if (event.key !== "Escape") return;
@@ -75,9 +113,13 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
     }
     document.addEventListener("mousedown", onPointer);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", place, true);
     return () => {
       document.removeEventListener("mousedown", onPointer);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", place);
+      document.removeEventListener("scroll", place, true);
     };
   }, [open, value]);
 
@@ -87,12 +129,9 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
       setOpen(false);
       return;
     }
-    const rect = buttonRef.current?.getBoundingClientRect();
-    const spaceBelow = rect ? Math.max(0, window.innerHeight - rect.bottom - 16) : 448;
-    const spaceAbove = rect ? Math.max(0, rect.top - 16) : 448;
-    const up = spaceBelow < 280 && spaceAbove > spaceBelow;
-    setPlacement(up ? "up" : "down");
-    setPanelMax(Math.max(220, Math.min(448, up ? spaceAbove : spaceBelow)));
+    const next = measureBox(buttonRef.current);
+    if (!next) return;
+    setBox(next);
     setOpen(true);
   }
 
@@ -118,7 +157,7 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
 
   function onBlur(event) {
     const next = event.relatedTarget;
-    if (!next || rootRef.current?.contains(next)) return;
+    if (!next || rootRef.current?.contains(next) || listRef.current?.contains(next)) return;
     setOpen(false);
   }
 
@@ -142,16 +181,18 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
         <span id={valueId} className="min-w-0 flex-1 truncate">{current?.label || typeLabel(value)}</span>
         <Chevron className={`h-4 w-4 shrink-0 text-muted transition ${open ? "rotate-180" : ""}`} />
       </button>
-      {open ? (
-        <div
-          id={listId}
-          role="listbox"
-          aria-labelledby={labelId}
-          onKeyDown={onListKeyDown}
-          style={{ maxHeight: panelMax }}
-          className={`absolute right-0 z-30 w-full overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-2 shadow-[0_16px_40px_rgba(20,33,43,0.12)] sm:w-[34rem] ${placement === "up" ? "bottom-full mb-2" : "top-full mt-2"}`}
-        >
-          <div ref={gridRef} className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+      {open && box
+        ? createPortal(
+          <div
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            aria-labelledby={labelId}
+            onKeyDown={onListKeyDown}
+            style={{ position: "fixed", zIndex: 40, ...box }}
+            className="overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-2 shadow-[0_16px_40px_rgba(20,33,43,0.12)]"
+          >
+            <div ref={gridRef} className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {QUESTION_TYPES.map((item, index) => {
               const selected = item.id === value;
               return (
@@ -177,9 +218,11 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
                 </button>
               );
             })}
-          </div>
-        </div>
-      ) : null}
+            </div>
+          </div>,
+          document.body,
+        )
+        : null}
     </div>
   );
 }

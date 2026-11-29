@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, Button, Notice } from "@/components/ui";
 import { clearDraftSession } from "@/lib/draftSession";
 import { buttonClass } from "@/lib/styles";
 
 export function DraftBar({ survey, canWrite }) {
+  const barRef = useRef(null);
   const [dirty, setDirty] = useState(Boolean(survey.hasUnpublishedChanges));
   const [previewUrl, setPreviewUrl] = useState(survey.previewUrl || "");
   const [pending, setPending] = useState("");
   const [message, setMessage] = useState("");
+  const shown = Boolean(dirty || message);
 
   useEffect(() => {
     setDirty(Boolean(survey.hasUnpublishedChanges));
@@ -25,6 +27,31 @@ export function DraftBar({ survey, canWrite }) {
     window.addEventListener("survey-draft", onDraft);
     return () => window.removeEventListener("survey-draft", onDraft);
   }, [survey.id]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!shown) {
+      root.style.setProperty("--draft-sticky", "0px");
+      return undefined;
+    }
+    const node = barRef.current;
+    if (!node) {
+      root.style.setProperty("--draft-sticky", "0px");
+      return undefined;
+    }
+    function measure() {
+      root.style.setProperty("--draft-sticky", `${node.offsetHeight}px`);
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      root.style.setProperty("--draft-sticky", "0px");
+    };
+  }, [shown, dirty, message, pending, previewUrl, canWrite]);
 
   async function publish() {
     if (!window.confirm("Opublikować kopię roboczą? Respondenci zobaczą te pytania, logikę, wygląd i języki.")) return;
@@ -54,10 +81,10 @@ export function DraftBar({ survey, canWrite }) {
     }
   }
 
-  if (!dirty && !message) return null;
+  if (!shown) return null;
 
   return (
-    <div className="sticky top-0 z-20 bg-paper">
+    <div ref={barRef} className="sticky top-0 z-20 bg-paper">
       <section className="rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">
         {dirty ? (
           <>
