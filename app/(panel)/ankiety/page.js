@@ -16,7 +16,7 @@ export default async function SurveysPage() {
   const data = await teamSurveys(ctx.teamId);
   const canWrite = ctx.role !== "viewer";
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <PageIntro title="Ankiety" text={`${data.items.length} w zespole · ${data.responses} odpowiedzi`} />
       {canWrite ? <NewSurvey aiEnabled={aiEnabled()} /> : null}
       {data.items.length ? (

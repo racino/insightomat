@@ -13,7 +13,7 @@ export default async function BranchesPage() {
   const directory = await branchDirectory(ctx.teamId);
   if (!directory) redirect("/");
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <PageIntro title="Oddziały firmy" text="Katalog sklepów używany w pytaniu „Wybierz oddział”." />
       <SettingsTabs />
       <BranchesPanel canManage={ctx.role === "owner"} directory={directory} />

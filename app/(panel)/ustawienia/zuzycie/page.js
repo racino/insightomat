@@ -38,7 +38,7 @@ export default async function UsagePage({ searchParams }) {
   const idle = CARDS.every((card) => !report.totals[card.key]);
   const rows = [...report.days].reverse();
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <PageIntro title="Zużycie" text="Dzienne zużycie zespołu. Wybierz zakres, zespół i ankietę." />
       <SettingsTabs />
       <Notice tone="info">Limit dzienny jest pokazowy. Przekroczenie nie zatrzymuje wysyłki, AI ani API.</Notice>

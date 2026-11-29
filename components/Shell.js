@@ -15,8 +15,8 @@ const SIDEBAR_DEFAULT = 240;
 const SIDEBAR_RAIL = 72;
 const HOVER_EXPAND_MS = 2000;
 const CONTENT_MIN = 480;
-const CONTENT_DEFAULT = 720;
 const AGENT_MIN = 320;
+const AGENT_DEFAULT = 400;
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -26,14 +26,14 @@ function readLayout() {
   try {
     const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "");
     const sidebar = Number(raw?.sidebar);
-    const content = Number(raw?.content);
+    const agent = Number(raw?.agent);
     return {
       sidebar: Number.isFinite(sidebar) ? clamp(sidebar, SIDEBAR_MIN, SIDEBAR_MAX) : SIDEBAR_DEFAULT,
-      content: Number.isFinite(content) && content >= CONTENT_MIN ? content : CONTENT_DEFAULT,
+      agent: Number.isFinite(agent) && agent >= AGENT_MIN ? agent : AGENT_DEFAULT,
       collapsed: raw?.collapsed === true,
     };
   } catch {
-    return { sidebar: SIDEBAR_DEFAULT, content: CONTENT_DEFAULT, collapsed: false };
+    return { sidebar: SIDEBAR_DEFAULT, agent: AGENT_DEFAULT, collapsed: false };
   }
 }
 
@@ -192,7 +192,7 @@ function ResizeHandle({ label, value, min, max, className = "", onChange }) {
 export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
   const [agentOpen, setAgentOpen] = useState(false);
   const [sidebar, setSidebar] = useState(SIDEBAR_DEFAULT);
-  const [content, setContent] = useState(CONTENT_DEFAULT);
+  const [agent, setAgent] = useState(AGENT_DEFAULT);
   const [collapsed, setCollapsed] = useState(false);
   const [peek, setPeek] = useState(false);
   const [ready, setReady] = useState(false);
@@ -205,7 +205,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
   useEffect(() => {
     const stored = readLayout();
     setSidebar(stored.sidebar);
-    setContent(stored.content);
+    setAgent(stored.agent);
     setCollapsed(stored.collapsed);
     setReady(true);
     const measure = () => setViewport(document.documentElement.clientWidth);
@@ -228,16 +228,16 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
 
   useEffect(() => {
     if (!ready) return;
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ sidebar, content, collapsed }));
-  }, [ready, sidebar, content, collapsed]);
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ sidebar, agent, collapsed }));
+  }, [ready, sidebar, agent, collapsed]);
 
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   const wide = viewport >= 768;
   const iconOnly = collapsed && !peek;
   const layoutWidth = collapsed ? SIDEBAR_RAIL : sidebar;
-  const room = viewport - layoutWidth - AGENT_MIN;
-  const contentShown = agentOpen && wide ? Math.min(content, Math.max(room, 0)) : content;
+  const room = viewport - layoutWidth - CONTENT_MIN;
+  const agentShown = agentOpen && wide ? Math.min(agent, Math.max(room, 0)) : agent;
 
   function clearHoverTimer() {
     clearTimeout(hoverTimer.current);
@@ -290,11 +290,11 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
     setSidebar(clamp(start + delta, SIDEBAR_MIN, SIDEBAR_MAX));
   }
 
-  function resizeContent(start, delta) {
+  function resizeAgent(start, delta) {
     if (!wide) return;
-    const available = viewport - layoutWidth - AGENT_MIN;
-    if (available < CONTENT_MIN) return;
-    setContent(clamp(start - delta, CONTENT_MIN, available));
+    const available = viewport - layoutWidth - CONTENT_MIN;
+    if (available < AGENT_MIN) return;
+    setAgent(clamp(start + delta, AGENT_MIN, available));
   }
 
   async function logout() {
@@ -415,22 +415,20 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
       <section
         id="agent-panel"
         aria-hidden={!agentOpen}
-        className={`${agentOpen ? "flex" : "hidden"} z-10 min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden border-b border-line bg-card md:w-auto md:min-w-[320px] md:border-b-0 md:border-r`}
+        className={`${agentOpen ? "flex" : "hidden"} z-10 min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden border-b border-line bg-card md:border-b-0 md:border-r`}
+        style={agentOpen && wide ? { width: agentShown, flex: "none" } : undefined}
       >
         <AgentPanel aiEnabled={aiEnabled} teamId={activeTeamId} onClose={() => setAgentOpen(false)} />
       </section>
-      <div
-        className={`relative z-20 flex min-h-0 min-w-0 flex-1 flex-col ${agentOpen ? "md:flex-none" : ""}`}
-        style={agentOpen && wide ? { width: contentShown } : undefined}
-      >
+      <div className="relative z-20 flex min-h-0 min-w-0 flex-1 flex-col">
         {agentOpen ? (
           <ResizeHandle
-            label="Szerokość treści"
-            value={contentShown}
-            min={CONTENT_MIN}
-            max={Math.max(CONTENT_MIN, room)}
+            label="Szerokość agenta"
+            value={agentShown}
+            min={AGENT_MIN}
+            max={Math.max(AGENT_MIN, room)}
             className="left-0 hidden md:block"
-            onChange={resizeContent}
+            onChange={resizeAgent}
           />
         ) : null}
         <main className="min-h-0 w-full flex-1 overflow-auto">

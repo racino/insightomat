@@ -32,7 +32,7 @@ export default async function SettingsPage() {
       }))
     : [];
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <PageIntro title="Ustawienia" text="Poczta zespołu, klucze API i dokumentacja.">
         <Link className={buttonClass("secondary")} href="/dokumentacja">Dokumentacja API</Link>
       </PageIntro>

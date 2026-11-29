@@ -13,7 +13,7 @@ export default async function DashboardPage() {
   if (!ctx) redirect("/logowanie");
   const data = await teamSurveys(ctx.teamId);
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <PageIntro title={`Witaj, ${ctx.user.name}`} text="Twoje ankiety, odpowiedzi i skrót do nowego badania.">
         <Link className={linkButton()} href="/ankiety">
           Nowa ankieta

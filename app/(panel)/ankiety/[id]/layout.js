@@ -14,7 +14,7 @@ export default async function SurveyLayout({ children, params }) {
     return <EmptyState title="Nie znaleziono ankiety" text="Ta ankieta nie należy do aktywnego zespołu." />;
   }
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="space-y-6">
       <DraftBar survey={workspace.survey} canWrite={ctx.role !== "viewer"} />
       <SurveyTabs id={id} count={workspace.responseCount} />
       {children}
