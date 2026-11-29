@@ -3,13 +3,17 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { HtmlSourceEditor } from "@/components/HtmlBlock";
+import { LogicOverview } from "@/components/LogicOverview";
+import { ConditionEditor, PageLogic, RuleImpactDialog } from "@/components/RuleSentence";
 import { QuestionTypePicker } from "@/components/QuestionTypePicker";
 import { SurveyRunner } from "@/components/SurveyRunner";
+import { WhyPanel } from "@/components/WhyPanel";
 import { api, Button } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { BRANCH_LABEL_PARTS, branchLabel, labelPartsOf } from "@/lib/branchList";
 import { CHOICE_TYPES, typeLabel } from "@/lib/labels";
-import { operatorsFor } from "@/lib/logic";
+import { describeCondition, describeJump } from "@/lib/logicText";
+import { rulesAffectedByOption, rulesAffectedByPage, rulesAffectedByQuestion, stripMatching, stripVariableUses, usageByQuestion, validateSurvey } from "@/lib/logicValidate";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
 import { noteDraftSave } from "@/lib/draftSession";
 import { blankRecordingSettings } from "@/lib/recording";
@@ -209,7 +213,12 @@ function GripIcon() {
   );
 }
 
-function ItemEditor({ items, onChange, addLabel, min = 2, disabled = false }) {
+function ItemEditor({ items, onChange, onRemove, addLabel, min = 2, disabled = false }) {
+  function removeAt(index) {
+    if (onRemove && onRemove(items[index]) === false) return;
+    onChange(items.filter((_, itemIndex) => itemIndex !== index));
+  }
+
   return (
     <div className="space-y-2">
       {items.map((item, index) => (
@@ -228,7 +237,7 @@ function ItemEditor({ items, onChange, addLabel, min = 2, disabled = false }) {
           <Button variant="ghost" aria-label="Przesuń niżej" disabled={disabled || index === items.length - 1} onClick={() => onChange(swap(items, index, 1))}>
             ↓
           </Button>
-          <Button variant="danger" disabled={disabled || items.length <= min} onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))}>
+          <Button variant="danger" disabled={disabled || items.length <= min} onClick={() => removeAt(index)}>
             Usuń
           </Button>
         </div>
@@ -271,26 +280,36 @@ export function Builder({ survey, canWrite, branches = [] }) {
   const boot = useRef(null);
   if (!boot.current) boot.current = editorPages(survey, canWrite);
   const [pages, setPages] = useState(boot.current.pages);
+  const [variables, setVariables] = useState(survey.variables || []);
   const [pageId, setPageId] = useState(boot.current.pages[0]?.id || "");
   const [questionId, setQuestionId] = useState(boot.current.pages[0]?.questions?.[0]?.id || "");
   const [preview, setPreview] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
+  const [previewAnswers, setPreviewAnswers] = useState({});
+  const [previewVariables, setPreviewVariables] = useState({});
+  const [logicOpen, setLogicOpen] = useState(false);
   const [saveState, setSaveState] = useState("");
   const [dragId, setDragId] = useState("");
   const [dropAt, setDropAt] = useState(null);
+  const [impact, setImpact] = useState(null);
+  const [highlightSource, setHighlightSource] = useState("");
   const skipSave = useRef(!boot.current.inserted);
   const pagesRef = useRef(pages);
+  const variablesRef = useRef(variables);
+  variablesRef.current = variables;
   const dragRef = useRef("");
   pagesRef.current = pages;
   const page = pages.find((item) => item.id === pageId) || pages[0];
-  const question = page?.questions?.find((item) => item.id === questionId) || page?.questions?.[0];
+  const question = page?.questions?.find((item) => item.id === questionId) || null;
 
-  useServerSync(JSON.stringify(survey.pages || []), () => {
+  useServerSync(`${JSON.stringify(survey.pages || [])}\n${JSON.stringify(survey.variables || [])}`, () => {
     const next = editorPages(survey, canWrite);
     skipSave.current = !next.inserted;
     setPages(next.pages);
+    setVariables(survey.variables || []);
     setPageId((current) => (next.pages.some((item) => item.id === current) ? current : next.pages[0]?.id || ""));
     setQuestionId((current) => {
+      if (!current) return "";
       const exists = next.pages.some((item) => item.questions?.some((entry) => entry.id === current));
       return exists ? current : next.pages[0]?.questions?.[0]?.id || "";
     });
@@ -305,7 +324,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
     setSaveState("Zapisywanie…");
     const timer = setTimeout(async () => {
       try {
-        const data = await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { pages } });
+        const data = await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { pages, variables } });
         noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
         setSaveState("Zapisano");
       } catch (error) {
@@ -313,7 +332,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
       }
     }, 700);
     return () => clearTimeout(timer);
-  }, [pages, canWrite, survey.id]);
+  }, [pages, variables, canWrite, survey.id]);
 
   function updatePage(id, patch) {
     setPages((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
@@ -363,24 +382,39 @@ export function Builder({ survey, canWrite, branches = [] }) {
       next.columns = [];
       next.settings = type === "html" ? { html: "", css: "", js: "" } : {};
       next.required = false;
-      next.logic = [];
       const untitled = !String(next.title || "").trim() || next.title === "Nowe pytanie" || next.title === "Pytanie" || next.title === "HTML";
       if (type === "html" && untitled) next.title = "HTML";
       if (type === "text" && untitled) next.title = "";
       updateQuestion(current.id, next);
       return;
     }
-    const operators = operatorsFor(type);
-    next.logic = (current.logic || []).map((rule) => ({
-      ...rule,
-      operator: operators.some((item) => item.id === rule.operator) ? rule.operator : operators[0].id,
-      value: "",
-    }));
     updateQuestion(current.id, next);
+  }
+
+  function orderIssues(list) {
+    return validateSurvey({ ...survey, pages: list }).filter((item) => item.code === "forward" || item.code === "backward");
+  }
+
+  function confirmOrder(before, after) {
+    const seen = new Set(orderIssues(before).map((item) => `${item.code}:${item.ruleId}`));
+    const fresh = orderIssues(after).filter((item) => !seen.has(`${item.code}:${item.ruleId}`));
+    if (!fresh.length) return true;
+    return window.confirm(`${fresh.map((item) => item.message).join("\n\n")}\n\nPrzesunąć mimo to? Reguła zostanie oznaczona jako błędna.`);
+  }
+
+  function openImpact(next) {
+    setImpact({
+      ...next,
+      apply: () => {
+        next.apply();
+        setImpact(null);
+      },
+    });
   }
 
   function placeQuestion(questionId, targetPageId, targetIndex) {
     const next = moveQuestionTo(pagesRef.current, questionId, targetPageId, targetIndex);
+    if (!confirmOrder(pagesRef.current, next)) return;
     pagesRef.current = next;
     const host = next.find((item) => item.questions.some((entry) => entry.id === questionId));
     setPages(next);
@@ -407,22 +441,81 @@ export function Builder({ survey, canWrite, branches = [] }) {
     placeQuestion(questionId, other.id, direction < 0 ? other.questions.length : 0);
   }
 
+  function clauseUsesQuestion(questionId) {
+    return (clause) => clause.source?.type !== "variable" && clause.source?.id === questionId;
+  }
+
+  function finishPages(next) {
+    pagesRef.current = next;
+    setPages(next);
+  }
+
   function removeQuestion(host, entryId) {
     if (!host || host.questions.length < 2) return;
-    if (!window.confirm("Usunąć to pytanie?")) return;
-    const questions = host.questions.filter((entry) => entry.id !== entryId);
-    updatePage(host.id, { questions });
-    if (question?.id === entryId) setQuestionId(questions[0].id);
+    const predicate = clauseUsesQuestion(entryId);
+    const finish = (base) => {
+      const next = base.map((item) => (item.id === host.id ? { ...item, questions: item.questions.filter((entry) => entry.id !== entryId) } : item));
+      finishPages(next);
+      setVariables(stripVariableUses(variablesRef.current, { questionId: entryId }));
+      if (question?.id === entryId) {
+        const kept = next.find((item) => item.id === host.id);
+        setQuestionId(kept?.questions?.[0]?.id || "");
+      }
+    };
+    const rules = rulesAffectedByQuestion({ ...survey, pages: pagesRef.current, variables: variablesRef.current }, entryId);
+    if (!rules.length) {
+      if (!window.confirm("Usunąć to pytanie?")) return;
+      finish(pagesRef.current);
+      return;
+    }
+    const note = stripMatching(pagesRef.current, predicate).removedJumps.length ? "Skok, któremu nie zostanie żaden warunek, zostanie usunięty." : "";
+    openImpact({
+      title: "To pytanie jest używane w regułach",
+      rules,
+      note,
+      apply: () => finish(stripMatching(pagesRef.current, predicate).pages),
+    });
   }
 
   function removePage(pageIdToRemove) {
     if (pages.length < 2) return;
-    if (!window.confirm("Usunąć tę stronę razem z pytaniami?")) return;
-    const nextPages = pages.filter((item) => item.id !== pageIdToRemove);
-    setPages(nextPages);
-    if (page?.id !== pageIdToRemove) return;
-    setPageId(nextPages[0].id);
-    setQuestionId(nextPages[0].questions[0].id);
+    const removed = pagesRef.current.find((item) => item.id === pageIdToRemove);
+    const ids = new Set((removed?.questions || []).map((entry) => entry.id));
+    const predicate = (clause) => clause.source?.type !== "variable" && ids.has(clause.source?.id);
+    const finish = (base) => {
+      const next = base
+        .filter((item) => item.id !== pageIdToRemove)
+        .map((item) => {
+          const jumps = (item.jumps || []).filter((jump) => !(jump.target?.type === "page" && jump.target.id === pageIdToRemove));
+          const copy = { ...item };
+          if (jumps.length) copy.jumps = jumps;
+          else delete copy.jumps;
+          return copy;
+        });
+      finishPages(next);
+      let nextVariables = variablesRef.current;
+      for (const id of ids) nextVariables = stripVariableUses(nextVariables, { questionId: id });
+      setVariables(nextVariables);
+      if (page?.id !== pageIdToRemove) return;
+      setPageId(next[0].id);
+      setQuestionId(next[0].questions[0]?.id || "");
+    };
+    const rules = rulesAffectedByPage({ ...survey, pages: pagesRef.current, variables: variablesRef.current }, pageIdToRemove).map((rule) => ({
+      ...rule,
+      sentence: rule.jump?.target?.type === "page" && rule.jump.target.id === pageIdToRemove ? `${rule.sentence} Ten skok zostanie usunięty.` : rule.sentence,
+    }));
+    if (!rules.length) {
+      if (!window.confirm("Usunąć tę stronę razem z pytaniami?")) return;
+      finish(pagesRef.current);
+      return;
+    }
+    const note = stripMatching(pagesRef.current, predicate).removedJumps.length ? "Skok, któremu nie zostanie żaden warunek, zostanie usunięty." : "";
+    openImpact({
+      title: "Ta strona jest używana w regułach",
+      rules,
+      note,
+      apply: () => finish(stripMatching(pagesRef.current, predicate).pages),
+    });
   }
 
   function beginQuestionDrag(event, pageIdToSelect, questionId) {
@@ -468,7 +561,19 @@ export function Builder({ survey, canWrite, branches = [] }) {
     setDropAt(null);
   }
 
-  const liveSurvey = { ...survey, pages };
+  const liveSurvey = { ...survey, pages, variables };
+  const issues = validateSurvey(liveSurvey);
+  const usage = usageByQuestion(liveSurvey);
+  const highlightIds = new Set();
+  if (highlightSource) {
+    for (const rule of usage.get(highlightSource) || []) {
+      if (rule.questionId) highlightIds.add(rule.questionId);
+      else {
+        const host = pages.find((item) => item.id === rule.pageId);
+        for (const entry of host?.questions || []) highlightIds.add(entry.id);
+      }
+    }
+  }
   const questionNumbers = new Map();
   {
     let number = 0;
@@ -480,13 +585,49 @@ export function Builder({ survey, canWrite, branches = [] }) {
     }
   }
 
+  function focusIssue(item) {
+    const host = pages.find((entry) => entry.id === item.pageId) || pages.find((entry) => entry.questions.some((candidate) => candidate.id === item.questionId));
+    if (!host) return;
+    setPageId(host.id);
+    setQuestionId(item.questionId && host.questions.some((entry) => entry.id === item.questionId) ? item.questionId : "");
+  }
+
+  function openRule(rule) {
+    if (!rule || rule.kind === "variable") return;
+    const host = pages.find((item) => item.id === rule.pageId);
+    if (!host) return;
+    setLogicOpen(false);
+    setPageId(host.id);
+    setQuestionId(rule.questionId && host.questions.some((entry) => entry.id === rule.questionId) ? rule.questionId : "");
+  }
+
+  function movePage(index, direction) {
+    const next = swap(pages, index, direction);
+    if (!confirmOrder(pages, next)) return;
+    setPages(next);
+  }
+
   if (preview) {
     return (
       <div className="space-y-3">
         <Button variant="secondary" onClick={() => setPreview(false)}>
           Wróć do edycji
         </Button>
-        <SurveyRunner key={previewKey} survey={liveSurvey} mode="preview" embedded branches={branches} />
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <SurveyRunner key={previewKey} survey={liveSurvey} mode="preview" embedded branches={branches} onAnswers={setPreviewAnswers} variableValues={previewVariables} />
+          <WhyPanel survey={liveSurvey} answers={previewAnswers} variableValues={previewVariables} onVariableValues={setPreviewVariables} />
+        </div>
+      </div>
+    );
+  }
+
+  if (logicOpen) {
+    return (
+      <div className="space-y-3">
+        <Button variant="secondary" onClick={() => setLogicOpen(false)}>
+          Wróć do edycji
+        </Button>
+        <LogicOverview survey={liveSurvey} variables={variables} disabled={!canWrite} onChange={setVariables} onOpen={openRule} />
       </div>
     );
   }
@@ -505,14 +646,34 @@ export function Builder({ survey, canWrite, branches = [] }) {
           <Button
             variant="secondary"
             onClick={() => {
+              setLogicOpen(false);
+              setPreviewAnswers({});
+              setPreviewVariables({});
               setPreviewKey((value) => value + 1);
               setPreview(true);
             }}
           >
             Podgląd
           </Button>
+          <Button variant="secondary" onClick={() => { setPreview(false); setLogicOpen(true); }}>
+            Logika
+          </Button>
         </div>
       </div>
+      {issues.length ? (
+        <div className="rounded-2xl border border-line bg-card p-4 text-sm">
+          <p className="font-medium">Reguły</p>
+          <ul className="mt-2 space-y-1">
+            {issues.map((item, index) => (
+              <li key={`${item.code}:${item.ruleId}:${item.questionId}:${index}`}>
+                <button type="button" className="text-left hover:underline" onClick={() => focusIssue(item)}>
+                  <span className="font-medium">{item.severity === "error" ? "Błąd" : item.severity === "warning" ? "Uwaga" : "Informacja"}.</span> {item.message}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <aside className="min-w-0">
           <div>
@@ -520,18 +681,29 @@ export function Builder({ survey, canWrite, branches = [] }) {
               <div key={item.id}>
               <section
                 data-page-id={item.id}
-                className={`rounded-2xl border bg-card ${item.id === page?.id ? "border-accent" : "border-line"} ${dragId && dropAt?.pageId === item.id ? "ring-1 ring-accent" : ""}`}
+                className={`overflow-hidden rounded-2xl border border-line bg-card ${dragId && dropAt?.pageId === item.id ? "ring-1 ring-accent" : ""}`}
                 onDragOver={canWrite ? onPageDragOver : undefined}
                 onDrop={canWrite ? onPageDrop : undefined}
               >
-                <div className="flex items-center gap-1 border-b border-line px-3 py-2">
-                  <button type="button" className="min-w-0 flex-1 truncate px-1 text-left text-sm font-medium" onClick={() => { setPageId(item.id); setQuestionId(item.questions[0]?.id || ""); }}>
+                <div className={`flex items-center gap-1 border-b border-line px-3 py-2 ${item.id === page?.id && !question ? "bg-accent-soft text-ink" : ""}`}>
+                  <button type="button" className="min-w-0 flex-1 truncate rounded-lg px-1 py-1 text-left text-sm font-medium" onClick={() => { setPageId(item.id); setQuestionId(""); }}>
                     {pageName(index)}
                   </button>
+                  {item.displayCondition || item.jumps?.length ? (
+                    <span
+                      title={[
+                        item.displayCondition ? `Pokaż tę stronę, jeśli ${describeCondition(item.displayCondition, liveSurvey, liveSurvey.variables)}` : "",
+                        ...(item.jumps || []).map((jump) => describeJump(jump, liveSurvey, liveSurvey.variables)),
+                      ].filter(Boolean).join("\n")}
+                      className={`shrink-0 rounded-full px-1.5 text-[10px] font-medium ${item.id === page?.id && !question ? "bg-card text-ink" : "bg-accent-soft"}`}
+                    >
+                      {item.jumps?.length ? "Skok" : "Jeśli"}
+                    </span>
+                  ) : null}
                   {canWrite ? (
                     <>
-                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę wyżej" disabled={index === 0} onClick={() => setPages(swap(pages, index, -1))}>↑</button>
-                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę niżej" disabled={index === pages.length - 1} onClick={() => setPages(swap(pages, index, 1))}>↓</button>
+                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę wyżej" disabled={index === 0} onClick={() => movePage(index, -1)}>↑</button>
+                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę niżej" disabled={index === pages.length - 1} onClick={() => movePage(index, 1)}>↓</button>
                       <button type="button" className={trashClass} aria-label="Usuń stronę" disabled={pages.length < 2} onClick={() => removePage(item.id)}><TrashIcon /></button>
                     </>
                   ) : null}
@@ -540,6 +712,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
                   {item.questions.map((entry, questionIndex) => {
                     const shift = questionMoveState(pages, item.id, entry.id);
                     const selected = entry.id === question?.id;
+                    const used = usage.get(entry.id) || [];
                     const markBefore = dragId && dropAt?.pageId === item.id && dropAt.index === questionIndex;
                     const markAfter = dragId && dropAt?.pageId === item.id && dropAt.index === item.questions.length && questionIndex === item.questions.length - 1;
                     return (
@@ -549,7 +722,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
                         draggable={canWrite}
                         onDragStart={canWrite ? (event) => beginQuestionDrag(event, item.id, entry.id) : undefined}
                         onDragEnd={canWrite ? endQuestionDrag : undefined}
-                        className={`flex items-center gap-0.5 rounded-lg ${canWrite ? "cursor-grab active:cursor-grabbing" : ""} ${selected ? "bg-accent-soft text-ink" : "text-muted hover:bg-paper"} ${dragId === entry.id ? "opacity-40" : ""} ${markBefore ? "shadow-[inset_0_2px_0_0_#5d16cd]" : ""} ${markAfter ? "shadow-[inset_0_-2px_0_0_#5d16cd]" : ""}`}
+                        className={`flex items-center gap-0.5 rounded-lg ${canWrite ? "cursor-grab active:cursor-grabbing" : ""} ${selected ? "bg-accent-soft text-ink" : "text-muted hover:bg-paper"} ${highlightIds.has(entry.id) ? "ring-2 ring-accent" : ""} ${dragId === entry.id ? "opacity-40" : ""} ${markBefore ? "shadow-[inset_0_2px_0_0_#5d16cd]" : ""} ${markAfter ? "shadow-[inset_0_-2px_0_0_#5d16cd]" : ""}`}
                       >
                           {canWrite ? (
                             <span aria-hidden="true" className="flex h-8 w-5 shrink-0 items-center justify-center">
@@ -569,7 +742,22 @@ export function Builder({ survey, canWrite, branches = [] }) {
                               <span className="block truncate">{entry.type === "text" ? entry.title || "Paragraf" : entry.title || "Pytanie"}</span>
                               <span className="block truncate text-xs opacity-70">{typeLabel(entry.type)}</span>
                             </span>
+                            {entry.displayCondition ? (
+                              <span title={describeCondition(entry.displayCondition, liveSurvey, liveSurvey.variables)} className="mt-0.5 shrink-0 rounded-full bg-card px-1.5 text-[10px] font-medium text-ink">
+                                Jeśli
+                              </span>
+                            ) : null}
                           </button>
+                          {used.length ? (
+                            <button
+                              type="button"
+                              data-nudge=""
+                              className="shrink-0 px-1 text-left text-xs underline"
+                              onClick={() => setHighlightSource((current) => (current === entry.id ? "" : entry.id))}
+                            >
+                              {used.length === 1 ? "używane w 1 regule" : `używane w ${used.length} regułach`}
+                            </button>
+                          ) : null}
                           {canWrite && shift ? (
                             <>
                               <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.upAria} disabled={!shift.canUp} onClick={() => shiftQuestion(entry.id, -1)}>↑</button>
@@ -624,9 +812,10 @@ export function Builder({ survey, canWrite, branches = [] }) {
           </div>
         </aside>
 
-        {question ? (
+        {page ? (
           <div className="min-w-0 space-y-4 lg:sticky lg:top-[calc(1rem+var(--draft-sticky,0px))] lg:z-10 lg:max-h-[calc(100dvh-2rem-var(--draft-sticky,0px))] lg:self-start lg:overflow-y-auto">
-          {page ? (
+          {question ? (
+          <>
           <section className="rounded-2xl border border-line bg-card p-5">
             <div className="space-y-3">
               {question.type === "html" ? (
@@ -661,6 +850,32 @@ export function Builder({ survey, canWrite, branches = [] }) {
                     addLabel={question.type === "maxdiff" ? "Cecha" : "Opcja"}
                     min={question.type === "maxdiff" ? 3 : 2}
                     disabled={!canWrite}
+                    onRemove={(option) => {
+                      const rules = rulesAffectedByOption({ ...survey, pages: pagesRef.current, variables: variablesRef.current }, option.id);
+                      if (!rules.length) return true;
+                      const predicate = (clause) => (clause.operator === "in" || clause.operator === "not_in") && Array.isArray(clause.value) && clause.value.includes(option.id);
+                      const note = stripMatching(pagesRef.current, predicate).removedJumps.length ? "Skok, któremu nie zostanie żaden warunek, zostanie usunięty." : "";
+                      openImpact({
+                        title: "Ta odpowiedź jest używana w regułach",
+                        rules,
+                        note,
+                        apply: () => {
+                          const next = stripMatching(pagesRef.current, predicate).pages.map((item) => ({
+                            ...item,
+                            questions: item.questions.map((entry) => {
+                              if (entry.id !== question.id) return entry;
+                              const options = (entry.options || []).filter((itemOption) => itemOption.id !== option.id);
+                              const patch = { ...entry, options };
+                              if (entry.type === "maxdiff") patch.settings = { ...entry.settings, perSet: maxDiffPerSet(options.length, entry.settings?.perSet) };
+                              return patch;
+                            }),
+                          }));
+                          finishPages(next);
+                          setVariables(stripVariableUses(variablesRef.current, { optionId: option.id }));
+                        },
+                      });
+                      return false;
+                    }}
                     onChange={(options) => {
                       const patch = { options };
                       if (question.type === "maxdiff") patch.settings = { perSet: maxDiffPerSet(options.length, question.settings?.perSet) };
@@ -685,7 +900,6 @@ export function Builder({ survey, canWrite, branches = [] }) {
               )}
             </div>
           </section>
-          ) : null}
           <aside className="space-y-4 rounded-2xl border border-line bg-card p-4">
             <QuestionTypePicker value={question.type} disabled={!canWrite} onChange={(type) => changeType(question, type)} />
             {question.type !== "html" && question.type !== "text" ? (
@@ -800,84 +1014,26 @@ export function Builder({ survey, canWrite, branches = [] }) {
                 </label>
               </div>
             ) : null}
-            {operatorsFor(question.type).length ? (
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-medium">Logika</p>
-                {canWrite ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() =>
-                      updateQuestion(question.id, {
-                        logic: [...(question.logic || []), { id: crypto.randomUUID(), operator: operatorsFor(question.type)[0].id, value: "", action: "end", targetId: "" }],
-                      })
-                    }
-                  >
-                    Dodaj regułę
-                  </Button>
-                ) : null}
-              </div>
-              <p className="mt-1 text-xs text-muted">Pierwsza pasująca reguła wygrywa.</p>
-              <div className="mt-3 space-y-3">
-                {(question.logic || []).map((rule) => (
-                  <div key={rule.id} className="space-y-2 rounded-xl bg-paper p-3">
-                    <select className={fieldClass} disabled={!canWrite} value={rule.operator} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, operator: event.target.value, value: "" } : entry)) })}>
-                      {operatorsFor(question.type).map((item) => (
-                        <option key={item.id} value={item.id}>{item.label}</option>
-                      ))}
-                    </select>
-                    {rule.operator === "selected" ? (
-                      <select className={fieldClass} disabled={!canWrite} value={rule.value} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, value: event.target.value } : entry)) })}>
-                        <option value="">Wybierz opcję</option>
-                        {(question.options || []).map((option) => (
-                          <option key={option.id} value={option.id}>{option.label}</option>
-                        ))}
-                      </select>
-                    ) : null}
-                    {rule.operator !== "selected" && rule.operator !== "not_empty" ? (
-                      <input
-                        className={fieldClass}
-                        disabled={!canWrite}
-                        type={["gte", "lte", "equals"].includes(rule.operator) && ["rating", "nps", "number"].includes(question.type) ? "number" : question.type === "date" ? "date" : "text"}
-                        value={rule.value}
-                        onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, value: event.target.value } : entry)) })}
-                      />
-                    ) : null}
-                    <select className={fieldClass} disabled={!canWrite} value={rule.action} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, action: event.target.value, targetId: "" } : entry)) })}>
-                      <option value="end">Zakończ ankietę</option>
-                      <option value="goto_page">Przejdź do strony</option>
-                      <option value="goto_question">Przejdź do pytania</option>
-                    </select>
-                    {rule.action === "goto_page" ? (
-                      <select className={fieldClass} disabled={!canWrite} value={rule.targetId} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, targetId: event.target.value } : entry)) })}>
-                        <option value="">Wybierz stronę</option>
-                        {pages.map((item, index) => (
-                          <option key={item.id} value={item.id}>{pageName(index)}</option>
-                        ))}
-                      </select>
-                    ) : null}
-                    {rule.action === "goto_question" ? (
-                      <select className={fieldClass} disabled={!canWrite} value={rule.targetId} onChange={(event) => updateQuestion(question.id, { logic: question.logic.map((entry) => (entry.id === rule.id ? { ...entry, targetId: event.target.value } : entry)) })}>
-                        <option value="">Wybierz pytanie</option>
-                        {pages.flatMap((item, index) => item.questions.map((entry) => (
-                          <option key={entry.id} value={entry.id}>{pageName(index)}: {entry.type === "text" ? entry.title || "Paragraf" : entry.title || "Pytanie"}</option>
-                        )))}
-                      </select>
-                    ) : null}
-                    {canWrite ? (
-                      <Button variant="danger" onClick={() => updateQuestion(question.id, { logic: question.logic.filter((entry) => entry.id !== rule.id) })}>
-                        Usuń regułę
-                      </Button>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            </div>
-            ) : null}
+            <ConditionEditor
+              buttonLabel="Dodaj warunek wyświetlania"
+              sentenceLead="Pokaż to pytanie, jeśli"
+              condition={question.displayCondition}
+              onChange={(displayCondition) => updateQuestion(question.id, { displayCondition })}
+              survey={liveSurvey}
+              pageId={page.id}
+              questionId={question.id}
+              variables={variables}
+              disabled={!canWrite}
+            />
           </aside>
+          </>
+          ) : (
+          <PageLogic page={page} survey={liveSurvey} variables={variables} disabled={!canWrite} onChange={(patch) => updatePage(page.id, patch)} />
+          )}
           </div>
         ) : null}
       </div>
+      <RuleImpactDialog impact={impact} onCancel={() => setImpact(null)} />
     </div>
   );
 }

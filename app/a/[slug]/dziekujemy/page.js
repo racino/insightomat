@@ -14,6 +14,7 @@ export default async function ThanksPage({ params, searchParams }) {
   const query = await searchParams;
   const requested = Array.isArray(query.lang) ? query.lang[0] : query.lang || "";
   const embedded = (Array.isArray(query.embed) ? query.embed[0] : query.embed) === "1";
+  const screenOut = (Array.isArray(query.end) ? query.end[0] : query.end) === "screenout";
   let data = null;
   try {
     data = await publicTheme(slug);
@@ -41,6 +42,8 @@ export default async function ThanksPage({ params, searchParams }) {
     ...data.theme,
     thankYouTitle: copy.field("theme.thankYouTitle", data.theme?.thankYouTitle),
     thankYouText: copy.field("theme.thankYouText", data.theme?.thankYouText),
+    screenOutTitle: copy.field("theme.screenOutTitle", data.theme?.screenOutTitle),
+    screenOutText: copy.field("theme.screenOutText", data.theme?.screenOutText),
   });
   const ink = buttonInk(theme.primary);
   return (
@@ -53,7 +56,7 @@ export default async function ThanksPage({ params, searchParams }) {
             return (
               <a
                 key={item.code}
-                href={`?lang=${item.code}${embedded ? "&embed=1" : ""}`}
+                href={`?lang=${item.code}${embedded ? "&embed=1" : ""}${screenOut ? "&end=screenout" : ""}`}
                 className="rounded-full border px-2.5 py-1 text-xs font-medium"
                 style={{
                   borderColor: active ? theme.primary : "color-mix(in srgb, currentColor 18%, transparent)",
@@ -69,8 +72,8 @@ export default async function ThanksPage({ params, searchParams }) {
         </nav>
       ) : null}
       <SurveyLogo src={surveyLogoSrc({ hasLogo: data.hasLogo, logoFileUrl: data.logoFileUrl, logoUrl: theme.logoUrl, version: data.logoVersion })} />
-      <h1 className="text-2xl font-semibold tracking-tight">{theme.thankYouTitle}</h1>
-      <p className="mt-3 text-sm leading-6 opacity-80">{theme.thankYouText}</p>
+      <h1 className="text-2xl font-semibold tracking-tight">{screenOut ? theme.screenOutTitle : theme.thankYouTitle}</h1>
+      <p className="mt-3 text-sm leading-6 opacity-80">{screenOut ? theme.screenOutText : theme.thankYouText}</p>
     </ThemedFrame>
   );
 }

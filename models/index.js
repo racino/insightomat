@@ -84,6 +84,7 @@ const surveySchema = new Schema(
     status: { type: String, enum: ["draft", "open", "closed"], default: "closed" },
     theme: { type: Schema.Types.Mixed, default: defaultTheme },
     pages: { type: Schema.Types.Mixed, default: [] },
+    variables: { type: Schema.Types.Mixed, default: [] },
     aiSummary: { type: Schema.Types.Mixed, default: null },
     draft: { type: Schema.Types.Mixed, default: null },
     logo: {
@@ -111,6 +112,7 @@ const revisionSchema = new Schema(
     title: { type: String, required: true },
     description: { type: String, default: "" },
     pages: { type: Schema.Types.Mixed, default: [] },
+    variables: { type: Schema.Types.Mixed, default: [] },
     theme: { type: Schema.Types.Mixed, default: {} },
     i18n: { type: Schema.Types.Mixed },
     logo: { type: Schema.Types.Mixed },

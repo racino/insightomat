@@ -247,6 +247,14 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
           <span className="mb-1.5 block font-medium">Treść podziękowania</span>
           <textarea className={fieldClass} disabled={!canWrite} rows={3} maxLength={500} value={theme.thankYouText} onChange={(event) => setTheme((current) => ({ ...current, thankYouText: event.target.value }))} />
         </label>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-medium">Tytuł screen-outu</span>
+          <input className={fieldClass} disabled={!canWrite} maxLength={120} value={theme.screenOutTitle} onChange={(event) => setTheme((current) => ({ ...current, screenOutTitle: event.target.value }))} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-medium">Treść screen-outu</span>
+          <textarea className={fieldClass} disabled={!canWrite} rows={3} maxLength={500} value={theme.screenOutText} onChange={(event) => setTheme((current) => ({ ...current, screenOutText: event.target.value }))} />
+        </label>
         {!canWrite ? <p className="text-sm text-muted">Obserwator może oglądać wygląd, bez zapisywania zmian.</p> : null}
       </section>
       <SurveyRunner

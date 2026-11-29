@@ -8,10 +8,10 @@ import { ThemedFrame } from "@/components/ThemedFrame";
 import { api } from "@/components/ui";
 import { attachBranchOptions } from "@/lib/branchList";
 import { answerText, localizedSurvey, rememberLocale } from "@/lib/i18n";
-import { nextStep, validatePage, visibleQuestions } from "@/lib/logic";
+import { nextStep, surveyView, validatePage } from "@/lib/logic";
 import { buttonInk, resolveTheme } from "@/lib/theme";
 
-export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [] }) {
+export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [], onAnswers, variableValues = {} }) {
   const [locale, setLocale] = useState(initialLocale || survey.i18n?.source || "pl");
   const [stack, setStack] = useState(() => [{ pageId: survey.pages?.[0]?.id, startQuestionId: null }]);
   const [answers, setAnswers] = useState({});
@@ -20,7 +20,9 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   const [pending, setPending] = useState(false);
   const [mediaPending, setMediaPending] = useState(false);
   const [done, setDone] = useState(false);
+  const [endId, setEndId] = useState("complete");
   const startedAt = useRef(new Date().toISOString());
+  const reportedAnswers = useRef("");
   const mediaBusy = useRef(new Set());
   const localized = useMemo(() => localizedSurvey(survey, locale), [survey, locale]);
   const view = useMemo(() => attachBranchOptions(localized.survey, branches), [localized.survey, branches]);
@@ -29,11 +31,14 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   const pages = view.pages || [];
   const current = stack[stack.length - 1];
   const page = pages.find((item) => item.id === current?.pageId) || pages[0];
-  const visible = page ? visibleQuestions(page, current?.startQuestionId) : [];
-  const readyAnswers = withDefaults(view, stack, answers);
+  const variableInput = useMemo(() => ({ params: queryParams, values: variableValues }), [queryParams, variableValues]);
+  const viewed = useMemo(() => surveyView(view, answers, variableInput), [view, answers, variableInput]);
+  const readyAnswers = viewed.answers;
+  const visibleIds = new Set(viewed.trace.questions.filter((item) => item.pageId === page?.id && item.status === "visible").map((item) => item.id));
+  const visible = page ? page.questions.filter((question) => visibleIds.has(question.id)) : [];
   const pageIndex = Math.max(0, pages.findIndex((item) => item.id === page?.id));
   const progress = pages.length ? Math.round(((pageIndex + 1) / pages.length) * 100) : 0;
-  const upcoming = page ? nextStep(view, page.id, current?.startQuestionId, readyAnswers) : { type: "end" };
+  const upcoming = page ? nextStep(view, page.id, null, readyAnswers, variableInput) : { type: "end", id: "complete" };
   const ink = buttonInk(theme.primary);
   const logo = (
     <SurveyLogo
@@ -70,6 +75,14 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   }, [mode, slug, localized.locale]);
 
   useEffect(() => {
+    if (mode !== "preview" || typeof onAnswers !== "function") return;
+    const serial = JSON.stringify(readyAnswers);
+    if (reportedAnswers.current === serial) return;
+    reportedAnswers.current = serial;
+    onAnswers(readyAnswers);
+  }, [mode, readyAnswers, onAnswers]);
+
+  useEffect(() => {
     if (mode !== "live" || !recipientToken || !slug) return;
     fetch(`/api/public/${slug}/open`, {
       method: "POST",
@@ -104,22 +117,28 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   }
 
   async function goNext() {
-    const pageErrors = validatePage(page, readyAnswers, current.startQuestionId);
+    const pageErrors = validatePage(view, page, readyAnswers, variableInput);
     if (Object.keys(pageErrors).length) {
       setErrors(pageErrors);
       return;
     }
-    const next = nextStep(view, page.id, current.startQuestionId, readyAnswers);
+    const next = nextStep(view, page.id, null, readyAnswers, variableInput);
+    if (next.type === "loop") {
+      setFormError("chrome.loop");
+      return;
+    }
     if (next.type === "page") {
-      const loop = stack.some((step) => step.pageId === next.pageId && (step.startQuestionId || null) === (next.startQuestionId || null));
+      const loop = stack.some((step) => step.pageId === next.pageId);
       if (loop) {
         setFormError("chrome.loop");
         return;
       }
-      setStack((prev) => [...prev, { pageId: next.pageId, startQuestionId: next.startQuestionId }]);
+      setStack((prev) => [...prev, { pageId: next.pageId, startQuestionId: null }]);
       setFormError("");
       return;
     }
+    const ending = next.id === "screenout" ? "screenout" : "complete";
+    setEndId(ending);
     if (mode === "preview") {
       setDone(true);
       return;
@@ -130,7 +149,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
       await api(`/api/public/${slug}/respond`, {
         method: "POST",
         body: {
-          answers: readyAnswers,
+          answers: viewed.trace.answers,
           path: stack,
           startedAt: startedAt.current,
           recipientToken,
@@ -139,6 +158,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
         },
       });
       const thanks = new URLSearchParams({ lang: localized.locale });
+      if (ending === "screenout") thanks.set("end", "screenout");
       if (embedded) thanks.set("embed", "1");
       const host = window.location.hostname;
       const onSubdomain = host.endsWith(".insightomat.com") && host !== "www.insightomat.com";
@@ -155,14 +175,15 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
       <ThemedFrame theme={theme} embedded={embedded}>
         {switcher}
         {logo}
-        <h2 className="text-2xl font-semibold">{theme.thankYouTitle}</h2>
-        <p className="mt-3 text-sm leading-6 opacity-80">{theme.thankYouText}</p>
+        <h2 className="text-2xl font-semibold">{endId === "screenout" ? theme.screenOutTitle : theme.thankYouTitle}</h2>
+        <p className="mt-3 text-sm leading-6 opacity-80">{endId === "screenout" ? theme.screenOutText : theme.thankYouText}</p>
         <button
           type="button"
           className="mt-6 rounded-lg px-4 py-2 text-sm font-medium"
           style={{ background: theme.primary, color: ink }}
           onClick={() => {
             setDone(false);
+            setEndId("complete");
             setStack([{ pageId: pages[0].id, startQuestionId: null }]);
             setAnswers({});
             setErrors({});
@@ -231,23 +252,10 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
           onClick={goNext}
           disabled={pending || mediaPending}
         >
-          {pending ? t("chrome.sending") : upcoming.type === "end" ? (mode === "preview" ? t("chrome.finish") : t("chrome.submit")) : theme.buttonText}
+          {pending ? t("chrome.sending") : upcoming.type === "page" ? theme.buttonText : mode === "preview" ? t("chrome.finish") : t("chrome.submit")}
         </button>
       </div>
     </ThemedFrame>
   );
 }
 
-function withDefaults(survey, stack, answers) {
-  const next = { ...answers };
-  for (const step of stack) {
-    const page = (survey.pages || []).find((item) => item.id === step.pageId);
-    if (!page) continue;
-    for (const question of visibleQuestions(page, step.startQuestionId)) {
-      if (question.type === "ranking" && !next[question.id]) {
-        next[question.id] = (question.options || []).map((option) => option.id);
-      }
-    }
-  }
-  return next;
-}

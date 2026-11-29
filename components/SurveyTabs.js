@@ -7,6 +7,7 @@ export function SurveyTabs({ id, count }) {
   const pathname = usePathname();
   const tabs = [
     { href: `/ankiety/${id}`, label: "Edytuj", exact: true },
+    { href: `/ankiety/${id}/przejscia`, label: "Pokaż reguły przejścia" },
     { href: `/ankiety/${id}/wyglad`, label: "Wygląd" },
     { href: `/ankiety/${id}/jezyki`, label: "Języki" },
     { href: `/ankiety/${id}/zbieranie`, label: "Zbieranie" },

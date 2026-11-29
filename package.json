@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --experimental-detect-module --import ./test/register.mjs --test lib/*.test.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1179.0",
@@ -16,6 +17,7 @@
     "grapesjs": "^0.23.9",
     "grapesjs-preset-newsletter": "^1.0.2",
     "jose": "^5.9.6",
+    "mermaid": "^12.4.0",
     "mongoose": "^8.12.1",
     "next": "^15.5.29",
     "nodemailer": "^6.10.1",

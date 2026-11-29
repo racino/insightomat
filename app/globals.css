@@ -29,6 +29,32 @@ select {
   accent-color: var(--color-accent);
 }
 
+.survey-flow svg {
+  max-width: none;
+  font-family: var(--font-sans), sans-serif;
+}
+
+.survey-flow .node rect,
+.survey-flow .node polygon,
+.survey-flow .cluster rect {
+  rx: 12px;
+  ry: 12px;
+}
+
+.survey-flow .edgeLabel,
+.survey-flow .nodeLabel,
+.survey-flow .label,
+.survey-flow foreignObject,
+.survey-flow foreignObject div {
+  font-family: var(--font-sans), sans-serif;
+  line-height: 1.35;
+}
+
+.survey-flow .edgeLabel {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
 .mailing-editor {
   --gjs-left-width: 200px;
 }
