@@ -236,6 +236,13 @@ const icons = {
       <path d="M3 19h18" />
     </>
   ),
+  more: (
+    <>
+      <circle cx="6" cy="12" r="1.15" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none" />
+      <circle cx="18" cy="12" r="1.15" fill="currentColor" stroke="none" />
+    </>
+  ),
 };
 
 export function Icon({ name, className = "h-4 w-4" }) {
