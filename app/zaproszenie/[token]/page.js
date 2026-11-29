@@ -4,6 +4,7 @@ import { AuthFrame } from "@/components/brand";
 import { getSession } from "@/lib/auth";
 import { connectDb } from "@/lib/db";
 import { roleLabel } from "@/lib/labels";
+import { Icon } from "@/components/icons";
 import { buttonClass } from "@/lib/styles";
 import { Invite, Team } from "@/models";
 
@@ -42,8 +43,8 @@ export default async function InvitePage({ params }) {
           <p className="text-sm text-muted">Jesteś zalogowany jako {ctx.user.email}. Wyloguj się i otwórz zaproszenie na właściwe konto.</p>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Link className={buttonClass()} href={`/logowanie?next=${encodeURIComponent(next)}`}>Mam konto</Link>
-            <Link className={buttonClass("secondary")} href={`/rejestracja?invite=${token}`}>Zakładam konto</Link>
+            <Link className={buttonClass()} href={`/logowanie?next=${encodeURIComponent(next)}`}><Icon name="login" />Mam konto</Link>
+            <Link className={buttonClass("secondary")} href={`/rejestracja?invite=${token}`}><Icon name="user-plus" />Zakładam konto</Link>
           </div>
         )}
       </div>

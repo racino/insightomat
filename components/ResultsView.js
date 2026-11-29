@@ -92,7 +92,7 @@ export function ResultsView({ surveyId, summary, responses, total, limited, aiSu
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Podsumowanie AI</h2>
           {aiEnabled && canWrite ? (
-            <Button onClick={summarize} disabled={pending || total === 0}>
+            <Button icon={text ? "refresh" : "sparkles"} onClick={summarize} disabled={pending || total === 0}>
               {pending ? "Czytam odpowiedzi…" : text ? "Odśwież podsumowanie" : "Podsumuj wyniki"}
             </Button>
           ) : null}

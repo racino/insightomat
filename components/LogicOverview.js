@@ -66,9 +66,9 @@ export function LogicOverview({ survey, variables = [], disabled = false, onChan
           <h2 className="text-sm font-medium">Zmienne</h2>
           {disabled ? null : (
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => add("hidden")}>Pole ukryte</Button>
-              <Button variant="secondary" onClick={() => add("score")}>Score</Button>
-              <Button variant="secondary" onClick={() => add("assign")}>Przypisanie</Button>
+              <Button variant="secondary" icon="plus" onClick={() => add("hidden")}>Pole ukryte</Button>
+              <Button variant="secondary" icon="plus" onClick={() => add("score")}>Score</Button>
+              <Button variant="secondary" icon="plus" onClick={() => add("assign")}>Przypisanie</Button>
             </div>
           )}
         </div>
@@ -89,7 +89,7 @@ export function LogicOverview({ survey, variables = [], disabled = false, onChan
                 <p className="pb-2 text-sm text-muted">{variable.type === "score" ? "Score" : "Przypisanie"}</p>
               )}
               {disabled ? null : (
-                <Button variant="danger" onClick={() => onChange(variables.filter((item) => item.id !== variable.id))}>
+                <Button variant="danger" icon="trash" onClick={() => onChange(variables.filter((item) => item.id !== variable.id))}>
                   Usuń
                 </Button>
               )}
@@ -143,7 +143,7 @@ export function LogicOverview({ survey, variables = [], disabled = false, onChan
                         }}
                       />
                       {disabled ? null : (
-                        <Button variant="danger" onClick={() => update(variable.id, { points: variable.points.filter((_, itemIndex) => itemIndex !== pointIndex) })}>
+                        <Button variant="danger" icon="trash" onClick={() => update(variable.id, { points: variable.points.filter((_, itemIndex) => itemIndex !== pointIndex) })}>
                           Usuń
                         </Button>
                       )}
@@ -153,6 +153,7 @@ export function LogicOverview({ survey, variables = [], disabled = false, onChan
                 {disabled || !choices.length ? null : (
                   <Button
                     variant="secondary"
+                    icon="plus"
                     onClick={() => update(variable.id, { points: [...(variable.points || []), { questionId: choices[0].question.id, optionId: choices[0].question.options?.[0]?.id || "", points: 1 }] })}
                   >
                     Dodaj punkty
@@ -182,6 +183,7 @@ export function LogicOverview({ survey, variables = [], disabled = false, onChan
                       {disabled ? null : (
                         <Button
                           variant="danger"
+                          icon="trash"
                           onClick={() => update(variable.id, { cases: variable.cases.filter((_, itemIndex) => itemIndex !== caseIndex) })}
                         >
                           Usuń
@@ -211,6 +213,7 @@ export function LogicOverview({ survey, variables = [], disabled = false, onChan
                 {disabled ? null : (
                   <Button
                     variant="secondary"
+                    icon="plus"
                     onClick={() => {
                       const earlier = variables.slice(0, index);
                       const source = choices[0]

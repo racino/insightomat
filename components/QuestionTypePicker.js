@@ -2,16 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Icon } from "@/components/icons";
 import { QuestionTypeIcon } from "@/components/QuestionTypeIcon";
 import { QUESTION_TYPES, typeLabel } from "@/lib/labels";
-
-function Chevron({ className }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
-      <path d="M4 6.2 8 10.2 12 6.2" />
-    </svg>
-  );
-}
 
 function revealOption(node) {
   const panel = node?.closest("[role=listbox]");
@@ -179,7 +172,7 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
       >
         <QuestionTypeIcon type={value} className="h-5 w-5 shrink-0 text-accent" />
         <span id={valueId} className="min-w-0 flex-1 truncate">{current?.label || typeLabel(value)}</span>
-        <Chevron className={`h-4 w-4 shrink-0 text-muted transition ${open ? "rotate-180" : ""}`} />
+        <Icon name="chevron-down" className={`h-4 w-4 text-muted transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && box
         ? createPortal(

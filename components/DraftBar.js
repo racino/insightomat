@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/icons";
 import { api, Button, Notice } from "@/components/ui";
 import { clearDraftSession } from "@/lib/draftSession";
 import { buttonClass } from "@/lib/styles";
@@ -92,16 +93,17 @@ export function DraftBar({ survey, canWrite }) {
             <div className="mt-3 flex flex-wrap gap-2">
               {canWrite ? (
                 <>
-                  <Button onClick={publish} disabled={pending !== ""}>
+                  <Button icon="publish" onClick={publish} disabled={pending !== ""}>
                     {pending === "publish" ? "Publikowanie…" : "Opublikuj"}
                   </Button>
-                  <Button variant="secondary" onClick={discard} disabled={pending !== ""}>
+                  <Button variant="secondary" icon="undo" onClick={discard} disabled={pending !== ""}>
                     {pending === "discard" ? "Odrzucanie…" : "Odrzuć"}
                   </Button>
                 </>
               ) : null}
               {previewUrl ? (
                 <a className={buttonClass("secondary")} href={previewUrl} target="_blank" rel="noreferrer">
+                  <Icon name="external" />
                   Otwórz podgląd
                 </a>
               ) : null}

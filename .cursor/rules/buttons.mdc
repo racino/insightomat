@@ -1,0 +1,24 @@
+---
+description: Guziki akcji biorą ikonę ze wspólnej bazy components/icons.js
+alwaysApply: true
+---
+
+# Ikony guzików
+
+Guzik akcji ma ikonę z `components/icons.js`. Dotyczy komponentu `Button` oraz linków, `<a>` i etykiet ze stylem `buttonClass` lub `linkButton`.
+
+```jsx
+<Button icon="plus">Dodaj</Button>
+
+<a className={buttonClass("secondary")} href={href}>
+  <Icon name="download" />
+  Eksportuj
+</a>
+```
+
+- Najpierw sprawdź istniejące nazwy w `icons`. Nie rysuj SVG w komponencie.
+- Gdy brakuje glifu, dopisz nową nazwę w `components/icons.js`: kontur 24×24, `currentColor`, `strokeWidth` 2. Potem użyj tej nazwy.
+- Podczas stanu „Zapisywanie…” zostaw ikonę tej samej akcji.
+- Ilustracje typów pytań zostają w `components/QuestionTypeIcon.js`. To nie jest baza guzików.
+- Skale i opcje odpowiedzi nie dostają ikony akcji.
+- Zakładki sekcji ankiety biorą ikonę z tej samej bazy. Liczbę przy etykiecie pokazuj jako `CountPill`, nie w nawiasie.

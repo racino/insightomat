@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/icons";
 import { buttonInk } from "@/lib/theme";
 import { MEDIA_MAX_BYTES, MEDIA_MIN_MS, formatClock, recordingMaxMs } from "@/lib/recording";
 
@@ -200,11 +201,13 @@ export function MediaCapture({ question, value, onChange, onBusy, primary, slug,
       {message ? <p className="text-sm text-rose-600">{message}</p> : null}
       <div className="flex flex-wrap gap-2">
         {phase === "recording" ? (
-          <button type="button" className="rounded-lg px-4 py-2 text-sm font-medium" style={{ background: primary, color: ink }} onClick={stop}>
+          <button type="button" className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium" style={{ background: primary, color: ink }} onClick={stop}>
+            <Icon name="stop" />
             {t("chrome.media_stop")}
           </button>
         ) : (
-          <button type="button" className="rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60" style={{ background: primary, color: ink }} onClick={start} disabled={phase === "uploading" || phase === "starting"}>
+          <button type="button" className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60" style={{ background: primary, color: ink }} onClick={start} disabled={phase === "uploading" || phase === "starting"}>
+            <Icon name={saved ? "refresh" : "play"} />
             {saved ? t("chrome.media_again") : t("chrome.media_start")}
           </button>
         )}

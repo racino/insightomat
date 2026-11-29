@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Icon } from "@/components/icons";
 import { buttonClass } from "@/lib/styles";
 
 const METRICS = [
-  { id: "tokens", label: "Tokeny" },
-  { id: "surveysSent", label: "Wysłane ankiety" },
-  { id: "emailsSent", label: "Wysłane e-maile" },
-  { id: "apiOperations", label: "Operacje API" },
+  { id: "tokens", label: "Tokeny", icon: "sparkles" },
+  { id: "surveysSent", label: "Wysłane ankiety", icon: "send" },
+  { id: "emailsSent", label: "Wysłane e-maile", icon: "mail" },
+  { id: "apiOperations", label: "Operacje API", icon: "external" },
 ];
 
 function formatNumber(value) {
@@ -47,6 +48,7 @@ export function UsageChart({ days, limits }) {
             className={buttonClass(item.id === current.id ? "primary" : "secondary")}
             onClick={() => setMetric(item.id)}
           >
+            <Icon name={item.icon} />
             {item.label}
           </button>
         ))}

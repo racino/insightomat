@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AgentPanel } from "@/components/AgentPanel";
 import { Logo } from "@/components/brand";
+import { Icon } from "@/components/icons";
 import { api, Button } from "@/components/ui";
 import { roleLabel } from "@/lib/labels";
 
@@ -37,87 +38,14 @@ function readLayout() {
   }
 }
 
-function Icon({ children }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0">
-      {children}
-    </svg>
-  );
-}
-
-function HomeIcon() {
-  return (
-    <Icon>
-      <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1Z" strokeLinejoin="round" />
-    </Icon>
-  );
-}
-
-function SurveysIcon() {
-  return (
-    <Icon>
-      <path d="M8 6h12M8 12h12M8 18h12" strokeLinecap="round" />
-      <path d="M4 6h.01M4 12h.01M4 18h.01" strokeLinecap="round" strokeWidth="3" />
-    </Icon>
-  );
-}
-
-function TeamIcon() {
-  return (
-    <Icon>
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" strokeLinejoin="round" />
-      <circle cx="9" cy="7" r="3" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" strokeLinecap="round" />
-    </Icon>
-  );
-}
-
-function SettingsIcon() {
-  return (
-    <Icon>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 3v2.2M12 18.8V22M3 12h2.2M18.8 12H22M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" strokeLinecap="round" />
-    </Icon>
-  );
-}
-
-function ChatIcon() {
-  return (
-    <Icon>
-      <path d="M5 16.5 3 21l4.5-2A8 8 0 1 0 5 16.5Z" strokeLinejoin="round" />
-    </Icon>
-  );
-}
-
-function LogoutIcon() {
-  return (
-    <Icon>
-      <path d="M10 7V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-2" strokeLinecap="round" />
-      <path d="M14 16l4-4-4-4M9 12h9" strokeLinecap="round" strokeLinejoin="round" />
-    </Icon>
-  );
-}
-
-function ChevronIcon({ direction }) {
-  return (
-    <Icon>
-      {direction === "left" ? (
-        <path d="M15 6 9 12l6 6" strokeLinecap="round" strokeLinejoin="round" />
-      ) : (
-        <path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-      )}
-    </Icon>
-  );
-}
-
 const links = [
-  { href: "/", label: "Pulpit", Icon: HomeIcon },
-  { href: "/ankiety", label: "Ankiety", Icon: SurveysIcon },
-  { href: "/zespol", label: "Zespół", Icon: TeamIcon },
-  { href: "/ustawienia", label: "Ustawienia", Icon: SettingsIcon },
+  { href: "/", label: "Pulpit", icon: "home" },
+  { href: "/ankiety", label: "Ankiety", icon: "surveys" },
+  { href: "/zespol", label: "Zespół", icon: "team" },
+  { href: "/ustawienia", label: "Ustawienia", icon: "settings" },
 ];
 
-function NavLink({ href, label, Icon: LinkIcon, iconOnly = false }) {
+function NavLink({ href, label, icon, iconOnly = false }) {
   const pathname = usePathname();
   const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
   return (
@@ -126,7 +54,7 @@ function NavLink({ href, label, Icon: LinkIcon, iconOnly = false }) {
       title={iconOnly ? label : undefined}
       className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${iconOnly ? "justify-center px-2" : ""} ${active ? "bg-accent-soft text-accent-dark" : "text-muted hover:bg-paper hover:text-ink"}`}
     >
-      {LinkIcon ? <LinkIcon /> : null}
+      {icon ? <Icon name={icon} /> : null}
       {iconOnly ? <span className="sr-only">{label}</span> : label}
     </Link>
   );
@@ -142,7 +70,7 @@ function AgentButton({ open, onClick, iconOnly = false }) {
       onClick={onClick}
       className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium ${iconOnly ? "justify-center px-2" : ""} ${open ? "bg-accent-soft text-accent-dark" : "text-muted hover:bg-paper hover:text-ink"}`}
     >
-      <ChatIcon />
+      <Icon name="chat" />
       {iconOnly ? <span className="sr-only">Agent AI</span> : "Agent AI"}
     </button>
   );
@@ -318,13 +246,13 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
       <div className="shrink-0 md:hidden">
         <div className="flex items-center justify-between border-b border-line bg-card px-4 py-3">
           <Logo />
-          <Button variant="ghost" onClick={logout}>
+          <Button variant="ghost" icon="logout" onClick={logout}>
             Wyloguj
           </Button>
         </div>
         <nav className="flex gap-1 overflow-auto border-b border-line bg-card px-3 py-2">
           {links.map((link) => (
-            <NavLink key={link.href} href={link.href} label={link.label} />
+            <NavLink key={link.href} href={link.href} label={link.label} icon={link.icon} />
           ))}
           <AgentButton open={agentOpen} onClick={() => setAgentOpen((open) => !open)} />
         </nav>
@@ -351,12 +279,12 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
               onClick={toggleCollapsed}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink"
             >
-              <ChevronIcon direction={collapsed ? "right" : "left"} />
+              <Icon name={collapsed ? "chevron-right" : "chevron-left"} />
             </button>
           </div>
           <nav className={`flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto ${iconOnly ? "px-2" : "px-3"}`}>
             {links.map((link) => (
-              <NavLink key={link.href} href={link.href} label={link.label} Icon={link.Icon} iconOnly={iconOnly} />
+              <NavLink key={link.href} href={link.href} label={link.label} icon={link.icon} iconOnly={iconOnly} />
             ))}
             <AgentButton open={agentOpen} onClick={() => setAgentOpen((open) => !open)} iconOnly={iconOnly} />
           </nav>
@@ -369,7 +297,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
                 onClick={logout}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink"
               >
-                <LogoutIcon />
+                <Icon name="logout" />
               </button>
             ) : (
               <>
@@ -394,7 +322,8 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
                 <p className="mt-3 text-sm font-medium">{user.name}</p>
                 <p className="truncate text-xs text-muted">{user.email}</p>
                 {active ? <p className="mt-1 text-xs text-muted">{roleLabel(active.role)}</p> : null}
-                <button type="button" className="mt-3 text-sm text-muted hover:text-ink" onClick={logout}>
+                <button type="button" className="mt-3 inline-flex items-center gap-2 text-sm text-muted hover:text-ink" onClick={logout}>
+                  <Icon name="logout" />
                   Wyloguj
                 </button>
               </>

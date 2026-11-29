@@ -88,7 +88,7 @@ export function ConditionEditor({ buttonLabel, sentenceLead, condition, onChange
         </p>
         <p className="text-xs text-muted">Brak wcześniejszych pytań, więc tego warunku nie da się uzupełnić.</p>
         {disabled ? null : (
-          <Button variant="danger" onClick={() => onChange(null)}>
+          <Button variant="danger" icon="trash" onClick={() => onChange(null)}>
             Usuń warunek
           </Button>
         )}
@@ -100,7 +100,7 @@ export function ConditionEditor({ buttonLabel, sentenceLead, condition, onChange
     <div className="space-y-3">
       {empty ? (
         disabled ? null : (
-          <Button variant="secondary" onClick={() => addClause()}>
+          <Button variant="secondary" icon="plus" onClick={() => addClause()}>
             {buttonLabel}
           </Button>
         )
@@ -142,10 +142,10 @@ export function ConditionEditor({ buttonLabel, sentenceLead, condition, onChange
           </div>
           {disabled ? null : (
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => addClause()}>
+              <Button variant="secondary" icon="plus" onClick={() => addClause()}>
                 Dodaj warunek
               </Button>
-              <Button variant="ghost" onClick={addGroup}>
+              <Button variant="ghost" icon="plus" onClick={addGroup}>
                 Dodaj grupę
               </Button>
             </div>
@@ -182,10 +182,10 @@ function ClauseRow({ clause, survey, variables, flat, disabled, joiner, onChange
         ))}
         {disabled ? null : (
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={onAddInside}>
+            <Button variant="secondary" icon="plus" onClick={onAddInside}>
               Dodaj warunek w grupie
             </Button>
-            <Button variant="danger" onClick={onRemove}>
+            <Button variant="danger" icon="trash" onClick={onRemove}>
               Usuń grupę
             </Button>
           </div>
@@ -238,7 +238,7 @@ function Predicate({ clause, survey, variables, flat, disabled, onChange, onRemo
       </select>
       <ValueField question={question} spec={spec} value={clause.value} disabled={disabled} onChange={(value) => onChange({ ...clause, value })} />
       {disabled ? null : (
-        <Button variant="danger" onClick={onRemove}>
+        <Button variant="danger" icon="trash" onClick={onRemove}>
           Usuń
         </Button>
       )}
@@ -335,7 +335,7 @@ export function PageLogic({ page, survey, variables = [], disabled = false, onCh
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-medium">Skoki</p>
           {disabled || !canAddJump ? null : (
-            <Button variant="secondary" onClick={addJump}>
+            <Button variant="secondary" icon="plus" onClick={addJump}>
               Dodaj skok
             </Button>
           )}
@@ -364,13 +364,9 @@ export function PageLogic({ page, survey, variables = [], disabled = false, onCh
               </select>
               {disabled ? null : (
                 <>
-                  <Button variant="ghost" aria-label="Przesuń skok wyżej" disabled={jumpIndex === 0} onClick={() => moveJump(jump.id, -1)}>
-                    ↑
-                  </Button>
-                  <Button variant="ghost" aria-label="Przesuń skok niżej" disabled={jumpIndex === jumps.length - 1} onClick={() => moveJump(jump.id, 1)}>
-                    ↓
-                  </Button>
-                  <Button variant="danger" onClick={() => onChange({ jumps: jumps.filter((item) => item.id !== jump.id) })}>
+                  <Button variant="ghost" icon="arrow-up" aria-label="Przesuń skok wyżej" disabled={jumpIndex === 0} onClick={() => moveJump(jump.id, -1)} />
+                  <Button variant="ghost" icon="arrow-down" aria-label="Przesuń skok niżej" disabled={jumpIndex === jumps.length - 1} onClick={() => moveJump(jump.id, 1)} />
+                  <Button variant="danger" icon="trash" onClick={() => onChange({ jumps: jumps.filter((item) => item.id !== jump.id) })}>
                     Usuń skok
                   </Button>
                 </>
@@ -429,10 +425,10 @@ export function RuleImpactDialog({ impact, onCancel }) {
         </ul>
         {impact.note ? <p className="mt-3 text-sm text-muted">{impact.note}</p> : null}
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant="danger" onClick={impact.apply}>
+          <Button variant="danger" icon="trash" onClick={impact.apply}>
             Usuń też te klauzule
           </Button>
-          <Button variant="secondary" onClick={onCancel}>
+          <Button variant="secondary" icon="undo" onClick={onCancel}>
             Anuluj
           </Button>
         </div>

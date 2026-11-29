@@ -64,7 +64,7 @@ export function ApiKeys({ canManage, keys }) {
         <div className="min-w-64 flex-1">
           <TextField label="Nazwa" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} required />
         </div>
-        <Button type="submit" disabled={Boolean(pending)}>
+        <Button type="submit" icon="plus" disabled={Boolean(pending)}>
           {pending === "create" ? "Tworzenie…" : "Utwórz klucz"}
         </Button>
       </form>
@@ -93,6 +93,7 @@ export function ApiKeys({ canManage, keys }) {
               </div>
               <Button
                 variant="danger"
+                icon="trash"
                 disabled={Boolean(pending)}
                 onClick={() => {
                   if (window.confirm(`Usunąć klucz „${item.name}”?`)) remove(item.id);

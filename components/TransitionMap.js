@@ -60,7 +60,7 @@ export function TransitionMap({ survey }) {
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <Button variant="secondary" onClick={copy}>
+        <Button variant="secondary" icon="copy" onClick={copy}>
           {copied ? "Skopiowano" : "Kopiuj schemat"}
         </Button>
       </div>

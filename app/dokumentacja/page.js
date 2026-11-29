@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AUTH_LABELS, curlExample, operationsByGroup } from "@/lib/account/catalog";
 import { Logo, PageIntro } from "@/components/brand";
+import { Icon } from "@/components/icons";
 import { appUrl } from "@/lib/config";
 import { buttonClass, cardClass } from "@/lib/styles";
 
@@ -49,8 +50,8 @@ export default function DocsPage() {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4 md:px-8">
           <Logo href="/dokumentacja" />
           <div className="flex gap-2">
-            <Link className={buttonClass("secondary")} href="/api/openapi.json">OpenAPI</Link>
-            <Link className={buttonClass()} href="/logowanie">Zaloguj</Link>
+            <Link className={buttonClass("secondary")} href="/api/openapi.json"><Icon name="download" />OpenAPI</Link>
+            <Link className={buttonClass()} href="/logowanie"><Icon name="login" />Zaloguj</Link>
           </div>
         </div>
       </header>

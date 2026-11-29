@@ -227,12 +227,12 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
             <p className="text-sm font-semibold">Agent AI</p>
             <p className="text-xs text-muted">Pyta i zmienia dane tego konta.</p>
           </div>
-          <Button variant="ghost" onClick={onClose} aria-label="Zamknij">
+          <Button variant="ghost" icon="x" onClick={onClose} aria-label="Zamknij">
             Zamknij
           </Button>
         </div>
         <div className="flex items-center gap-2 overflow-x-auto px-3 pb-3">
-          <Button variant="secondary" className="shrink-0" onClick={createChat} disabled={pending || !store}>
+          <Button variant="secondary" icon="plus" className="shrink-0" onClick={createChat} disabled={pending || !store}>
             Nowy czat
           </Button>
           {(store?.chats || []).map((chat) => (
@@ -297,7 +297,7 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
           }}
         />
         <div className="mt-3 flex justify-end">
-          <Button type="submit" disabled={!aiEnabled || pending || !active || !input.trim()}>
+          <Button type="submit" icon="send" disabled={!aiEnabled || pending || !active || !input.trim()}>
             {pending ? "Wysyłanie…" : "Wyślij"}
           </Button>
         </div>

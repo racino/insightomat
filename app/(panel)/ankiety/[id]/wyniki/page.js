@@ -4,6 +4,7 @@ import { ResultsView } from "@/components/ResultsView";
 import { getSession } from "@/lib/auth";
 import { aiEnabled } from "@/lib/config";
 import { resultsBundle } from "@/lib/repo";
+import { Icon } from "@/components/icons";
 import { buttonClass, fieldClass } from "@/lib/styles";
 
 export const metadata = { title: "Wyniki" };
@@ -45,12 +46,12 @@ export default async function ResultsPage({ params, searchParams }) {
           <span className="mb-1.5 block font-medium">Do</span>
           <input className={fieldClass} type="date" name="to" defaultValue={filters.to} />
         </label>
-        <button className={buttonClass()} type="submit">Filtruj</button>
-        <Link className={buttonClass("secondary")} href={`/ankiety/${id}/wyniki`}>Wyczyść</Link>
+        <button className={buttonClass()} type="submit"><Icon name="filter" />Filtruj</button>
+        <Link className={buttonClass("secondary")} href={`/ankiety/${id}/wyniki`}><Icon name="eraser" />Wyczyść</Link>
       </form>
       <div className="flex flex-wrap gap-2">
-        <a className={buttonClass("secondary")} href={`/api/surveys/${id}/export?format=csv${suffix ? `&${suffix}` : ""}`}>Eksport CSV</a>
-        <a className={buttonClass("secondary")} href={`/api/surveys/${id}/export?format=xlsx${suffix ? `&${suffix}` : ""}`}>Eksport XLSX</a>
+        <a className={buttonClass("secondary")} href={`/api/surveys/${id}/export?format=csv${suffix ? `&${suffix}` : ""}`}><Icon name="download" />Eksport CSV</a>
+        <a className={buttonClass("secondary")} href={`/api/surveys/${id}/export?format=xlsx${suffix ? `&${suffix}` : ""}`}><Icon name="download" />Eksport XLSX</a>
       </div>
       <ResultsView
         surveyId={id}

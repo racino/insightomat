@@ -5,6 +5,7 @@ import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { SurveyLogo, surveyLogoSrc } from "@/components/SurveyLogo";
 import { ThemedFrame } from "@/components/ThemedFrame";
 import { rememberLocale, translator } from "@/lib/i18n";
+import { Icon } from "@/components/icons";
 import { buttonInk, resolveTheme } from "@/lib/theme";
 
 export function PasswordGate({ slug, theme, title, i18n, initialLocale = "", hasLogo = false, logoFileUrl = "", logoVersion = 0, embedded = false }) {
@@ -58,7 +59,8 @@ export function PasswordGate({ slug, theme, title, i18n, initialLocale = "", has
           placeholder={copy.t("chrome.password_placeholder")}
         />
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
-        <button type="submit" className="rounded-lg px-4 py-2 text-sm font-medium" style={{ background: colors.primary, color: ink }} disabled={pending}>
+        <button type="submit" className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium" style={{ background: colors.primary, color: ink }} disabled={pending}>
+          <Icon name="login" />
           {pending ? copy.t("chrome.password_checking") : copy.t("chrome.password_enter")}
         </button>
       </form>

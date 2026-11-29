@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BranchPicker } from "@/components/BranchPicker";
+import { Icon } from "@/components/icons";
 import { FileUpload } from "@/components/FileUpload";
 import { HtmlBlock } from "@/components/HtmlBlock";
 import { MediaCapture } from "@/components/MediaCapture";
@@ -250,10 +251,12 @@ export function QuestionInput({
                   {index + 1}. {option.label}
                 </span>
                 <span className="flex gap-1">
-                  <button type="button" className="rounded-md px-2 py-1 text-xs" onClick={() => onChange(moveItem(list, index, -1))} disabled={index === 0}>
+                  <button type="button" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs" onClick={() => onChange(moveItem(list, index, -1))} disabled={index === 0}>
+                    <Icon name="arrow-up" className="h-3.5 w-3.5" />
                     {t("chrome.rank_up")}
                   </button>
-                  <button type="button" className="rounded-md px-2 py-1 text-xs" onClick={() => onChange(moveItem(list, index, 1))} disabled={index === list.length - 1}>
+                  <button type="button" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs" onClick={() => onChange(moveItem(list, index, 1))} disabled={index === list.length - 1}>
+                    <Icon name="arrow-down" className="h-3.5 w-3.5" />
                     {t("chrome.rank_down")}
                   </button>
                 </span>
@@ -374,20 +377,22 @@ function MaxDiffInput({ question, value, onChange, choice, t }) {
       <div className="flex gap-2">
         <button
           type="button"
-          className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40"
+          className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40"
           style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
           onClick={() => setIndex(safeIndex - 1)}
           disabled={safeIndex === 0}
         >
+          <Icon name="arrow-left" className="h-3.5 w-3.5" />
           {t("chrome.maxdiff_prev")}
         </button>
         <button
           type="button"
-          className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40"
+          className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40"
           style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
           onClick={() => setIndex(safeIndex + 1)}
           disabled={safeIndex >= sets.length - 1}
         >
+          <Icon name="arrow-right" className="h-3.5 w-3.5" />
           {t("chrome.maxdiff_next")}
         </button>
       </div>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SurveyLogo, surveyLogoSrc } from "@/components/SurveyLogo";
 import { SurveyRunner } from "@/components/SurveyRunner";
+import { Icon } from "@/components/icons";
 import { api, Button } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { noteDraftSave } from "@/lib/draftSession";
@@ -207,6 +208,7 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
           {logoSrc ? <SurveyLogo src={logoSrc} /> : <p className="mb-3 text-xs text-muted">Brak logo. Wgraj plik albo podaj adres.</p>}
           <div className="flex flex-wrap gap-2">
             <label className={buttonClass("secondary", canWrite ? "cursor-pointer" : "pointer-events-none opacity-50")}>
+              <Icon name="upload" />
               Dodaj logo
               <input
                 type="file"
@@ -217,7 +219,7 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
               />
             </label>
             {logoSrc ? (
-              <Button variant="ghost" disabled={!canWrite} onClick={removeLogo}>
+              <Button variant="ghost" icon="trash" disabled={!canWrite} onClick={removeLogo}>
                 Usuń
               </Button>
             ) : null}

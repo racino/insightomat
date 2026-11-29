@@ -314,16 +314,16 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite }) {
         <iframe title="Podgląd mailingu" sandbox="" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(html, surveyTitle, collector.url)} />
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
+        <Button variant="secondary" icon="upload" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
           {busy === "image" ? "Tworzenie szkicu…" : "Utwórz ze zrzutu"}
         </Button>
-        <Button variant="secondary" disabled={Boolean(busy)} onClick={saveDraft}>
+        <Button variant="secondary" icon="check" disabled={Boolean(busy)} onClick={saveDraft}>
           {busy === "save" ? "Zapisywanie…" : "Zapisz szkic"}
         </Button>
-        <Button disabled={Boolean(busy)} onClick={publish}>
+        <Button icon="publish" disabled={Boolean(busy)} onClick={publish}>
           {busy === "publish" ? "Publikowanie…" : "Opublikuj"}
         </Button>
-        <Button variant="secondary" disabled={Boolean(busy)} onClick={discard}>
+        <Button variant="secondary" icon="undo" disabled={Boolean(busy)} onClick={discard}>
           {busy === "discard" ? "Przywracanie…" : "Odrzuć szkic"}
         </Button>
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onImage} />

@@ -21,3 +21,4 @@ export default async function SurveyLayout({ children, params }) {
     </div>
   );
 }
+

@@ -62,3 +62,15 @@ export function PageIntro({ title, text, children }) {
 export function linkButton(variant = "primary") {
   return buttonClass(variant);
 }
+
+export function CountPill({ count, active = false }) {
+  const value = Number(count);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return (
+    <span
+      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums ${active ? "bg-accent text-white" : "bg-paper text-muted"}`}
+    >
+      {value}
+    </span>
+  );
+}

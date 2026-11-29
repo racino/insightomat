@@ -25,7 +25,7 @@ export function AcceptInvite({ token }) {
   return (
     <div className="space-y-3">
       <Notice>{error}</Notice>
-      <Button onClick={accept} disabled={pending}>
+      <Button icon="check" onClick={accept} disabled={pending}>
         {pending ? "Dołączanie…" : "Dołącz do zespołu"}
       </Button>
     </div>
@@ -78,7 +78,7 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
             <div className="min-w-64 flex-1">
               <TextField label="Nazwa" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} required />
             </div>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" icon="check" disabled={pending}>
               Zapisz nazwę
             </Button>
           </form>
@@ -108,6 +108,7 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
                   </select>
                   <Button
                     variant="danger"
+                    icon="trash"
                     onClick={() => {
                       if (window.confirm(`Usunąć ${member.name} z zespołu?`)) run({ action: "remove", userId: member.id });
                     }}
@@ -141,7 +142,7 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
               <option value="editor">Edytor</option>
               <option value="viewer">Obserwator</option>
             </SelectField>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" icon="send" disabled={pending}>
               Zaproś
             </Button>
           </form>
@@ -165,7 +166,7 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
                   </div>
                   <div className="flex gap-2">
                     <CopyButton value={invite.url} label="Kopiuj link" />
-                    <Button variant="danger" onClick={() => run({ action: "revoke", inviteId: invite.id })}>
+                    <Button variant="danger" icon="undo" onClick={() => run({ action: "revoke", inviteId: invite.id })}>
                       Cofnij
                     </Button>
                   </div>

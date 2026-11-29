@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CountPill } from "@/components/brand";
 import { MailingEditor } from "@/components/MailingEditor";
 import { api, Button, CopyButton, Notice, SelectField, TextArea, TextField } from "@/components/ui";
 import { COLLECTOR_LABELS, RECIPIENT_LABELS, formatDate } from "@/lib/labels";
@@ -106,18 +107,14 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
               className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium ${active ? "border-accent text-accent-dark" : "border-transparent text-muted hover:text-ink"}`}
             >
               {COLLECTOR_LABELS[type]}
-              {count > 0 ? (
-                <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium ${active ? "bg-accent text-white" : "bg-paper text-muted"}`}>
-                  {count}
-                </span>
-              ) : null}
+              <CountPill count={count} active={active} />
             </button>
           );
         })}
       </nav>
       {tab === "email" && !mailReady ? <Notice tone="info">Poczta nie jest skonfigurowana. Listy i linki działają, a wysyłka pokaże błąd konfiguracji.</Notice> : null}
       {canWrite ? (
-        <Button disabled={Boolean(busy)} onClick={() => mutate(tab, `/api/surveys/${surveyId}/collectors`, { method: "POST", body: { type: tab } })}>
+        <Button icon="plus" disabled={Boolean(busy)} onClick={() => mutate(tab, `/api/surveys/${surveyId}/collectors`, { method: "POST", body: { type: tab } })}>
           Dodaj
         </Button>
       ) : null}
@@ -134,6 +131,7 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
               {canWrite ? (
                 <Button
                   variant="danger"
+                  icon="trash"
                   onClick={() => {
                     if (collector.responses) {
                       setError("Nie usuniesz kolektora, który ma już odpowiedzi. Możesz go wyłączyć.");
@@ -273,7 +271,7 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
                   <textarea className={fieldClass} readOnly rows={2} value={widgetCalls(collector.slug)} />
                   <div className="flex flex-wrap gap-2">
                     <CopyButton value={widgetCalls(collector.slug)} label="Kopiuj wywołanie" />
-                    <Button variant="secondary" onClick={() => previewWidget(collector)}>Wypróbuj</Button>
+                    <Button variant="secondary" icon="eye" onClick={() => previewWidget(collector)}>Wypróbuj</Button>
                   </div>
                 </div>
               </div>
@@ -287,6 +285,7 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
                     <div className="flex flex-wrap gap-2">
                       <Button
                         variant="secondary"
+                        icon="plus"
                         disabled={Boolean(busy)}
                         onClick={async () => {
                           const data = await mutate(`${collector.id}-add`, `/api/surveys/${surveyId}/collectors/${collector.id}/recipients`, {
@@ -299,6 +298,7 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
                         Dodaj adresy
                       </Button>
                       <Button
+                        icon="send"
                         disabled={Boolean(busy)}
                         onClick={async () => {
                           const data = await mutate(`${collector.id}-send`, `/api/surveys/${surveyId}/collectors/${collector.id}/send`, { method: "POST", body: {} });
@@ -325,7 +325,7 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
             ) : null}
             {canWrite ? (
               <div className="mt-4">
-                <Button disabled={busy === collector.id} onClick={() => mutate(collector.id, `/api/surveys/${surveyId}/collectors/${collector.id}`, { method: "PATCH", body: settingsOf(collector) })}>
+                <Button icon="check" disabled={busy === collector.id} onClick={() => mutate(collector.id, `/api/surveys/${surveyId}/collectors/${collector.id}`, { method: "PATCH", body: settingsOf(collector) })}>
                   {busy === collector.id ? "Zapisywanie…" : "Zapisz zbieranie"}
                 </Button>
               </div>

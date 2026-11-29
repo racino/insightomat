@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/icons";
 import { fileExtension, fileMaxBytes, formatFileSize, normalizeFileSettings } from "@/lib/files";
 import { buttonInk } from "@/lib/theme";
 
@@ -99,7 +100,8 @@ export function FileUpload({ question, value, onChange, onBusy, primary, slug, m
                 {file.name}
                 {file.size ? <span className="opacity-60"> · {formatFileSize(file.size)}</span> : null}
               </span>
-              <button type="button" className="shrink-0 text-sm underline opacity-80 disabled:opacity-40" onClick={() => remove(index)} disabled={uploading}>
+              <button type="button" className="inline-flex shrink-0 items-center gap-1 text-sm underline opacity-80 disabled:opacity-40" onClick={() => remove(index)} disabled={uploading}>
+                <Icon name="trash" className="h-3.5 w-3.5" />
                 {t("chrome.file_remove")}
               </button>
             </li>
@@ -123,11 +125,12 @@ export function FileUpload({ question, value, onChange, onBusy, primary, slug, m
       />
       <button
         type="button"
-        className="rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60"
+        className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60"
         style={{ background: primary, color: ink }}
         disabled={uploading || full}
         onClick={() => inputRef.current?.click()}
       >
+        <Icon name="upload" />
         {files.length ? t("chrome.file_add") : t("chrome.file_choose")}
       </button>
     </div>

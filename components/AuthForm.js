@@ -52,7 +52,7 @@ export function AuthForm({ mode, nextPath = "/", inviteToken = "", email = "" })
         </>
       )}
       <Notice>{error}</Notice>
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" icon={login ? "login" : "user-plus"} className="w-full" disabled={pending}>
         {pending ? "Chwileczkę…" : login ? "Zaloguj się" : "Załóż konto"}
       </Button>
       <p className="text-sm text-muted">

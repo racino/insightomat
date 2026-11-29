@@ -8,6 +8,7 @@ import { ConditionEditor, PageLogic, RuleImpactDialog } from "@/components/RuleS
 import { QuestionTypePicker } from "@/components/QuestionTypePicker";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { WhyPanel } from "@/components/WhyPanel";
+import { Icon } from "@/components/icons";
 import { api, Button } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { BRANCH_LABEL_PARTS, branchLabel, labelPartsOf } from "@/lib/branchList";
@@ -97,7 +98,7 @@ function RecordingSettings({ question, disabled, onChange }) {
                 onChange={(event) => patch({ topics: settings.topics.map((item) => (item.id === topic.id ? { ...item, description: event.target.value } : item)) })}
               />
               {disabled ? null : (
-                <Button variant="danger" onClick={() => patch({ topics: settings.topics.filter((item) => item.id !== topic.id) })}>
+                <Button variant="danger" icon="trash" onClick={() => patch({ topics: settings.topics.filter((item) => item.id !== topic.id) })}>
                   Usuń temat
                 </Button>
               )}
@@ -106,6 +107,7 @@ function RecordingSettings({ question, disabled, onChange }) {
           {disabled || settings.topics.length >= 8 ? null : (
             <Button
               variant="ghost"
+              icon="plus"
               onClick={() => patch({ topics: [...settings.topics, { id: crypto.randomUUID(), name: "", description: "" }] })}
             >
               Dodaj temat
@@ -240,40 +242,6 @@ function dropIndex(container, clientY) {
   return rows.length;
 }
 
-function ExportIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0">
-      <path d="M12 3v12" strokeLinecap="round" />
-      <path d="m7 11 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M4 21h16" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3.25 4.5h9.5" />
-      <path d="M6.25 4.4V3.25h3.5V4.4" />
-      <path d="M4.5 4.5l.55 8.25h6.9L12.5 4.5" />
-      <path d="M7 7.1v3.3M9 7.1v3.3" />
-    </svg>
-  );
-}
-
-function GripIcon() {
-  return (
-    <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" className="shrink-0">
-      <circle cx="2" cy="2.5" r="1.15" fill="currentColor" />
-      <circle cx="8" cy="2.5" r="1.15" fill="currentColor" />
-      <circle cx="2" cy="8" r="1.15" fill="currentColor" />
-      <circle cx="8" cy="8" r="1.15" fill="currentColor" />
-      <circle cx="2" cy="13.5" r="1.15" fill="currentColor" />
-      <circle cx="8" cy="13.5" r="1.15" fill="currentColor" />
-    </svg>
-  );
-}
-
 function ItemEditor({ items, onChange, onRemove, addLabel, min = 2, disabled = false }) {
   function removeAt(index) {
     if (onRemove && onRemove(items[index]) === false) return;
@@ -292,19 +260,15 @@ function ItemEditor({ items, onChange, onRemove, addLabel, min = 2, disabled = f
             aria-label={`${addLabel} ${index + 1}`}
             onChange={(event) => onChange(items.map((entry, itemIndex) => (itemIndex === index ? { ...entry, label: event.target.value } : entry)))}
           />
-          <Button variant="ghost" aria-label="Przesuń wyżej" disabled={disabled || index === 0} onClick={() => onChange(swap(items, index, -1))}>
-            ↑
-          </Button>
-          <Button variant="ghost" aria-label="Przesuń niżej" disabled={disabled || index === items.length - 1} onClick={() => onChange(swap(items, index, 1))}>
-            ↓
-          </Button>
-          <Button variant="danger" disabled={disabled || items.length <= min} onClick={() => removeAt(index)}>
+          <Button variant="ghost" icon="arrow-up" aria-label="Przesuń wyżej" disabled={disabled || index === 0} onClick={() => onChange(swap(items, index, -1))} />
+          <Button variant="ghost" icon="arrow-down" aria-label="Przesuń niżej" disabled={disabled || index === items.length - 1} onClick={() => onChange(swap(items, index, 1))} />
+          <Button variant="danger" icon="trash" disabled={disabled || items.length <= min} onClick={() => removeAt(index)}>
             Usuń
           </Button>
         </div>
       ))}
       {disabled ? null : (
-        <Button variant="secondary" onClick={() => onChange([...items, blankOption(`${addLabel} ${items.length + 1}`)])}>
+        <Button variant="secondary" icon="plus" onClick={() => onChange([...items, blankOption(`${addLabel} ${items.length + 1}`)])}>
           Dodaj
         </Button>
       )}
@@ -686,7 +650,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
   if (preview) {
     return (
       <div className="space-y-3">
-        <Button variant="secondary" onClick={() => setPreview(false)}>
+        <Button variant="secondary" icon="arrow-left" onClick={() => setPreview(false)}>
           Wróć do edycji
         </Button>
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -700,7 +664,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
   if (logicOpen) {
     return (
       <div className="space-y-3">
-        <Button variant="secondary" onClick={() => setLogicOpen(false)}>
+        <Button variant="secondary" icon="arrow-left" onClick={() => setLogicOpen(false)}>
           Wróć do edycji
         </Button>
         <LogicOverview survey={liveSurvey} variables={variables} disabled={!canWrite} onChange={setVariables} onOpen={openRule} />
@@ -716,11 +680,12 @@ export function Builder({ survey, canWrite, branches = [] }) {
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <a className={buttonClass("secondary")} href={`/api/surveys/${survey.id}/structure`}>
-            <ExportIcon />
+            <Icon name="download" />
             Eksportuj pytania
           </a>
           <Button
             variant="secondary"
+            icon="eye"
             onClick={() => {
               setLogicOpen(false);
               setPreviewAnswers({});
@@ -731,7 +696,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
           >
             Podgląd
           </Button>
-          <Button variant="secondary" onClick={() => { setPreview(false); setLogicOpen(true); }}>
+          <Button variant="secondary" icon="logic" onClick={() => { setPreview(false); setLogicOpen(true); }}>
             Logika
           </Button>
         </div>
@@ -778,9 +743,9 @@ export function Builder({ survey, canWrite, branches = [] }) {
                   ) : null}
                   {canWrite ? (
                     <>
-                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę wyżej" disabled={index === 0} onClick={() => movePage(index, -1)}>↑</button>
-                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę niżej" disabled={index === pages.length - 1} onClick={() => movePage(index, 1)}>↓</button>
-                      <button type="button" className={trashClass} aria-label="Usuń stronę" disabled={pages.length < 2} onClick={() => removePage(item.id)}><TrashIcon /></button>
+                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę wyżej" disabled={index === 0} onClick={() => movePage(index, -1)}><Icon name="arrow-up" /></button>
+                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę niżej" disabled={index === pages.length - 1} onClick={() => movePage(index, 1)}><Icon name="arrow-down" /></button>
+                      <button type="button" className={trashClass} aria-label="Usuń stronę" disabled={pages.length < 2} onClick={() => removePage(item.id)}><Icon name="trash" /></button>
                     </>
                   ) : null}
                 </div>
@@ -802,7 +767,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
                       >
                           {canWrite ? (
                             <span aria-hidden="true" className="flex h-8 w-5 shrink-0 items-center justify-center">
-                              <GripIcon />
+                              <Icon name="grip" className="h-4 w-2.5" />
                             </span>
                           ) : null}
                           <button
@@ -836,9 +801,9 @@ export function Builder({ survey, canWrite, branches = [] }) {
                           ) : null}
                           {canWrite && shift ? (
                             <>
-                              <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.upAria} disabled={!shift.canUp} onClick={() => shiftQuestion(entry.id, -1)}>↑</button>
-                              <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.downAria} disabled={!shift.canDown} onClick={() => shiftQuestion(entry.id, 1)}>↓</button>
-                              <button type="button" data-nudge="" className={trashClass} aria-label="Usuń pytanie" disabled={item.questions.length < 2} onClick={() => removeQuestion(item, entry.id)}><TrashIcon /></button>
+                              <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.upAria} disabled={!shift.canUp} onClick={() => shiftQuestion(entry.id, -1)}><Icon name="arrow-up" /></button>
+                              <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.downAria} disabled={!shift.canDown} onClick={() => shiftQuestion(entry.id, 1)}><Icon name="arrow-down" /></button>
+                              <button type="button" data-nudge="" className={trashClass} aria-label="Usuń pytanie" disabled={item.questions.length < 2} onClick={() => removeQuestion(item, entry.id)}><Icon name="trash" /></button>
                             </>
                           ) : null}
                       </div>
@@ -849,6 +814,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
                   <div className="px-3 pb-3">
                     <Button
                       variant="secondary"
+                      icon="plus"
                       onClick={() => {
                         const created = blankQuestion("single");
                         updatePage(item.id, { questions: [...item.questions, created] });
@@ -866,6 +832,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
                   <span aria-hidden="true" className="h-3 w-px bg-line" />
                   <Button
                     variant="secondary"
+                    icon="plus"
                     className="my-1"
                     onClick={() => {
                       const created = blankPage(index + 2);
@@ -1026,6 +993,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
                 {canWrite ? (
                   <Button
                     variant="ghost"
+                    icon="refresh"
                     onClick={() =>
                       updateQuestion(question.id, {
                         settings: {

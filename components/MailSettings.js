@@ -99,12 +99,13 @@ export function MailSettings({ canManage, mail, resendReady, testEmail }) {
               />
             </div>
             <div className="flex flex-wrap gap-2 sm:col-span-2">
-              <Button type="submit" disabled={Boolean(pending)}>
+              <Button type="submit" icon="check" disabled={Boolean(pending)}>
                 {pending === "save" ? "Zapisywanie…" : "Zapisz"}
               </Button>
               <Button
                 type="button"
                 variant="secondary"
+                icon="send"
                 disabled={Boolean(pending)}
                 onClick={() => run("test", { method: "POST" })}
               >
@@ -114,6 +115,7 @@ export function MailSettings({ canManage, mail, resendReady, testEmail }) {
                 <Button
                   type="button"
                   variant="danger"
+                  icon="trash"
                   disabled={Boolean(pending)}
                   onClick={() => {
                     const question = resendReady

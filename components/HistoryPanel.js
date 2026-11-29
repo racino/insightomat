@@ -1,8 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CountPill } from "@/components/brand";
+import { Icon } from "@/components/icons";
 import { api, Button, CopyButton, Notice } from "@/components/ui";
 import { buttonClass } from "@/lib/styles";
+
+function SummaryText({ text }) {
+  return String(text || "").split(/(\(\d+\))/).map((part, index) => {
+    const count = part.match(/^\((\d+)\)$/);
+    if (!count) return part;
+    return <CountPill key={index} count={count[1]} />;
+  });
+}
 
 export function HistoryPanel({ surveyId, revisions, canWrite }) {
   const [origin, setOrigin] = useState("");
@@ -59,7 +69,9 @@ export function HistoryPanel({ surveyId, revisions, canWrite }) {
                       <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">Na żywo</span>
                     ) : null}
                   </div>
-                  <p className="mt-1 text-sm">{revision.summary}</p>
+                  <p className="mt-1 inline-flex flex-wrap items-center gap-1 text-sm">
+                    <SummaryText text={revision.summary} />
+                  </p>
                   <p className="mt-1 text-xs text-muted">
                     {revision.createdAtLabel} · {revision.authorName}
                   </p>
@@ -67,14 +79,15 @@ export function HistoryPanel({ surveyId, revisions, canWrite }) {
                 <div className="flex flex-wrap gap-2">
                   <CopyButton value={href} label="Kopiuj link" />
                   <a className={buttonClass("secondary")} href={revision.previewUrl} target="_blank" rel="noreferrer">
+                    <Icon name="external" />
                     Otwórz
                   </a>
                   {canWrite ? (
                     <>
-                      <Button variant="secondary" disabled={pending !== ""} onClick={() => restore(revision, "draft")}>
+                      <Button variant="secondary" icon="history" disabled={pending !== ""} onClick={() => restore(revision, "draft")}>
                         {busy && pending.startsWith("draft:") ? "Wczytywanie…" : "Wczytaj do kopii"}
                       </Button>
-                      <Button disabled={pending !== ""} onClick={() => restore(revision, "live")}>
+                      <Button icon="publish" disabled={pending !== ""} onClick={() => restore(revision, "live")}>
                         {busy && pending.startsWith("live:") ? "Publikowanie…" : "Opublikuj tę wersję"}
                       </Button>
                     </>

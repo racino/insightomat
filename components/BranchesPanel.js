@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useServerSync } from "@/components/sync";
+import { Icon } from "@/components/icons";
 import { api, Button, Notice } from "@/components/ui";
 import { BRANCH_FIELDS, branchMatches } from "@/lib/branchList";
 import { formatDate } from "@/lib/labels";
@@ -116,6 +117,7 @@ export function BranchesPanel({ canManage, directory }) {
           </div>
           {canManage ? (
             <label className={buttonClass("secondary")}>
+              <Icon name="upload" />
               {pending === "preview" ? "Czytam plik…" : "Wybierz CSV"}
               <input
                 type="file"
@@ -180,10 +182,10 @@ export function BranchesPanel({ canManage, directory }) {
               </div>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <Button onClick={save} disabled={Boolean(pending) || !preview.mapping?.name}>
+              <Button icon="check" onClick={save} disabled={Boolean(pending) || !preview.mapping?.name}>
                 {pending === "save" ? "Zapisuję…" : "Zapisz jako nową wersję"}
               </Button>
-              <Button variant="secondary" disabled={Boolean(pending)} onClick={() => setPreview(null)}>
+              <Button variant="secondary" icon="undo" disabled={Boolean(pending)} onClick={() => setPreview(null)}>
                 Anuluj
               </Button>
             </div>
@@ -250,7 +252,7 @@ export function BranchesPanel({ canManage, directory }) {
                   {mappingSummary(item.mapping) ? <p className="mt-1 text-xs text-muted">{mappingSummary(item.mapping)}</p> : null}
                 </div>
                 {canManage && !item.active ? (
-                  <Button variant="secondary" disabled={Boolean(pending)} onClick={() => activate(item.id)}>
+                  <Button variant="secondary" icon="history" disabled={Boolean(pending)} onClick={() => activate(item.id)}>
                     {pending === item.id ? "Przywracam…" : "Przywróć"}
                   </Button>
                 ) : null}

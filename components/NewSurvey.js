@@ -50,10 +50,10 @@ export function NewSurvey({ aiEnabled }) {
           : "Zacznij od pustego szkicu albo zaimportuj strukturę z pliku."}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button onClick={() => create({})} disabled={Boolean(pending)}>
+        <Button icon="plus" onClick={() => create({})} disabled={Boolean(pending)}>
           {pending === "blank" ? "Tworzenie…" : "Pusta ankieta"}
         </Button>
-        <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={Boolean(pending)}>
+        <Button variant="secondary" icon="upload" onClick={() => fileRef.current?.click()} disabled={Boolean(pending)}>
           {pending === "import" ? "Importowanie…" : "Importuj z JSON"}
         </Button>
         <input
@@ -85,7 +85,7 @@ export function NewSurvey({ aiEnabled }) {
             placeholder="Na przykład: krótka ankieta satysfakcji po wizycie w kawiarni, dla gości, z pytaniem NPS i miejscem na komentarz."
             onChange={(event) => setPrompt(event.target.value)}
           />
-          <Button type="submit" disabled={Boolean(pending) || prompt.trim().length < 10}>
+          <Button type="submit" icon="sparkles" disabled={Boolean(pending) || prompt.trim().length < 10}>
             {pending === "ai" ? "Układanie…" : "Ułóż ankietę z AI"}
           </Button>
         </form>

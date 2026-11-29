@@ -1,10 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "@/components/icons";
 import { buttonClass, fieldClass, noticeClass } from "@/lib/styles";
 
-export function Button({ variant = "primary", className = "", type = "button", ...props }) {
-  return <button type={type} className={buttonClass(variant, className)} {...props} />;
+export function Button({ variant = "primary", className = "", type = "button", icon, children, ...props }) {
+  return (
+    <button type={type} className={buttonClass(variant, className)} {...props}>
+      {icon ? <Icon name={icon} /> : null}
+      {children}
+    </button>
+  );
 }
 
 export function Notice({ tone = "error", children }) {
@@ -47,6 +53,7 @@ export function CopyButton({ value, label = "Kopiuj" }) {
   return (
     <Button
       variant="secondary"
+      icon="copy"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);

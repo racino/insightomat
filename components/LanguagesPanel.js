@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Icon } from "@/components/icons";
 import { api, Button, Notice } from "@/components/ui";
 import { noteDraftSave } from "@/lib/draftSession";
 import { buttonClass, cardClass, fieldClass } from "@/lib/styles";
@@ -222,15 +223,17 @@ export function LanguagesPanel({ surveyId, canWrite, aiEnabled }) {
           </label>
           <div className="flex flex-wrap gap-2">
             {canWrite ? (
-              <Button variant="secondary" disabled={!data.columns.length || Boolean(pending)} onClick={refill}>
+              <Button variant="secondary" icon="sparkles" disabled={!data.columns.length || Boolean(pending)} onClick={refill}>
                 {pending === "translate" ? "Tłumaczenie…" : "Przetłumacz brakujące i nieaktualne"}
               </Button>
             ) : null}
             <a className={buttonClass("secondary")} href={`/api/surveys/${surveyId}/languages/export`}>
+              <Icon name="download" />
               Eksportuj CSV
             </a>
             {canWrite ? (
               <label className={buttonClass("secondary")}>
+                <Icon name="upload" />
                 Importuj CSV
                 <input
                   type="file"

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { PageIntro } from "@/components/brand";
 import { SettingsTabs } from "@/components/SettingsTabs";
 import { UsageChart } from "@/components/UsageChart";
+import { Icon } from "@/components/icons";
 import { Notice } from "@/components/ui";
 import { getSession } from "@/lib/auth";
 import { buttonClass, cardClass, fieldClass } from "@/lib/styles";
@@ -73,8 +74,8 @@ export default async function UsagePage({ searchParams }) {
             ))}
           </select>
         </label>
-        <button className={buttonClass()} type="submit">Filtruj</button>
-        <Link className={buttonClass("secondary")} href="/ustawienia/zuzycie">Wyczyść</Link>
+        <button className={buttonClass()} type="submit"><Icon name="filter" />Filtruj</button>
+        <Link className={buttonClass("secondary")} href="/ustawienia/zuzycie"><Icon name="eraser" />Wyczyść</Link>
       </form>
       {idle ? <Notice tone="info">Licznik rusza od bieżących działań. Wcześniejsze wysyłki nie są w tym widoku.</Notice> : null}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

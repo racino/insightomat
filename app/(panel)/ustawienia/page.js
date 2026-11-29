@@ -8,6 +8,7 @@ import { getSession } from "@/lib/auth";
 import { resendConfigured } from "@/lib/config";
 import { connectDb } from "@/lib/db";
 import { mailPublic } from "@/lib/mail";
+import { Icon } from "@/components/icons";
 import { buttonClass } from "@/lib/styles";
 import { ApiKey, Team } from "@/models";
 
@@ -34,7 +35,7 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-6">
       <PageIntro title="Ustawienia" text="Poczta zespołu, klucze API i dokumentacja.">
-        <Link className={buttonClass("secondary")} href="/dokumentacja">Dokumentacja API</Link>
+        <Link className={buttonClass("secondary")} href="/dokumentacja"><Icon name="book" />Dokumentacja API</Link>
       </PageIntro>
       <SettingsTabs />
       <MailSettings

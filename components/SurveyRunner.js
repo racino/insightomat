@@ -5,6 +5,7 @@ import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { QuestionInput } from "@/components/QuestionInput";
 import { SurveyLogo, surveyLogoSrc } from "@/components/SurveyLogo";
 import { ThemedFrame } from "@/components/ThemedFrame";
+import { Icon } from "@/components/icons";
 import { api } from "@/components/ui";
 import { attachBranchOptions } from "@/lib/branchList";
 import { answerText, localizedSurvey, rememberLocale } from "@/lib/i18n";
@@ -340,7 +341,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
         <p className="mt-3 text-sm leading-6 opacity-80">{endId === "screenout" ? theme.screenOutText : theme.thankYouText}</p>
         <button
           type="button"
-          className="mt-6 rounded-lg px-4 py-2 text-sm font-medium"
+          className="mt-6 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium"
           style={{ background: theme.primary, color: ink }}
           onClick={() => {
             setDone(false);
@@ -350,6 +351,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
             setErrors({});
           }}
         >
+          <Icon name="refresh" />
           {t("chrome.again")}
         </button>
       </ThemedFrame>
@@ -408,17 +410,18 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
         {probeId ? (
           <button
             type="button"
-            className="rounded-lg border px-4 py-2 text-sm font-medium"
+            className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium"
             style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
             onClick={leaveProbe}
             disabled={probeWaiting}
           >
+            <Icon name="arrow-left" />
             {t("chrome.back")}
           </button>
         ) : stack.length > 1 ? (
           <button
             type="button"
-            className="rounded-lg border px-4 py-2 text-sm font-medium"
+            className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium"
             style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
             onClick={() => {
               setStack((prev) => prev.slice(0, -1));
@@ -426,27 +429,30 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
               setFormError("");
             }}
           >
+            <Icon name="arrow-left" />
             {t("chrome.back")}
           </button>
         ) : null}
         {probeError ? (
           <button
             type="button"
-            className="rounded-lg border px-4 py-2 text-sm font-medium"
+            className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium"
             style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
             onClick={skipProbe}
             disabled={probeWaiting}
           >
+            <Icon name="arrow-right" />
             {t("chrome.probe_skip")}
           </button>
         ) : null}
         <button
           type="button"
-          className="rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60"
           style={{ background: theme.primary, color: ink }}
           onClick={goNext}
           disabled={pending || mediaPending || probeWaiting}
         >
+          <Icon name={probeError ? "refresh" : probeId ? "send" : upcoming.type === "page" ? "arrow-right" : mode === "preview" ? "check" : "send"} />
           {probeWaiting ? t("chrome.probe_wait") : probeError ? t("chrome.probe_retry") : probeId ? t("chrome.submit") : pending ? t("chrome.sending") : upcoming.type === "page" ? theme.buttonText : mode === "preview" ? t("chrome.finish") : t("chrome.submit")}
         </button>
       </div>

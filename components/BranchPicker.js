@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Icon } from "@/components/icons";
 import { branchLabel, branchMatches, distanceKm, formatDistance, labelPartsOf } from "@/lib/branchList";
 
 export function BranchPicker({ branches = [], value = "", onChange, showAll = false, geolocation = false, labelParts, primary, t }) {
@@ -66,7 +67,8 @@ export function BranchPicker({ branches = [], value = "", onChange, showAll = fa
       {selected ? (
         <div className="flex items-start justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm" style={picked}>
           <span>{text(selected)}</span>
-          <button type="button" className="shrink-0 text-xs underline" onClick={() => onChange("")}>
+          <button type="button" className="inline-flex shrink-0 items-center gap-1 text-xs underline" onClick={() => onChange("")}>
+            <Icon name="x" className="h-3.5 w-3.5" />
             {t("chrome.branch_clear")}
           </button>
         </div>
@@ -87,7 +89,8 @@ export function BranchPicker({ branches = [], value = "", onChange, showAll = fa
         onBlur={() => setTimeout(() => setOpen(false), 150)}
       />
       {canLocate ? (
-        <button type="button" className="rounded-lg border px-3 py-1.5 text-xs font-medium" style={border} onClick={locate} disabled={locating}>
+        <button type="button" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium" style={border} onClick={locate} disabled={locating}>
+          <Icon name="map-pin" className="h-3.5 w-3.5" />
           {locating ? t("chrome.branch_geo_wait") : t("chrome.branch_geo")}
         </button>
       ) : null}
