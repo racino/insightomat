@@ -40,7 +40,7 @@ function sourceKey(source) {
   return `${source?.type || "question"}:${source?.id || ""}`;
 }
 
-export function ConditionEditor({ buttonLabel, sentenceLead, condition, onChange, survey, pageId, questionId, includePage = false, includeAll = false, variables = [], disabled = false }) {
+export function ConditionEditor({ buttonLabel, sentenceLead, condition, onChange, survey, pageId, questionId, includePage = false, includeAll = false, variables = [], disabled = false, plain = false }) {
   const sources = availableSources(survey, { pageId, questionId, includePage, includeAll, variables });
   const flat = [
     ...sources.questions.map((entry) => ({ key: `question:${entry.question.id}`, entry })),
@@ -105,9 +105,9 @@ export function ConditionEditor({ buttonLabel, sentenceLead, condition, onChange
           </Button>
         )
       ) : (
-        <div className="space-y-3 rounded-xl bg-paper p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium">{buttonLabel}</p>
+        <div className={plain ? "space-y-3" : "space-y-3 rounded-xl bg-paper p-3"}>
+          <div className={plain ? "flex flex-wrap items-center gap-2" : "flex flex-wrap items-center justify-between gap-2"}>
+            {plain ? null : <p className="text-sm font-medium">{buttonLabel}</p>}
             <label className="text-xs text-muted">
               <span className="mr-2">Połączenie</span>
               <select

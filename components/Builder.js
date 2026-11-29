@@ -12,7 +12,7 @@ import { api, Button } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { BRANCH_LABEL_PARTS, branchLabel, labelPartsOf } from "@/lib/branchList";
 import { CHOICE_TYPES, typeLabel } from "@/lib/labels";
-import { describeCondition, describeJump } from "@/lib/logicText";
+import { describeCondition, describeJump, describeUsage } from "@/lib/logicText";
 import { rulesAffectedByOption, rulesAffectedByPage, rulesAffectedByQuestion, stripMatching, stripVariableUses, usageByQuestion, validateSurvey } from "@/lib/logicValidate";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
 import { noteDraftSave } from "@/lib/draftSession";
@@ -639,6 +639,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
   const liveSurvey = { ...survey, pages, variables };
   const issues = validateSurvey(liveSurvey);
   const usage = usageByQuestion(liveSurvey);
+  const usedRules = question ? usage.get(question.id) || [] : [];
   const highlightIds = new Set();
   if (highlightSource) {
     for (const rule of usage.get(highlightSource) || []) {
@@ -1149,18 +1150,53 @@ export function Builder({ survey, canWrite, branches = [] }) {
                 </label>
               </div>
             ) : null}
-            <ConditionEditor
-              buttonLabel="Dodaj warunek wyświetlania"
-              sentenceLead="Pokaż to pytanie, jeśli"
-              condition={question.displayCondition}
-              onChange={(displayCondition) => updateQuestion(question.id, { displayCondition })}
-              survey={liveSurvey}
-              pageId={page.id}
-              questionId={question.id}
-              variables={variables}
-              disabled={!canWrite}
-            />
           </aside>
+          {canWrite || question.displayCondition?.clauses?.length || usedRules.length ? (
+            <section className="space-y-4 rounded-2xl border border-line bg-card p-4">
+              {canWrite || question.displayCondition?.clauses?.length ? (
+                <>
+                  <h2 className="text-sm font-medium">Warunek wyświetlania</h2>
+                  <ConditionEditor
+                    plain
+                    buttonLabel="Dodaj warunek wyświetlania"
+                    sentenceLead="Pokaż to pytanie, jeśli"
+                    condition={question.displayCondition}
+                    onChange={(displayCondition) => updateQuestion(question.id, { displayCondition })}
+                    survey={liveSurvey}
+                    pageId={page.id}
+                    questionId={question.id}
+                    variables={variables}
+                    disabled={!canWrite}
+                  />
+                </>
+              ) : null}
+              {usedRules.length ? (
+                <div className={`space-y-2 ${canWrite || question.displayCondition?.clauses?.length ? "border-t border-line pt-4" : ""}`}>
+                  <h3 className="text-sm font-medium">Używane w regułach</h3>
+                  <ul className="space-y-2 text-sm">
+                    {usedRules.map((rule, index) => (
+                      <li key={`${rule.ruleId}:${index}`}>
+                        <button
+                          type="button"
+                          className="text-left hover:underline"
+                          onClick={() => {
+                            if (rule.kind === "variable") {
+                              setPreview(false);
+                              setLogicOpen(true);
+                              return;
+                            }
+                            openRule(rule);
+                          }}
+                        >
+                          {describeUsage(rule, liveSurvey, variables)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
           </>
           ) : (
           <PageLogic page={page} survey={liveSurvey} variables={variables} disabled={!canWrite} onChange={(patch) => updatePage(page.id, patch)} />
