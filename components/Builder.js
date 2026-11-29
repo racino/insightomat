@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { QuestionTypePicker } from "@/components/QuestionTypePicker";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { api, Button, Notice } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { BRANCH_LABEL_PARTS, branchLabel, labelPartsOf } from "@/lib/branchList";
-import { CHOICE_TYPES, QUESTION_TYPES, typeLabel } from "@/lib/labels";
+import { CHOICE_TYPES, typeLabel } from "@/lib/labels";
 import { operatorsFor } from "@/lib/logic";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
 import { noteDraftSave } from "@/lib/draftSession";
@@ -534,14 +535,7 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
 
         {question ? (
           <aside className="space-y-4 rounded-2xl border border-line bg-card p-4">
-            <label className="block text-sm">
-              <span className="mb-1.5 block font-medium">Typ pytania</span>
-              <select className={fieldClass} disabled={!canWrite} value={question.type} onChange={(event) => changeType(question, event.target.value)}>
-                {QUESTION_TYPES.map((item) => (
-                  <option key={item.id} value={item.id}>{item.label}</option>
-                ))}
-              </select>
-            </label>
+            <QuestionTypePicker value={question.type} disabled={!canWrite} onChange={(type) => changeType(question, type)} />
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" disabled={!canWrite} checked={Boolean(question.required)} onChange={(event) => updateQuestion(question.id, { required: event.target.checked })} />
               Wymagane
