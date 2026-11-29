@@ -13,8 +13,8 @@ import { operatorsFor } from "@/lib/logic";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
 import { noteDraftSave } from "@/lib/draftSession";
 import { blankRecordingSettings } from "@/lib/recording";
-import { blankOption, blankPage, blankQuestion } from "@/lib/shape";
-import { fieldClass } from "@/lib/styles";
+import { blankOption, blankPage, blankQuestion, leadParagraph } from "@/lib/shape";
+import { buttonClass, fieldClass } from "@/lib/styles";
 
 function missingMaxDiffFeatures(question) {
   const shown = new Set(maxDiffDesign(question).sets.flat());
@@ -175,6 +175,16 @@ function dropIndex(container, clientY) {
   return rows.length;
 }
 
+function ExportIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0">
+      <path d="M12 3v12" strokeLinecap="round" />
+      <path d="m7 11 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4 21h16" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function GripIcon() {
   return (
     <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" className="shrink-0">
@@ -239,10 +249,19 @@ function labelPartSettings(question, id, checked) {
   return settings;
 }
 
+function editorPages(survey, canWrite) {
+  const source = survey.pages || [];
+  if (!canWrite) return { pages: source, inserted: false };
+  const pages = leadParagraph(source, survey.title, survey.description);
+  return { pages, inserted: pages[0]?.questions?.[0]?.id !== source[0]?.questions?.[0]?.id };
+}
+
 export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
-  const [pages, setPages] = useState(survey.pages || []);
-  const [pageId, setPageId] = useState(survey.pages?.[0]?.id || "");
-  const [questionId, setQuestionId] = useState(survey.pages?.[0]?.questions?.[0]?.id || "");
+  const boot = useRef(null);
+  if (!boot.current) boot.current = editorPages(survey, canWrite);
+  const [pages, setPages] = useState(boot.current.pages);
+  const [pageId, setPageId] = useState(boot.current.pages[0]?.id || "");
+  const [questionId, setQuestionId] = useState(boot.current.pages[0]?.questions?.[0]?.id || "");
   const [preview, setPreview] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
   const [saveState, setSaveState] = useState("");
@@ -251,7 +270,7 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
   const [aiPending, setAiPending] = useState(false);
   const [dragId, setDragId] = useState("");
   const [dropAt, setDropAt] = useState(null);
-  const skipSave = useRef(true);
+  const skipSave = useRef(!boot.current.inserted);
   const pagesRef = useRef(pages);
   const dragRef = useRef("");
   pagesRef.current = pages;
@@ -259,13 +278,13 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
   const question = page?.questions?.find((item) => item.id === questionId) || page?.questions?.[0];
 
   useServerSync(JSON.stringify(survey.pages || []), () => {
-    skipSave.current = true;
-    const next = survey.pages || [];
-    setPages(next);
-    setPageId((current) => (next.some((item) => item.id === current) ? current : next[0]?.id || ""));
+    const next = editorPages(survey, canWrite);
+    skipSave.current = !next.inserted;
+    setPages(next.pages);
+    setPageId((current) => (next.pages.some((item) => item.id === current) ? current : next.pages[0]?.id || ""));
     setQuestionId((current) => {
-      const exists = next.some((item) => item.questions?.some((entry) => entry.id === current));
-      return exists ? current : next[0]?.questions?.[0]?.id || "";
+      const exists = next.pages.some((item) => item.questions?.some((entry) => entry.id === current));
+      return exists ? current : next.pages[0]?.questions?.[0]?.id || "";
     });
   });
 
@@ -443,15 +462,21 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
         <p className="text-sm text-muted" aria-live="polite">
           {saveState === "Zapisano" ? "Wszystkie zmiany zapisane" : saveState}
         </p>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setPreviewKey((value) => value + 1);
-            setPreview(true);
-          }}
-        >
-          Podgląd
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <a className={buttonClass("secondary")} href={`/api/surveys/${survey.id}/structure`}>
+            <ExportIcon />
+            Eksportuj pytania
+          </a>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setPreviewKey((value) => value + 1);
+              setPreview(true);
+            }}
+          >
+            Podgląd
+          </Button>
+        </div>
       </div>
       <div className="grid items-start gap-4 xl:grid-cols-[240px_minmax(0,1fr)_300px]">
         <aside className="rounded-2xl border border-line bg-card p-3">
@@ -562,7 +587,7 @@ export function Builder({ survey, canWrite, aiEnabled, branches = [] }) {
                   </label>
                   <label className="block text-sm">
                     <span className="mb-1.5 block font-medium">Opis</span>
-                    <textarea className={fieldClass} rows={3} value={question.description || ""} disabled={!canWrite} maxLength={1000} placeholder="Opcjonalny" onChange={(event) => updateQuestion(question.id, { description: event.target.value })} />
+                    <textarea className={fieldClass} rows={3} value={question.description || ""} disabled={!canWrite} maxLength={4000} placeholder="Opcjonalny" onChange={(event) => updateQuestion(question.id, { description: event.target.value })} />
                   </label>
                 </>
               ) : (

@@ -103,9 +103,14 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
               key={type}
               type="button"
               onClick={() => setTab(type)}
-              className={`border-b-2 px-3 py-2 text-sm font-medium ${active ? "border-accent text-accent-dark" : "border-transparent text-muted hover:text-ink"}`}
+              className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium ${active ? "border-accent text-accent-dark" : "border-transparent text-muted hover:text-ink"}`}
             >
-              {COLLECTOR_LABELS[type]} ({count})
+              {COLLECTOR_LABELS[type]}
+              {count > 0 ? (
+                <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium ${active ? "bg-accent text-white" : "bg-paper text-muted"}`}>
+                  {count}
+                </span>
+              ) : null}
             </button>
           );
         })}

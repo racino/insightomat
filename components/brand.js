@@ -16,9 +16,9 @@ export function Logo({ href = "/", compact = false }) {
 
 export function StatusBadge({ status }) {
   const tones = {
-    draft: "bg-amber-50 text-amber-800",
     open: "bg-accent-soft text-accent-dark",
     closed: "bg-paper text-muted",
+    draft: "bg-paper text-muted",
   };
   return <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${tones[status] || tones.closed}`}>{statusLabel(status)}</span>;
 }

@@ -21,7 +21,7 @@ export default async function DashboardPage() {
       </PageIntro>
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="Ankiety" value={data.items.length} />
-        <Stat label="Otwarte" value={data.open} />
+        <Stat label="Włączone" value={data.open} />
         <Stat label="Odpowiedzi" value={data.responses} />
       </div>
       {data.items.length ? (

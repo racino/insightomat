@@ -1,107 +1,52 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { StatusBadge } from "@/components/brand";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api, Notice } from "@/components/ui";
-import { noteDraftSave } from "@/lib/draftSession";
-import { buttonClass, fieldClass } from "@/lib/styles";
 
 export function SurveyHeader({ survey, canWrite }) {
-  const [title, setTitle] = useState(survey.title);
-  const [description, setDescription] = useState(survey.description || "");
-  const [status, setStatus] = useState(survey.status);
+  const router = useRouter();
+  const [enabled, setEnabled] = useState(survey.status === "open");
   const [message, setMessage] = useState("");
-  const saved = useRef({ title: survey.title, description: survey.description || "" });
 
   useEffect(() => {
-    setTitle(survey.title);
-    setDescription(survey.description || "");
-    setStatus(survey.status);
-    saved.current = { title: survey.title, description: survey.description || "" };
-  }, [survey.id, survey.title, survey.description, survey.status]);
+    setEnabled(survey.status === "open");
+  }, [survey.id, survey.status]);
 
-  async function save(patch) {
-    if (!canWrite) return;
-    setMessage("Zapisywanie…");
+  async function saveStatus(next) {
+    if (!canWrite || next === enabled) return;
+    setEnabled(next);
+    setMessage("");
     try {
-      const data = await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: patch });
-      saved.current = { ...saved.current, ...patch };
-      setMessage("Zapisano");
-      if (patch.status == null) {
-        noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
-      }
+      await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { status: next ? "open" : "closed" } });
+      router.refresh();
     } catch (error) {
+      setEnabled(!next);
       setMessage(error.message);
     }
   }
 
   return (
     <section className="rounded-2xl border border-line bg-card p-5">
-      <div className="space-y-3">
-        {canWrite ? (
-          <>
-            <input
-              className={`${fieldClass} text-xl font-semibold`}
-              value={title}
-              maxLength={200}
-              aria-label="Tytuł ankiety"
-              onChange={(event) => setTitle(event.target.value)}
-              onBlur={() => {
-                const next = title.trim();
-                if (!next) {
-                  setMessage("Podaj tytuł");
-                  return;
-                }
-                if (next !== saved.current.title) save({ title: next });
-              }}
-            />
-            <textarea
-              className={fieldClass}
-              rows={2}
-              maxLength={4000}
-              placeholder="Krótki opis widoczny na początku ankiety"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              onBlur={() => {
-                if (description !== saved.current.description) save({ description });
-              }}
-            />
-          </>
-        ) : (
-          <>
-            <h1 className="text-xl font-semibold">{survey.title}</h1>
-            {survey.description ? <p className="text-sm text-muted">{survey.description}</p> : null}
-          </>
-        )}
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="font-medium">Zbieranie</p>
+          <p className="mt-0.5 text-sm text-muted">{enabled ? "Włączone" : "Wyłączone"}</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-label="Zbieranie"
+          disabled={!canWrite}
+          onClick={() => saveStatus(!enabled)}
+          className={`relative h-[31px] w-[51px] shrink-0 rounded-full p-0.5 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 ${enabled ? "bg-accent" : "bg-[#e3e5e8]"}`}
+        >
+          <span className={`block h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(20,33,43,0.25)] transition-transform duration-200 ${enabled ? "translate-x-5" : "translate-x-0"}`} />
+        </button>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <a className={buttonClass("secondary")} href={`/api/surveys/${survey.id}/structure`}>
-          Eksportuj strukturę
-        </a>
-        {canWrite ? (
-          <select
-            className={`${fieldClass} w-auto!`}
-            aria-label="Status ankiety"
-            value={status}
-            onChange={(event) => {
-              const next = event.target.value;
-              setStatus(next);
-              save({ status: next });
-            }}
-          >
-            <option value="draft">Szkic</option>
-            <option value="open">Otwarta</option>
-            <option value="closed">Zamknięta</option>
-          </select>
-        ) : (
-          <StatusBadge status={survey.status} />
-        )}
-      </div>
-      <p className="mt-2 text-xs text-muted">Otwarcie i zamknięcie zbierania działa od razu.</p>
-      <div className="mt-3">
-        {message && message !== "Zapisano" ? <Notice tone={message === "Zapisywanie…" ? "info" : "error"}>{message}</Notice> : null}
-        {message === "Zapisano" ? <p className="text-sm text-muted">Zapisano</p> : null}
-      </div>
+      <p className="mt-3 text-xs text-muted">Zmiana działa od razu.</p>
+      {message ? <div className="mt-3"><Notice>{message}</Notice></div> : null}
     </section>
   );
 }

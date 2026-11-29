@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { CollectorsPanel } from "@/components/CollectorsPanel";
+import { SurveyHeader } from "@/components/SurveyHeader";
 import { getSession } from "@/lib/auth";
 import { mailConfigured } from "@/lib/config";
 import { connectDb } from "@/lib/db";
-import { statusLabel } from "@/lib/labels";
 import { loadWorkspace } from "@/lib/repo";
 import { noticeClass } from "@/lib/styles";
 import { Team } from "@/models";
@@ -23,9 +23,10 @@ export default async function CollectPage({ params }) {
   if (!workspace) return null;
   return (
     <div className="space-y-4">
+      <SurveyHeader survey={workspace.survey} canWrite={canWrite} />
       {workspace.survey.status !== "open" ? (
         <p className={noticeClass("info")}>
-          Ankieta ma status {statusLabel(workspace.survey.status)}. Odbiorcy zobaczą ją, gdy ustawisz status Otwarta.
+          Zbieranie jest wyłączone. Odbiorcy zobaczą ankietę, gdy je włączysz.
         </p>
       ) : null}
       <CollectorsPanel surveyId={id} surveyTitle={workspace.survey.title} collectors={workspace.collectors} canWrite={canWrite} mailReady={mailConfigured(team)} />
