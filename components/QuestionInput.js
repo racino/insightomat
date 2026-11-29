@@ -11,7 +11,24 @@ function polish(key, vars) {
   return interpolate(chromeText(key), vars);
 }
 
-export function QuestionInput({ question, value, onChange, error, primary, branches = [], t = polish, mode = "live", slug = "", recipientToken = "", locale = "", onBusy }) {
+export function QuestionInput({
+  question,
+  value,
+  onChange,
+  error,
+  primary,
+  branches = [],
+  t = polish,
+  mode = "live",
+  slug = "",
+  recipientToken = "",
+  locale = "",
+  onBusy,
+  probeActive = false,
+  probeWaiting = false,
+  probeDraft = "",
+  onProbeDraft,
+}) {
   if (question.type === "html") return <HtmlBlock question={question} />;
   if (question.type === "text") {
     const title = String(question.title || "").trim();
@@ -129,6 +146,19 @@ export function QuestionInput({ question, value, onChange, error, primary, branc
         />
       ) : null}
 
+      {question.type === "probe" ? (
+        <ProbeField
+          value={value}
+          onChange={onChange}
+          primary={primary}
+          t={t}
+          active={probeActive}
+          waiting={probeWaiting}
+          draft={probeDraft}
+          onDraft={onProbeDraft}
+        />
+      ) : null}
+
       {question.type === "rating" || question.type === "nps" ? (
         <div>
           <div className="flex flex-wrap gap-2">
@@ -220,6 +250,60 @@ export function QuestionInput({ question, value, onChange, error, primary, branc
 
       {error ? <p className="text-sm text-rose-600">{error}</p> : null}
     </fieldset>
+  );
+}
+
+function probeTurns(value) {
+  if (typeof value === "string") {
+    const text = value.trim();
+    return text ? [{ role: "respondent", text }] : [];
+  }
+  if (!value || typeof value !== "object" || !Array.isArray(value.turns)) return [];
+  return value.turns.filter((turn) => (turn.role === "respondent" || turn.role === "agent") && String(turn.text || "").trim());
+}
+
+function ProbeField({ value, onChange, primary, t, active, waiting, draft, onDraft }) {
+  const turns = probeTurns(value);
+  const border = { borderColor: "color-mix(in srgb, currentColor 18%, transparent)" };
+  const conversation = active || turns.some((turn) => turn.role === "agent") || (value && typeof value === "object");
+  if (!conversation) {
+    return (
+      <textarea
+        className="min-h-28 w-full rounded-lg border bg-transparent px-3 py-2 text-sm"
+        style={border}
+        value={typeof value === "string" ? value : ""}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
+  const lastAgent = turns.length && turns[turns.length - 1].role === "agent";
+  return (
+    <div className="space-y-3" aria-busy={waiting || undefined}>
+      {turns.map((turn, index) => (
+        <div
+          key={`${turn.role}-${index}`}
+          className="rounded-xl px-3 py-2 text-sm"
+          style={turn.role === "agent" ? { background: `color-mix(in srgb, ${primary} 12%, transparent)` } : { ...border, borderWidth: 1 }}
+        >
+          <p className="text-xs font-medium uppercase tracking-wide opacity-60">{turn.role === "agent" ? t("chrome.probe_agent") : t("chrome.probe_you")}</p>
+          <p className="mt-1 whitespace-pre-wrap">{turn.text}</p>
+        </div>
+      ))}
+      {waiting ? (
+        <p className="flex items-center gap-3 text-sm" role="status">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" style={{ color: primary }} />
+          {t("chrome.probe_wait")}
+        </p>
+      ) : null}
+      {active && !waiting && lastAgent ? (
+        <textarea
+          className="min-h-28 w-full rounded-lg border bg-transparent px-3 py-2 text-sm"
+          style={border}
+          value={draft}
+          onChange={(event) => onDraft?.(event.target.value)}
+        />
+      ) : null}
+    </div>
   );
 }
 

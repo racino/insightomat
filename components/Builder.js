@@ -16,9 +16,15 @@ import { describeCondition, describeJump } from "@/lib/logicText";
 import { rulesAffectedByOption, rulesAffectedByPage, rulesAffectedByQuestion, stripMatching, stripVariableUses, usageByQuestion, validateSurvey } from "@/lib/logicValidate";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
 import { noteDraftSave } from "@/lib/draftSession";
+import { blankProbeSettings, clampFollowups, DEFAULT_PROBE_PROMPT } from "@/lib/probe";
 import { blankRecordingSettings } from "@/lib/recording";
 import { blankOption, blankPage, blankQuestion, leadParagraph, pageName } from "@/lib/shape";
 import { buttonClass, fieldClass } from "@/lib/styles";
+
+function previewTokenOf(url) {
+  const match = String(url || "").match(/\/podglad\/([^/?#]+)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
 
 function missingMaxDiffFeatures(question) {
   const shown = new Set(maxDiffDesign(question).sets.flat());
@@ -284,6 +290,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
   const [pageId, setPageId] = useState(boot.current.pages[0]?.id || "");
   const [questionId, setQuestionId] = useState(boot.current.pages[0]?.questions?.[0]?.id || "");
   const [preview, setPreview] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState(survey.previewUrl || "");
   const [previewKey, setPreviewKey] = useState(0);
   const [previewAnswers, setPreviewAnswers] = useState({});
   const [previewVariables, setPreviewVariables] = useState({});
@@ -326,6 +333,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
       try {
         const data = await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { pages, variables } });
         noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
+        if (data.previewUrl) setPreviewUrl(data.previewUrl);
         setSaveState("Zapisano");
       } catch (error) {
         setSaveState(error.message);
@@ -369,6 +377,12 @@ export function Builder({ survey, canWrite, branches = [] }) {
       next.rows = [];
       next.columns = [];
       next.settings = { geolocation: false, showAll: false };
+    }
+    if (type === "probe") {
+      next.options = [];
+      next.rows = [];
+      next.columns = [];
+      next.settings = blankProbeSettings();
     }
     if (type === "audio" || type === "video") {
       next.options = [];
@@ -614,7 +628,7 @@ export function Builder({ survey, canWrite, branches = [] }) {
           Wróć do edycji
         </Button>
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <SurveyRunner key={previewKey} survey={liveSurvey} mode="preview" embedded branches={branches} onAnswers={setPreviewAnswers} variableValues={previewVariables} />
+          <SurveyRunner key={previewKey} survey={liveSurvey} mode="preview" previewToken={previewTokenOf(previewUrl)} embedded branches={branches} onAnswers={setPreviewAnswers} variableValues={previewVariables} />
           <WhyPanel survey={liveSurvey} answers={previewAnswers} variableValues={previewVariables} onVariableValues={setPreviewVariables} />
         </div>
       </div>
@@ -907,6 +921,63 @@ export function Builder({ survey, canWrite, branches = [] }) {
                 <input type="checkbox" disabled={!canWrite} checked={Boolean(question.required)} onChange={(event) => updateQuestion(question.id, { required: event.target.checked })} />
                 Wymagane
               </label>
+            ) : null}
+            {question.type === "probe" ? (
+              <div className="space-y-3">
+                <label className="block text-sm">
+                  <span className="mb-1.5 block font-medium">Maksymalna liczba dopytań</span>
+                  <input
+                    className={fieldClass}
+                    type="number"
+                    min={1}
+                    max={8}
+                    disabled={!canWrite}
+                    value={question.settings?.maxFollowups || 1}
+                    onChange={(event) =>
+                      updateQuestion(question.id, {
+                        settings: {
+                          prompt: question.settings?.prompt || DEFAULT_PROBE_PROMPT,
+                          maxFollowups: clampFollowups(event.target.value),
+                        },
+                      })
+                    }
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1.5 block font-medium">Prompt</span>
+                  <textarea
+                    className={fieldClass}
+                    rows={8}
+                    maxLength={4000}
+                    disabled={!canWrite}
+                    value={question.settings?.prompt ?? DEFAULT_PROBE_PROMPT}
+                    onChange={(event) =>
+                      updateQuestion(question.id, {
+                        settings: {
+                          maxFollowups: clampFollowups(question.settings?.maxFollowups),
+                          prompt: event.target.value,
+                        },
+                      })
+                    }
+                  />
+                </label>
+                {canWrite ? (
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      updateQuestion(question.id, {
+                        settings: {
+                          maxFollowups: clampFollowups(question.settings?.maxFollowups),
+                          prompt: DEFAULT_PROBE_PROMPT,
+                        },
+                      })
+                    }
+                  >
+                    Przywróć domyślny
+                  </Button>
+                ) : null}
+                <p className="text-xs text-muted">Model dopyta tylko wtedy, gdy odpowiedź jest zbyt krótka albo ogólnikowa. Pusty prompt wraca do domyślnego.</p>
+              </div>
             ) : null}
             {question.type === "audio" || question.type === "video" ? (
               <RecordingSettings question={question} disabled={!canWrite} onChange={(settings) => updateQuestion(question.id, { settings })} />

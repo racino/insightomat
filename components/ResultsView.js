@@ -28,6 +28,26 @@ function MediaBlock({ surveyId, media }) {
   );
 }
 
+function ProbeThread({ probe }) {
+  if (!probe?.turns?.length && !probe?.summary) return <span>—</span>;
+  return (
+    <div className="space-y-2">
+      {(probe.turns || []).map((turn, index) => (
+        <div key={`${turn.role}-${index}`} className={`rounded-xl px-3 py-2 ${turn.role === "agent" ? "bg-accent-soft" : "bg-paper"}`}>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">{turn.role === "agent" ? "Badacz" : "Respondent"}</p>
+          <p className="mt-1 whitespace-pre-wrap">{turn.text}</p>
+        </div>
+      ))}
+      {probe.summary ? (
+        <div className="rounded-xl border border-line px-3 py-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">Podsumowanie</p>
+          <p className="mt-1 whitespace-pre-wrap">{probe.summary}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ResultsView({ surveyId, summary, responses, total, limited, aiSummary, aiEnabled, canWrite }) {
   const [text, setText] = useState(aiSummary);
   const [error, setError] = useState("");
@@ -169,7 +189,9 @@ export function ResultsView({ surveyId, summary, responses, total, limited, aiSu
                   <div key={`${response.id}-${index}`}>
                     <dt className="text-xs text-muted">{item.title}</dt>
                     <dd className="text-sm">
-                      {item.media ? (
+                      {item.probe ? (
+                        <ProbeThread probe={item.probe} />
+                      ) : item.media ? (
                         <>
                           <span>{item.value || "—"}</span>
                           <div className="mt-2">

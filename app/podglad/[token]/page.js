@@ -34,7 +34,7 @@ export default async function PreviewPage({ params }) {
         {preview.detail ? <span className="text-muted"> — {preview.detail}</span> : null}
         <span className="text-muted">. Odpowiedzi nie są zapisywane.</span>
       </div>
-      <SurveyRunner survey={preview.survey} mode="preview" branches={branches} />
+      <SurveyRunner survey={preview.survey} mode="preview" previewToken={token} branches={branches} />
     </div>
   );
 }

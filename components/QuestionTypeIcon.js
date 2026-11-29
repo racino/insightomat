@@ -186,6 +186,17 @@ function TextBlockIcon({ className }) {
   );
 }
 
+function ProbeIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M5 4.5h14a2 2 0 0 1 2 2v7.2a2 2 0 0 1-2 2H10.2L6.2 19.5v-3.6H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z" />
+      <circle cx="8" cy="10.2" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="10.2" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="16" cy="10.2" r="0.9" fill="currentColor" stroke="none" />
+    </Icon>
+  );
+}
+
 function AudioIcon({ className }) {
   return (
     <Icon className={className}>
@@ -222,6 +233,7 @@ const ICONS = {
   branch: BranchIcon,
   short_text: ShortTextIcon,
   long_text: LongTextIcon,
+  probe: ProbeIcon,
   rating: RatingIcon,
   nps: NpsIcon,
   matrix: MatrixIcon,

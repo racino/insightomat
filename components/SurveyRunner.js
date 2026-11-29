@@ -9,9 +9,10 @@ import { api } from "@/components/ui";
 import { attachBranchOptions } from "@/lib/branchList";
 import { answerText, localizedSurvey, rememberLocale } from "@/lib/i18n";
 import { nextStep, surveyView, validatePage } from "@/lib/logic";
+import { probeDone, probeFilled } from "@/lib/probe";
 import { buttonInk, resolveTheme } from "@/lib/theme";
 
-export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [], onAnswers, variableValues = {} }) {
+export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [], onAnswers, variableValues = {} }) {
   const [locale, setLocale] = useState(initialLocale || survey.i18n?.source || "pl");
   const [stack, setStack] = useState(() => [{ pageId: survey.pages?.[0]?.id, startQuestionId: null }]);
   const [answers, setAnswers] = useState({});
@@ -19,6 +20,10 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
   const [mediaPending, setMediaPending] = useState(false);
+  const [probeId, setProbeId] = useState("");
+  const [probeDraft, setProbeDraft] = useState("");
+  const [probeError, setProbeError] = useState("");
+  const [probeWaiting, setProbeWaiting] = useState(false);
   const [done, setDone] = useState(false);
   const [endId, setEndId] = useState("complete");
   const startedAt = useRef(new Date().toISOString());
@@ -36,6 +41,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   const readyAnswers = viewed.answers;
   const visibleIds = new Set(viewed.trace.questions.filter((item) => item.pageId === page?.id && item.status === "visible").map((item) => item.id));
   const visible = page ? page.questions.filter((question) => visibleIds.has(question.id)) : [];
+  const shown = probeId ? visible.filter((question) => question.id === probeId) : visible;
   const pageIndex = Math.max(0, pages.findIndex((item) => item.id === page?.id));
   const progress = pages.length ? Math.round(((pageIndex + 1) / pages.length) * 100) : 0;
   const upcoming = page ? nextStep(view, page.id, null, readyAnswers, variableInput) : { type: "end", id: "complete" };
@@ -64,6 +70,13 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
   useEffect(() => {
     if (initialLocale) setLocale(initialLocale);
   }, [initialLocale]);
+
+  useEffect(() => {
+    setProbeId("");
+    setProbeDraft("");
+    setProbeError("");
+    setProbeWaiting(false);
+  }, [page?.id]);
 
   useEffect(() => {
     if (mode !== "live" || !slug) return;
@@ -116,13 +129,32 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
     });
   }
 
-  async function goNext() {
-    const pageErrors = validatePage(view, page, readyAnswers, variableInput);
-    if (Object.keys(pageErrors).length) {
-      setErrors(pageErrors);
-      return;
+  function turnsFrom(value) {
+    if (typeof value === "string") {
+      const text = value.trim();
+      return text ? [{ role: "respondent", text }] : [];
     }
-    const next = nextStep(view, page.id, null, readyAnswers, variableInput);
+    if (!value || typeof value !== "object" || !Array.isArray(value.turns)) return [];
+    return value.turns
+      .filter((turn) => (turn.role === "respondent" || turn.role === "agent") && String(turn.text || "").trim())
+      .map((turn) => ({ role: turn.role, text: String(turn.text).trim() }));
+  }
+
+  function questionsOnPage(answerMap) {
+    const viewedNow = surveyView(view, answerMap, variableInput);
+    const ids = new Set(
+      viewedNow.trace.questions.filter((item) => item.pageId === page.id && item.status === "visible").map((item) => item.id)
+    );
+    return page.questions.filter((question) => ids.has(question.id));
+  }
+
+  function unfinishedProbe(questions, answerMap) {
+    return questions.find((question) => question.type === "probe" && !probeDone(answerMap[question.id]) && probeFilled(answerMap[question.id]));
+  }
+
+  async function advance(answerMap) {
+    const viewedNow = surveyView(view, answerMap, variableInput);
+    const next = nextStep(view, page.id, null, viewedNow.answers, variableInput);
     if (next.type === "loop") {
       setFormError("chrome.loop");
       return;
@@ -149,7 +181,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
       await api(`/api/public/${slug}/respond`, {
         method: "POST",
         body: {
-          answers: viewed.trace.answers,
+          answers: viewedNow.trace.answers,
           path: stack,
           startedAt: startedAt.current,
           recipientToken,
@@ -168,6 +200,135 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
       setFormError(error.message);
       setPending(false);
     }
+  }
+
+  async function finishProbe(answerMap) {
+    setAnswers(answerMap);
+    setProbeDraft("");
+    setProbeError("");
+    const pendingProbe = unfinishedProbe(questionsOnPage(answerMap), answerMap);
+    if (pendingProbe) {
+      await openProbe(pendingProbe, answerMap);
+      return;
+    }
+    setProbeId("");
+    setProbeWaiting(false);
+    await advance(answerMap);
+  }
+
+  async function requestProbe(question, turns, baseAnswers) {
+    const endpoint = mode === "preview" ? (previewToken ? `/api/podglad/${previewToken}/probe` : "") : `/api/public/${slug}/probe`;
+    if (!endpoint) {
+      setProbeId(question.id);
+      setProbeError(t("chrome.probe_failed"));
+      setProbeWaiting(false);
+      return false;
+    }
+    setProbeId(question.id);
+    setProbeWaiting(true);
+    setProbeError("");
+    setFormError("");
+    try {
+      const data = await api(endpoint, {
+        method: "POST",
+        body: {
+          questionId: question.id,
+          turns,
+          answers: baseAnswers,
+          locale: localized.locale,
+          recipientToken,
+        },
+      });
+      const nextTurns = data.followUp ? [...turns, { role: "agent", text: data.followUp }] : turns;
+      const stored = { turns: nextTurns, summary: data.summary || "", done: Boolean(data.done) };
+      const merged = { ...baseAnswers, [question.id]: stored };
+      if (data.done) {
+        setProbeWaiting(false);
+        await finishProbe(merged);
+        return true;
+      }
+      setAnswers(merged);
+      setProbeDraft("");
+      setProbeWaiting(false);
+      return true;
+    } catch (error) {
+      setProbeError(error.message || t("chrome.probe_failed"));
+      setProbeWaiting(false);
+      return false;
+    }
+  }
+
+  async function openProbe(question, answerMap) {
+    const turns = turnsFrom(answerMap[question.id]);
+    if (!turns.length || turns[turns.length - 1].role === "agent") {
+      setProbeId(question.id);
+      setProbeWaiting(false);
+      setProbeError("");
+      return;
+    }
+    await requestProbe(question, turns, answerMap);
+  }
+
+  async function sendProbe() {
+    const question = visible.find((item) => item.id === probeId);
+    if (!question || probeWaiting) return;
+    const existing = turnsFrom(readyAnswers[probeId]);
+    if (probeError && !probeDraft.trim()) {
+      await requestProbe(question, existing, readyAnswers);
+      return;
+    }
+    const draft = probeDraft.trim();
+    if (!draft) {
+      setErrors((prev) => ({ ...prev, [probeId]: "required" }));
+      return;
+    }
+    setErrors((prev) => {
+      if (!prev[probeId]) return prev;
+      const next = { ...prev };
+      delete next[probeId];
+      return next;
+    });
+    await requestProbe(question, [...existing, { role: "respondent", text: draft }], readyAnswers);
+  }
+
+  async function skipProbe() {
+    if (!probeId || probeWaiting) return;
+    const existing = turnsFrom(readyAnswers[probeId]);
+    const draft = probeDraft.trim();
+    const turns = draft ? [...existing, { role: "respondent", text: draft }] : existing;
+    if (!turns.length) return;
+    await finishProbe({ ...readyAnswers, [probeId]: { turns, summary: "", done: true } });
+  }
+
+  function leaveProbe() {
+    const value = readyAnswers[probeId];
+    const text = turnsFrom(value).find((turn) => turn.role === "respondent")?.text || "";
+    setAnswers((prev) => ({ ...prev, [probeId]: text }));
+    setProbeId("");
+    setProbeDraft("");
+    setProbeError("");
+    setProbeWaiting(false);
+    setFormError("");
+  }
+
+  async function goNext() {
+    if (probeWaiting || pending) return;
+    if (probeId) {
+      await sendProbe();
+      return;
+    }
+    const pageErrors = validatePage(view, page, readyAnswers, variableInput);
+    if (Object.keys(pageErrors).length) {
+      setErrors(pageErrors);
+      return;
+    }
+    const pendingProbe = unfinishedProbe(visible, readyAnswers);
+    if (pendingProbe) {
+      setErrors({});
+      await openProbe(pendingProbe, readyAnswers);
+      return;
+    }
+    await advance(readyAnswers);
   }
 
   if (done) {
@@ -207,7 +368,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
       {visible[0]?.type === "text" ? null : <h1 className="mt-2 text-2xl font-semibold tracking-tight">{view.title}</h1>}
       {visible[0]?.type !== "text" && stack.length === 1 && view.description ? <p className="mt-2 text-sm leading-6 opacity-80">{view.description}</p> : null}
       <div className="mt-6 space-y-7">
-        {visible.map((question) => (
+        {(shown.length ? shown : visible).map((question) => (
           <QuestionInput
             key={question.id}
             question={question}
@@ -221,6 +382,18 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
             slug={slug}
             recipientToken={recipientToken}
             locale={localized.locale}
+            probeActive={probeId === question.id}
+            probeWaiting={probeId === question.id && probeWaiting}
+            probeDraft={probeId === question.id ? probeDraft : ""}
+            onProbeDraft={(value) => {
+              setProbeDraft(value);
+              setErrors((prev) => {
+                if (!probeId || !prev[probeId]) return prev;
+                const next = { ...prev };
+                delete next[probeId];
+                return next;
+              });
+            }}
             onBusy={(busy) => {
               if (busy) mediaBusy.current.add(question.id);
               else mediaBusy.current.delete(question.id);
@@ -229,9 +402,20 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
           />
         ))}
       </div>
+      {probeError ? <p className="mt-4 text-sm text-rose-600">{showError(probeError)}</p> : null}
       {formError ? <p className="mt-4 text-sm text-rose-600">{showError(formError)}</p> : null}
       <div className="mt-8 flex flex-wrap gap-2">
-        {stack.length > 1 ? (
+        {probeId ? (
+          <button
+            type="button"
+            className="rounded-lg border px-4 py-2 text-sm font-medium"
+            style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
+            onClick={leaveProbe}
+            disabled={probeWaiting}
+          >
+            {t("chrome.back")}
+          </button>
+        ) : stack.length > 1 ? (
           <button
             type="button"
             className="rounded-lg border px-4 py-2 text-sm font-medium"
@@ -245,14 +429,25 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
             {t("chrome.back")}
           </button>
         ) : null}
+        {probeError ? (
+          <button
+            type="button"
+            className="rounded-lg border px-4 py-2 text-sm font-medium"
+            style={{ borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}
+            onClick={skipProbe}
+            disabled={probeWaiting}
+          >
+            {t("chrome.probe_skip")}
+          </button>
+        ) : null}
         <button
           type="button"
           className="rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60"
           style={{ background: theme.primary, color: ink }}
           onClick={goNext}
-          disabled={pending || mediaPending}
+          disabled={pending || mediaPending || probeWaiting}
         >
-          {pending ? t("chrome.sending") : upcoming.type === "page" ? theme.buttonText : mode === "preview" ? t("chrome.finish") : t("chrome.submit")}
+          {probeWaiting ? t("chrome.probe_wait") : probeError ? t("chrome.probe_retry") : probeId ? t("chrome.submit") : pending ? t("chrome.sending") : upcoming.type === "page" ? theme.buttonText : mode === "preview" ? t("chrome.finish") : t("chrome.submit")}
         </button>
       </div>
     </ThemedFrame>
