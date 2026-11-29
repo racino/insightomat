@@ -11,7 +11,7 @@ function model(name, schema) {
     const stale =
       (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale"))) ||
       (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n"))) ||
-      (name === "SurveyRevision" && !existing.schema.path("contentHash")) ||
+      (name === "SurveyRevision" && (!existing.schema.path("contentHash") || !existing.schema.path("i18n") || !existing.schema.path("logo"))) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false)) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
       (name === "UsageDay" && !existing.schema.path("apiOperations"));
@@ -109,6 +109,8 @@ const revisionSchema = new Schema(
     description: { type: String, default: "" },
     pages: { type: Schema.Types.Mixed, default: [] },
     theme: { type: Schema.Types.Mixed, default: {} },
+    i18n: { type: Schema.Types.Mixed },
+    logo: { type: Schema.Types.Mixed },
     contentHash: { type: String, required: true },
     summary: { type: String, default: "" },
     authorId: { type: Schema.Types.ObjectId, ref: "User" },

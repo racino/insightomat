@@ -1,6 +1,8 @@
 import { guard, WRITE_ROLES } from "@/lib/auth";
 import { fail, ok } from "@/lib/http";
-import { MAX_LOGO_BYTES, clearSurveyLogo, imageType, saveSurveyLogo } from "@/lib/logo";
+import { MAX_LOGO_BYTES, imageType, logoMeta, storeSurveyLogo } from "@/lib/logo";
+import { deleteR2Object } from "@/lib/r2";
+import { editorView, saveDraft } from "@/lib/revisions";
 import { surveyInTeam } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
@@ -10,17 +12,31 @@ async function ownedSurvey(id, roles) {
   if (response) return { response };
   const survey = await surveyInTeam(ctx.teamId, id);
   if (!survey) return { response: fail("Nie znaleziono ankiety", 404) };
-  return { survey };
+  return { ctx, survey };
 }
 
 function storageError(error) {
   if (error?.message === "Brak konfiguracji R2") return fail(error.message, 500);
+  if (error?.message === "Podaj tytuł") return fail(error.message);
   return fail("Nie udało się zapisać logo", 500);
+}
+
+function authorOf(ctx) {
+  return { id: ctx.user.id, name: ctx.user.name };
+}
+
+function logoResponse(survey, result) {
+  const view = editorView(survey);
+  return ok({
+    ...logoMeta(survey, view.logo),
+    hasUnpublishedChanges: result.hasUnpublishedChanges,
+    previewUrl: result.previewUrl,
+  });
 }
 
 export async function POST(request, { params }) {
   const { id } = await params;
-  const { survey, response } = await ownedSurvey(id, WRITE_ROLES);
+  const { ctx, survey, response } = await ownedSurvey(id, WRITE_ROLES);
   if (response) return response;
   let form;
   try {
@@ -34,21 +50,27 @@ export async function POST(request, { params }) {
   const bytes = Buffer.from(await file.arrayBuffer());
   const contentType = imageType(bytes);
   if (!contentType) return fail("Dozwolone formaty: PNG, JPEG, WebP i GIF");
+  let stored = null;
   try {
-    const saved = await saveSurveyLogo(survey, bytes, contentType);
-    if (!saved) return fail("Nie znaleziono ankiety", 404);
-    return ok(saved);
+    stored = await storeSurveyLogo(survey._id, bytes, contentType);
+    const result = await saveDraft(survey, { logo: stored }, authorOf(ctx));
+    if (result.error) throw new Error(result.error);
+    return logoResponse(survey, result);
   } catch (error) {
+    const kept = stored?.key && (String(survey.draft?.logo?.key || "") === stored.key || String(survey.logo?.key || "") === stored.key);
+    if (stored?.key && !kept) await deleteR2Object(stored.key).catch(() => {});
     return storageError(error);
   }
 }
 
 export async function DELETE(_request, { params }) {
   const { id } = await params;
-  const { survey, response } = await ownedSurvey(id, WRITE_ROLES);
+  const { ctx, survey, response } = await ownedSurvey(id, WRITE_ROLES);
   if (response) return response;
   try {
-    return ok(await clearSurveyLogo(survey));
+    const result = await saveDraft(survey, { logo: { key: "", contentType: "", updatedAt: new Date() } }, authorOf(ctx));
+    if (result.error) return fail(result.error);
+    return logoResponse(survey, result);
   } catch (error) {
     return storageError(error);
   }

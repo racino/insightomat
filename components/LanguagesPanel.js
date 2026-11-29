@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api, Button, Notice } from "@/components/ui";
+import { noteDraftSave } from "@/lib/draftSession";
 import { buttonClass, cardClass, fieldClass } from "@/lib/styles";
 
 const STATUS = {
@@ -61,10 +62,18 @@ export function LanguagesPanel({ surveyId, canWrite, aiEnabled }) {
     setMessage(text);
   }
 
+  function syncDraft(payload) {
+    noteDraftSave(surveyId, {
+      dirty: Boolean(payload?.hasUnpublishedChanges),
+      previewUrl: payload?.previewUrl || "",
+    });
+    return payload;
+  }
+
   async function saveLanguages(body) {
     setPending("languages");
     try {
-      const payload = await api(`/api/surveys/${surveyId}/languages`, { method: "PATCH", body });
+      const payload = syncDraft(await api(`/api/surveys/${surveyId}/languages`, { method: "PATCH", body }));
       setData(payload);
       setDrafts({});
       return payload;
@@ -74,7 +83,7 @@ export function LanguagesPanel({ surveyId, canWrite, aiEnabled }) {
   }
 
   async function translate(locale) {
-    const payload = await api(`/api/surveys/${surveyId}/languages/translate`, { method: "POST", body: { locale } });
+    const payload = syncDraft(await api(`/api/surveys/${surveyId}/languages/translate`, { method: "POST", body: { locale } }));
     setData(payload);
     setDrafts({});
     return payload.translated || 0;
@@ -156,10 +165,10 @@ export function LanguagesPanel({ surveyId, canWrite, aiEnabled }) {
     if (next == null || next === current) return;
     setPending(field);
     try {
-      const payload = await api(`/api/surveys/${surveyId}/languages`, {
+      const payload = syncDraft(await api(`/api/surveys/${surveyId}/languages`, {
         method: "PATCH",
         body: { key: entry.key, locale, text: next },
-      });
+      }));
       setData(payload);
       setDrafts((prev) => {
         const copy = { ...prev };
@@ -179,7 +188,7 @@ export function LanguagesPanel({ surveyId, canWrite, aiEnabled }) {
     setPending("import");
     try {
       const csv = await file.text();
-      const payload = await api(`/api/surveys/${surveyId}/languages/import`, { method: "POST", body: { csv } });
+      const payload = syncDraft(await api(`/api/surveys/${surveyId}/languages/import`, { method: "POST", body: { csv } }));
       setData(payload);
       setDrafts({});
       note(`Zaktualizowano ${payload.updated}, pominięto ${payload.skipped}.`, "ok");
@@ -258,7 +267,7 @@ export function LanguagesPanel({ surveyId, canWrite, aiEnabled }) {
         ) : null}
       </section>
       {data.hasUnpublishedChanges ? (
-        <Notice tone="info">Tłumaczenia zmienionej treści zobaczą respondenci po publikacji.</Notice>
+        <Notice tone="info">Te tłumaczenia zobaczą respondenci po publikacji.</Notice>
       ) : null}
       <Notice tone={tone}>{message}</Notice>
       <div className="flex items-center justify-between gap-3">

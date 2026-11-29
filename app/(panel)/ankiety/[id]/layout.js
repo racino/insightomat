@@ -1,4 +1,5 @@
 import { EmptyState } from "@/components/brand";
+import { DraftBar } from "@/components/DraftBar";
 import { SurveyTabs } from "@/components/SurveyTabs";
 import { getSession } from "@/lib/auth";
 import { loadWorkspace } from "@/lib/repo";
@@ -14,6 +15,7 @@ export default async function SurveyLayout({ children, params }) {
   }
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      <DraftBar survey={workspace.survey} canWrite={ctx.role !== "viewer"} />
       <SurveyTabs id={id} count={workspace.responseCount} />
       {children}
     </div>

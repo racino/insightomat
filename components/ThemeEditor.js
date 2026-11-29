@@ -117,9 +117,10 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false }) {
       const response = await fetch(`/api/surveys/${survey.id}/logo`, { method: "POST", body });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Nie udało się dodać logo");
-      setHasLogo(true);
+      setHasLogo(Boolean(data.hasLogo));
       setLogoFileUrl(data.logoFileUrl || "");
       setLogoVersion(data.logoVersion || Date.now());
+      noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
       setMessage("Zapisano");
     } catch (error) {
       setMessage(error.message);
@@ -130,9 +131,10 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false }) {
     setMessage("Usuwanie logo…");
     try {
       const data = await api(`/api/surveys/${survey.id}/logo`, { method: "DELETE" });
-      setHasLogo(false);
-      setLogoFileUrl("");
+      setHasLogo(Boolean(data.hasLogo));
+      setLogoFileUrl(data.logoFileUrl || "");
       setLogoVersion(data.logoVersion || Date.now());
+      noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
       setTheme((current) => (current.logoUrl ? { ...current, logoUrl: "" } : current));
       setMessage("Zapisano");
     } catch (error) {
