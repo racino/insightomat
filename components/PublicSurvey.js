@@ -5,12 +5,12 @@ import { SurveyLogo, surveyLogoSrc } from "@/components/SurveyLogo";
 import { ThemedFrame } from "@/components/ThemedFrame";
 import { buttonInk, resolveTheme } from "@/lib/theme";
 
-export function PasswordGate({ slug, theme, title, hasLogo = false, logoVersion = 0 }) {
+export function PasswordGate({ slug, theme, title, hasLogo = false, logoFileUrl = "", logoVersion = 0 }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const colors = resolveTheme(theme);
-  const logo = <SurveyLogo src={surveyLogoSrc({ hasLogo, logoUrl: colors.logoUrl, slug, version: logoVersion })} />;
+  const logo = <SurveyLogo src={surveyLogoSrc({ hasLogo, logoFileUrl, logoUrl: colors.logoUrl, version: logoVersion })} />;
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -55,11 +55,11 @@ export function PasswordGate({ slug, theme, title, hasLogo = false, logoVersion 
   );
 }
 
-export function ClosedSurvey({ theme, title, reason, slug = "", hasLogo = false, logoVersion = 0 }) {
+export function ClosedSurvey({ theme, title, reason, hasLogo = false, logoFileUrl = "", logoVersion = 0 }) {
   const colors = resolveTheme(theme);
   return (
     <ThemedFrame theme={theme}>
-      <SurveyLogo src={surveyLogoSrc({ hasLogo, logoUrl: colors.logoUrl, slug, version: logoVersion })} />
+      <SurveyLogo src={surveyLogoSrc({ hasLogo, logoFileUrl, logoUrl: colors.logoUrl, version: logoVersion })} />
       <h1 className="text-2xl font-semibold tracking-tight">{title || "Ankieta"}</h1>
       <p className="mt-3 text-sm leading-6 opacity-80">{reason}</p>
     </ThemedFrame>

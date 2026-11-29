@@ -10,7 +10,7 @@ function model(name, schema) {
     const smtpPass = existing.schema.path("smtp.passEnc");
     const stale =
       (name === "SurveyResponse" && !existing.schema.path("params")) ||
-      (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.data"))) ||
+      (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key"))) ||
       (name === "SurveyRevision" && !existing.schema.path("contentHash")) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false)) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
@@ -84,9 +84,9 @@ const surveySchema = new Schema(
     aiSummary: { type: Schema.Types.Mixed, default: null },
     draft: { type: Schema.Types.Mixed, default: null },
     logo: {
+      key: { type: String, default: "" },
       contentType: { type: String, default: "" },
       updatedAt: { type: Date, default: null },
-      data: { type: Buffer, select: false },
     },
     draftPreviewToken: { type: String },
     publishedRevisionId: { type: Schema.Types.ObjectId, default: null },

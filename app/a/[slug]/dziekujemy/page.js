@@ -24,7 +24,7 @@ export default async function ThanksPage({ params }) {
   const theme = resolveTheme(data.theme);
   return (
     <ThemedFrame theme={data.theme}>
-      <SurveyLogo src={surveyLogoSrc({ hasLogo: data.hasLogo, logoUrl: theme.logoUrl, slug, version: data.logoVersion })} />
+      <SurveyLogo src={surveyLogoSrc({ hasLogo: data.hasLogo, logoFileUrl: data.logoFileUrl, logoUrl: theme.logoUrl, version: data.logoVersion })} />
       <h1 className="text-2xl font-semibold tracking-tight">{theme.thankYouTitle}</h1>
       <p className="mt-3 text-sm leading-6 opacity-80">{theme.thankYouText}</p>
     </ThemedFrame>

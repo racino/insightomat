@@ -34,15 +34,15 @@ const samplePages = [
 export function ThemeEditor({ survey, canWrite }) {
   const [theme, setTheme] = useState(() => resolveTheme(survey.theme));
   const [hasLogo, setHasLogo] = useState(Boolean(survey.hasLogo));
+  const [logoFileUrl, setLogoFileUrl] = useState(survey.logoFileUrl || "");
   const [logoVersion, setLogoVersion] = useState(survey.logoVersion || 0);
   const [message, setMessage] = useState("");
   const skipSave = useRef(true);
   const logoSrc = surveyLogoSrc({
     hasLogo,
+    logoFileUrl,
     logoUrl: resolveTheme(theme).logoUrl,
-    surveyId: survey.id,
     version: logoVersion,
-    prefer: "editor",
   });
 
   useServerSync(JSON.stringify(survey.theme || {}), () => {
@@ -93,6 +93,7 @@ export function ThemeEditor({ survey, canWrite }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Nie udało się dodać logo");
       setHasLogo(true);
+      setLogoFileUrl(data.logoFileUrl || "");
       setLogoVersion(data.logoVersion || Date.now());
       setMessage("Zapisano");
     } catch (error) {
@@ -105,6 +106,7 @@ export function ThemeEditor({ survey, canWrite }) {
     try {
       const data = await api(`/api/surveys/${survey.id}/logo`, { method: "DELETE" });
       setHasLogo(false);
+      setLogoFileUrl("");
       setLogoVersion(data.logoVersion || Date.now());
       setTheme((current) => (current.logoUrl ? { ...current, logoUrl: "" } : current));
       setMessage("Zapisano");
@@ -206,7 +208,7 @@ export function ThemeEditor({ survey, canWrite }) {
         {!canWrite ? <p className="text-sm text-muted">Obserwator może oglądać wygląd, bez zapisywania zmian.</p> : null}
       </section>
       <SurveyRunner
-        survey={{ id: survey.id, title: survey.title, description: survey.description, theme, pages: samplePages, hasLogo, logoVersion }}
+        survey={{ id: survey.id, title: survey.title, description: survey.description, theme, pages: samplePages, hasLogo, logoFileUrl, logoVersion }}
         mode="preview"
         embedded
       />

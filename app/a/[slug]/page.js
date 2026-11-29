@@ -36,10 +36,10 @@ export default async function PublicSurveyPage({ params, searchParams }) {
     );
   }
   if (state.state === "closed") {
-    return <ClosedSurvey theme={state.theme} title={state.title} reason={state.reason} slug={slug} hasLogo={state.hasLogo} logoVersion={state.logoVersion} />;
+    return <ClosedSurvey theme={state.theme} title={state.title} reason={state.reason} hasLogo={state.hasLogo} logoFileUrl={state.logoFileUrl} logoVersion={state.logoVersion} />;
   }
   if (state.state === "password") {
-    return <PasswordGate slug={slug} theme={state.theme} title={state.title} hasLogo={state.hasLogo} logoVersion={state.logoVersion} />;
+    return <PasswordGate slug={slug} theme={state.theme} title={state.title} hasLogo={state.hasLogo} logoFileUrl={state.logoFileUrl} logoVersion={state.logoVersion} />;
   }
   return <SurveyRunner survey={state.survey} mode="live" slug={slug} recipientToken={state.recipientToken} queryParams={queryParams} />;
 }

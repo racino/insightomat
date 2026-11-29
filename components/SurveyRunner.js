@@ -30,12 +30,9 @@ export function SurveyRunner({ survey, mode = "live", slug = "", recipientToken 
     <SurveyLogo
       src={surveyLogoSrc({
         hasLogo: survey.hasLogo,
+        logoFileUrl: survey.logoFileUrl,
         logoUrl: theme.logoUrl,
-        surveyId: survey.id,
-        slug,
         version: survey.logoVersion,
-        logoToken: survey.logoToken,
-        prefer: mode === "preview" ? "editor" : "public",
       })}
     />
   );
