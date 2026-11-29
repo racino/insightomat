@@ -25,6 +25,8 @@ const WIDGET_TRIGGERS = [
   ["page", "Po wejściu na stronę"],
 ];
 
+const COLLECTOR_TYPES = ["link", "email", "widget", "embed"];
+
 function settingsOf(collector) {
   const body = {
     name: collector.name,
@@ -44,7 +46,9 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [tab, setTab] = useState("link");
   useServerSync(JSON.stringify(collectors), () => setItems(collectors));
+  const visible = items.filter((item) => item.type === tab);
 
   function patchLocal(id, patch) {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
@@ -89,17 +93,30 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
     <div className="space-y-4">
       <Notice tone="error">{error}</Notice>
       {message ? <Notice tone="ok">{message}</Notice> : null}
-      {!mailReady ? <Notice tone="info">Poczta nie jest skonfigurowana. Listy i linki działają, a wysyłka pokaże błąd konfiguracji.</Notice> : null}
+      <nav className="flex gap-1 overflow-auto border-b border-line">
+        {COLLECTOR_TYPES.map((type) => {
+          const count = items.filter((item) => item.type === type).length;
+          const active = tab === type;
+          return (
+            <button
+              key={type}
+              type="button"
+              onClick={() => setTab(type)}
+              className={`border-b-2 px-3 py-2 text-sm font-medium ${active ? "border-accent text-accent-dark" : "border-transparent text-muted hover:text-ink"}`}
+            >
+              {COLLECTOR_LABELS[type]} ({count})
+            </button>
+          );
+        })}
+      </nav>
+      {tab === "email" && !mailReady ? <Notice tone="info">Poczta nie jest skonfigurowana. Listy i linki działają, a wysyłka pokaże błąd konfiguracji.</Notice> : null}
       {canWrite ? (
-        <div className="flex flex-wrap gap-2">
-          {["link", "embed", "widget", "email"].map((type) => (
-            <Button key={type} variant="secondary" disabled={Boolean(busy)} onClick={() => mutate(type, `/api/surveys/${surveyId}/collectors`, { method: "POST", body: { type } })}>
-              Dodaj {COLLECTOR_LABELS[type].toLowerCase()}
-            </Button>
-          ))}
-        </div>
+        <Button disabled={Boolean(busy)} onClick={() => mutate(tab, `/api/surveys/${surveyId}/collectors`, { method: "POST", body: { type: tab } })}>
+          Dodaj
+        </Button>
       ) : null}
-      {items.map((collector) => {
+      {visible.length ? null : <p className="text-sm text-muted">Brak kolektorów tego typu.</p>}
+      {visible.map((collector) => {
         const embed = `<iframe src="${collector.url}" title="Ankieta" style="width:100%;height:640px;border:0"></iframe>`;
         return (
           <article key={collector.id} className={cardClass}>
@@ -150,7 +167,7 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
             ) : null}
             {collector.type === "embed" ? (
               <div className="mt-3 space-y-2">
-                <p className="text-sm font-medium">Kod osadzenia</p>
+                <p className="text-sm font-medium">Kod iframe</p>
                 <textarea className={fieldClass} readOnly rows={3} value={embed} />
                 <CopyButton value={embed} label="Kopiuj kod" />
               </div>
