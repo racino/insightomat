@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { SurveyLogo, surveyLogoSrc } from "@/components/SurveyLogo";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { Icon } from "@/components/icons";
+import { TokenField } from "@/components/VariableInsert";
 import { api, Button } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { noteDraftSave } from "@/lib/draftSession";
@@ -32,7 +33,7 @@ const samplePages = [
   },
 ];
 
-export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = [] }) {
+export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = [], attributeKeys = [] }) {
   const [theme, setTheme] = useState(() => resolveTheme(survey.theme));
   const [hasLogo, setHasLogo] = useState(Boolean(survey.hasLogo));
   const [logoFileUrl, setLogoFileUrl] = useState(survey.logoFileUrl || "");
@@ -241,26 +242,15 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
           <span className="mb-1.5 block font-medium">Tekst przycisku</span>
           <input className={fieldClass} disabled={!canWrite} maxLength={40} value={theme.buttonText} onChange={(event) => setTheme((current) => ({ ...current, buttonText: event.target.value }))} />
         </label>
-        <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Tytuł podziękowania</span>
-          <input className={fieldClass} disabled={!canWrite} maxLength={120} value={theme.thankYouTitle} onChange={(event) => setTheme((current) => ({ ...current, thankYouTitle: event.target.value }))} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Treść podziękowania</span>
-          <textarea className={fieldClass} disabled={!canWrite} rows={3} maxLength={500} value={theme.thankYouText} onChange={(event) => setTheme((current) => ({ ...current, thankYouText: event.target.value }))} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Tytuł screen-outu</span>
-          <input className={fieldClass} disabled={!canWrite} maxLength={120} value={theme.screenOutTitle} onChange={(event) => setTheme((current) => ({ ...current, screenOutTitle: event.target.value }))} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Treść screen-outu</span>
-          <textarea className={fieldClass} disabled={!canWrite} rows={3} maxLength={500} value={theme.screenOutText} onChange={(event) => setTheme((current) => ({ ...current, screenOutText: event.target.value }))} />
-        </label>
+        <TokenField label="Tytuł podziękowania" value={theme.thankYouTitle} disabled={!canWrite} maxLength={120} menu={{ survey, scope: "survey", attributeKeys }} onChange={(thankYouTitle) => setTheme((current) => ({ ...current, thankYouTitle }))} />
+        <TokenField label="Treść podziękowania" multiline rows={3} value={theme.thankYouText} disabled={!canWrite} maxLength={500} menu={{ survey, scope: "survey", attributeKeys }} onChange={(thankYouText) => setTheme((current) => ({ ...current, thankYouText }))} />
+        <TokenField label="Tytuł screen-outu" value={theme.screenOutTitle} disabled={!canWrite} maxLength={120} menu={{ survey, scope: "survey", attributeKeys }} onChange={(screenOutTitle) => setTheme((current) => ({ ...current, screenOutTitle }))} />
+        <TokenField label="Treść screen-outu" multiline rows={3} value={theme.screenOutText} disabled={!canWrite} maxLength={500} menu={{ survey, scope: "survey", attributeKeys }} onChange={(screenOutText) => setTheme((current) => ({ ...current, screenOutText }))} />
         {!canWrite ? <p className="text-sm text-muted">Obserwator może oglądać wygląd, bez zapisywania zmian.</p> : null}
       </section>
       <SurveyRunner
-        survey={{ id: survey.id, title: survey.title, description: survey.description, theme, pages: samplePages, hasLogo, logoFileUrl, logoVersion }}
+        survey={{ id: survey.id, title: survey.title, description: survey.description, theme, pages: samplePages, hasLogo, logoFileUrl, logoVersion, variables: survey.variables }}
+        pipeCatalog={survey}
         mode="preview"
         embedded
         branches={branches}

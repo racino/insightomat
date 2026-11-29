@@ -1,41 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { forwardRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { buttonClass, fieldClass, noticeClass } from "@/lib/styles";
 
-export function Button({ variant = "primary", className = "", type = "button", icon, children, ...props }) {
+export const Button = forwardRef(function Button({ variant = "primary", className = "", type = "button", icon, children, ...props }, ref) {
   return (
-    <button type={type} className={buttonClass(variant, className)} {...props}>
+    <button ref={ref} type={type} className={buttonClass(variant, className)} {...props}>
       {icon ? <Icon name={icon} /> : null}
       {children}
     </button>
   );
-}
+});
 
 export function Notice({ tone = "error", children }) {
   if (!children) return null;
   return <div className={noticeClass(tone)}>{children}</div>;
 }
 
-export function TextField({ label, hint, ...props }) {
+export const TextField = forwardRef(function TextField({ label, hint, ...props }, ref) {
   return (
     <label className="block text-sm">
       <span className="mb-1.5 block font-medium text-ink">{label}</span>
-      <input className={fieldClass} {...props} />
+      <input ref={ref} className={fieldClass} {...props} />
       {hint ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
     </label>
   );
-}
+});
 
-export function TextArea({ label, ...props }) {
+export const TextArea = forwardRef(function TextArea({ label, ...props }, ref) {
   return (
     <label className="block text-sm">
       <span className="mb-1.5 block font-medium text-ink">{label}</span>
-      <textarea className={fieldClass} {...props} />
+      <textarea ref={ref} className={fieldClass} {...props} />
     </label>
   );
-}
+});
 
 export function SelectField({ label, children, ...props }) {
   return (

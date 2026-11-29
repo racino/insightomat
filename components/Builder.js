@@ -9,7 +9,7 @@ import { QuestionTypePicker } from "@/components/QuestionTypePicker";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { WhyPanel } from "@/components/WhyPanel";
 import { Icon } from "@/components/icons";
-import { AttributeTags } from "@/components/AttributeTags";
+import { TokenField, TokenInput } from "@/components/VariableInsert";
 import { api, Button } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { BRANCH_LABEL_PARTS, branchLabel, labelPartsOf } from "@/lib/branchList";
@@ -22,6 +22,7 @@ import { blankProbeSettings, clampFollowups, DEFAULT_PROBE_PROMPT } from "@/lib/
 import { blankFileSettings, normalizeFileSettings } from "@/lib/files";
 import { blankRecordingSettings } from "@/lib/recording";
 import { duplicatePage, duplicateQuestion } from "@/lib/duplicate";
+import { labelTokens } from "@/lib/pipe";
 import { blankOption, blankPage, blankQuestion, leadParagraph, pageName } from "@/lib/shape";
 import { buttonClass, fieldClass } from "@/lib/styles";
 
@@ -245,7 +246,7 @@ function dropIndex(container, clientY) {
   return rows.length;
 }
 
-function ItemEditor({ items, onChange, onRemove, addLabel, min = 2, disabled = false }) {
+function ItemEditor({ items, onChange, onRemove, addLabel, min = 2, disabled = false, menu = null }) {
   function removeAt(index) {
     if (onRemove && onRemove(items[index]) === false) return;
     onChange(items.filter((_, itemIndex) => itemIndex !== index));
@@ -254,14 +255,15 @@ function ItemEditor({ items, onChange, onRemove, addLabel, min = 2, disabled = f
   return (
     <div className="space-y-2">
       {items.map((item, index) => (
-        <div key={item.id} className="flex gap-1">
-          <input
+        <div key={item.id} className="flex items-start gap-1">
+          <TokenInput
             className={fieldClass}
             value={item.label}
             maxLength={300}
             disabled={disabled}
-            aria-label={`${addLabel} ${index + 1}`}
-            onChange={(event) => onChange(items.map((entry, itemIndex) => (itemIndex === index ? { ...entry, label: event.target.value } : entry)))}
+            ariaLabel={`${addLabel} ${index + 1}`}
+            menu={menu}
+            onChange={(label) => onChange(items.map((entry, itemIndex) => (itemIndex === index ? { ...entry, label } : entry)))}
           />
           <Button variant="ghost" icon="arrow-up" aria-label="Przesuń wyżej" disabled={disabled || index === 0} onClick={() => onChange(swap(items, index, -1))} />
           <Button variant="ghost" icon="arrow-down" aria-label="Przesuń niżej" disabled={disabled || index === items.length - 1} onClick={() => onChange(swap(items, index, 1))} />
@@ -604,6 +606,8 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
   }
 
   const liveSurvey = { ...survey, pages, variables };
+  const questionMenu = question ? { survey: liveSurvey, questionId: question.id, pageId: page?.id || "", scope: "question", attributeKeys } : null;
+  const pageMenu = page ? { survey: liveSurvey, pageId: page.id, scope: "page", attributeKeys } : null;
   const issues = validateSurvey(liveSurvey);
   const usage = usageByQuestion(liveSurvey);
   const usedRules = question ? usage.get(question.id) || [] : [];
@@ -813,7 +817,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                           >
                             <span className="mt-0.5 w-5 shrink-0 text-xs tabular-nums opacity-70">{questionNumbers.get(entry.id)}</span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate">{entry.type === "text" ? entry.title || "Paragraf" : entry.title || "Pytanie"}</span>
+                              <span className="block truncate">{labelTokens(entry.title, liveSurvey) || (entry.type === "text" ? "Paragraf" : "Pytanie")}</span>
                               <span className="block truncate text-xs opacity-70">{typeLabel(entry.type)}</span>
                             </span>
                             {entry.displayCondition ? (
@@ -895,31 +899,18 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
           <>
           <section className="rounded-2xl border border-line bg-card p-5">
             <div className="space-y-3">
-              <AttributeTags keys={attributeKeys} />
               {question.type === "html" ? (
-                <HtmlSourceEditor key={question.id} settings={question.settings} disabled={!canWrite} onChange={(settings) => updateQuestion(question.id, { settings })} />
+                <HtmlSourceEditor key={question.id} settings={question.settings} disabled={!canWrite} menu={questionMenu} onChange={(settings) => updateQuestion(question.id, { settings })} />
               ) : question.type === "text" ? (
                 <>
                   <p className="text-sm text-muted">Tytuł i opis są opcjonalne. Możesz podać tylko jeden z nich.</p>
-                  <label className="block text-sm">
-                    <span className="mb-1.5 block font-medium">Tytuł</span>
-                    <textarea className={`${fieldClass} text-base font-medium`} rows={2} value={question.title} disabled={!canWrite} maxLength={500} placeholder="Opcjonalny" onChange={(event) => updateQuestion(question.id, { title: event.target.value })} />
-                  </label>
-                  <label className="block text-sm">
-                    <span className="mb-1.5 block font-medium">Opis</span>
-                    <textarea className={fieldClass} rows={3} value={question.description || ""} disabled={!canWrite} maxLength={4000} placeholder="Opcjonalny" onChange={(event) => updateQuestion(question.id, { description: event.target.value })} />
-                  </label>
+                  <TokenField label="Tytuł" multiline rows={2} className="text-base font-medium" value={question.title} disabled={!canWrite} maxLength={500} placeholder="Opcjonalny" menu={questionMenu} onChange={(title) => updateQuestion(question.id, { title })} />
+                  <TokenField label="Opis" multiline rows={3} value={question.description || ""} disabled={!canWrite} maxLength={4000} placeholder="Opcjonalny" menu={questionMenu} onChange={(description) => updateQuestion(question.id, { description })} />
                 </>
               ) : (
                 <>
-              <label className="block text-sm">
-                <span className="mb-1.5 block font-medium">Treść pytania</span>
-                <textarea className={`${fieldClass} text-base font-medium`} rows={3} value={question.title} disabled={!canWrite} maxLength={500} onChange={(event) => updateQuestion(question.id, { title: event.target.value })} />
-              </label>
-              <label className="block text-sm">
-                <span className="mb-1.5 block font-medium">Dopisek</span>
-                <textarea className={fieldClass} rows={2} value={question.description || ""} disabled={!canWrite} maxLength={1000} onChange={(event) => updateQuestion(question.id, { description: event.target.value })} />
-              </label>
+              <TokenField label="Treść pytania" multiline rows={3} className="text-base font-medium" value={question.title} disabled={!canWrite} maxLength={500} menu={questionMenu} onChange={(title) => updateQuestion(question.id, { title })} />
+              <TokenField label="Dopisek" multiline rows={2} value={question.description || ""} disabled={!canWrite} maxLength={1000} menu={questionMenu} onChange={(description) => updateQuestion(question.id, { description })} />
               {CHOICE_TYPES.has(question.type) || question.type === "maxdiff" ? (
                 <div>
                   <p className="mb-2 text-sm font-medium">{question.type === "maxdiff" ? "Cechy" : "Opcje"}</p>
@@ -928,6 +919,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                     addLabel={question.type === "maxdiff" ? "Cecha" : "Opcja"}
                     min={question.type === "maxdiff" ? 3 : 2}
                     disabled={!canWrite}
+                    menu={questionMenu}
                     onRemove={(option) => {
                       const rules = rulesAffectedByOption({ ...survey, pages: pagesRef.current, variables: variablesRef.current }, option.id);
                       if (!rules.length) return true;
@@ -966,11 +958,11 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
                     <p className="mb-2 text-sm font-medium">Wiersze</p>
-                    <ItemEditor items={question.rows || []} addLabel="Wiersz" min={1} disabled={!canWrite} onChange={(rows) => updateQuestion(question.id, { rows })} />
+                    <ItemEditor items={question.rows || []} addLabel="Wiersz" min={1} disabled={!canWrite} menu={questionMenu} onChange={(rows) => updateQuestion(question.id, { rows })} />
                   </div>
                   <div>
                     <p className="mb-2 text-sm font-medium">Kolumny</p>
-                    <ItemEditor items={question.columns || []} addLabel="Kolumna" disabled={!canWrite} onChange={(columns) => updateQuestion(question.id, { columns })} />
+                    <ItemEditor items={question.columns || []} addLabel="Kolumna" disabled={!canWrite} menu={questionMenu} onChange={(columns) => updateQuestion(question.id, { columns })} />
                   </div>
                 </div>
               ) : null}
@@ -1202,7 +1194,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
           ) : null}
           </>
           ) : (
-          <PageLogic page={page} survey={liveSurvey} variables={variables} disabled={!canWrite} onChange={(patch) => updatePage(page.id, patch)} />
+          <PageLogic page={page} survey={liveSurvey} variables={variables} menu={pageMenu} disabled={!canWrite} onChange={(patch) => updatePage(page.id, patch)} />
           )}
           </div>
         ) : null}

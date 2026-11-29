@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AttributeTags } from "@/components/AttributeTags";
-import { api, Button, Notice, TextArea, TextField } from "@/components/ui";
+import { TokenField } from "@/components/VariableInsert";
+import { api, Button, Notice } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { escapeHtml } from "@/lib/text";
 import "grapesjs/dist/css/grapes.min.css";
@@ -268,7 +268,6 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
     return (
       <div className="space-y-3">
         <p className="text-sm"><span className="font-medium">Temat. </span>{collector.emailSubjectDraft}</p>
-        <AttributeTags keys={attributeKeys} />
         {unpublished ? <Notice tone="info">Jest nieopublikowany szkic. Wysłana zostanie ostatnia opublikowana wersja.</Notice> : null}
         <iframe title="Podgląd mailingu" sandbox="" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(collector.emailHtmlDraft, surveyTitle, collector.url)} />
       </div>
@@ -281,9 +280,8 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
       {message ? <Notice tone="ok">{message}</Notice> : null}
       {editorError ? <Notice tone="info">{editorError}</Notice> : null}
       {unpublished ? <Notice tone="info">Szkic nie jest jeszcze wysyłany. Odbiorcy dostaną ostatnią opublikowaną wersję.</Notice> : null}
-      <TextField label="Temat szkicu" maxLength={200} value={subject} disabled={Boolean(busy)} onChange={(event) => setSubject(event.target.value)} />
+      <TokenField label="Temat szkicu" maxLength={200} value={subject} disabled={Boolean(busy)} menu={{ mail: true, attributeKeys }} onChange={setSubject} />
       <p className="text-xs text-muted">Zostaw {"{{ankieta}}"} oraz link {"{{link}}"}. Publikacja bez {"{{link}}"} nie przejdzie. Wysyłka używa opublikowanej wersji.</p>
-      <AttributeTags keys={attributeKeys} />
       <div className="flex gap-1 overflow-auto border-b border-line">
         {TABS.map((item) => (
           <button
@@ -301,15 +299,18 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
         {tab === "visual" && !ready && !editorError ? <p className="absolute inset-0 flex items-center justify-center bg-card text-sm text-muted">Ładowanie edytora…</p> : null}
       </div>
       {tab === "html" ? (
-        <TextArea
+        <TokenField
           label="HTML"
+          multiline
           rows={18}
           maxLength={100000}
+          className="font-mono text-sm"
           value={html}
           disabled={Boolean(busy)}
-          onChange={(event) => {
-            contentRef.current = { html: event.target.value, design: null };
-            setHtml(event.target.value);
+          menu={{ mail: true, attributeKeys }}
+          onChange={(value) => {
+            contentRef.current = { html: value, design: null };
+            setHtml(value);
           }}
         />
       ) : null}

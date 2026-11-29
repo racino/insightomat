@@ -236,6 +236,12 @@ const icons = {
       <path d="M3 19h18" />
     </>
   ),
+  variable: (
+    <>
+      <path d="M8 4c-2 1.2-3 2.6-3 4.2S6.2 11 8 12c1.8 1 2 2.2 2 4.2S9.2 20 8 20" />
+      <path d="M16 4c2 1.2 3 2.6 3 4.2S17.8 11 16 12c-1.8 1-2 2.2-2 4.2s.8 3.8 2 3.8" />
+    </>
+  ),
   more: (
     <>
       <circle cx="6" cy="12" r="1.15" fill="currentColor" stroke="none" />

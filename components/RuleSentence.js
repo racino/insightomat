@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Button } from "@/components/ui";
+import { TokenField } from "@/components/VariableInsert";
 import { sourceOperators } from "@/lib/rules";
 import {
   OPERATOR_LABELS,
@@ -224,7 +225,7 @@ function Predicate({ clause, survey, variables, flat, disabled, onChange, onRemo
         {selected ? null : <option value={sourceKey(clause.source)}>usunięte źródło</option>}
         {flat.map((item) => (
           <option key={item.key} value={item.key}>
-            {item.entry ? questionLabel(item.entry) : item.variable.name}
+            {item.entry ? questionLabel(item.entry, survey) : item.variable.name}
           </option>
         ))}
       </select>
@@ -285,7 +286,7 @@ function ValueField({ question, spec, value, disabled, onChange }) {
   return <input className={`${fieldClass} w-40`} disabled={disabled} type={type} value={value ?? ""} onChange={(event) => onChange(event.target.value)} />;
 }
 
-export function PageLogic({ page, survey, variables = [], disabled = false, onChange }) {
+export function PageLogic({ page, survey, variables = [], menu = null, disabled = false, onChange }) {
   const pages = survey.pages || [];
   const index = pages.findIndex((item) => item.id === page.id);
   const later = pages.filter((_, itemIndex) => itemIndex > index);
@@ -321,6 +322,7 @@ export function PageLogic({ page, survey, variables = [], disabled = false, onCh
         <h2 className="text-sm font-medium">{pageLabel(survey, page.id)}</h2>
         <p className="mt-1 text-xs text-muted">Najpierw sprawdzany jest warunek strony, potem widoczność pytań od góry do dołu, a na końcu skoki. Pierwsza pasująca reguła wygrywa.</p>
       </div>
+      <TokenField label="Opis strony" multiline rows={2} value={page.description || ""} disabled={disabled} maxLength={1000} placeholder="Opcjonalny" menu={menu} onChange={(description) => onChange({ description })} />
       <ConditionEditor
         buttonLabel="Dodaj warunek strony"
         sentenceLead="Pokaż tę stronę, jeśli"

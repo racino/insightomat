@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { VariableInsert, useTokenInsert } from "@/components/VariableInsert";
 import { HTML_SOURCE_LIMIT } from "@/lib/shape";
 import { fieldClass } from "@/lib/styles";
+import { tokenHint } from "@/lib/pipe";
 
 const TABS = [
   { id: "html", label: "HTML" },
@@ -10,7 +12,7 @@ const TABS = [
   { id: "js", label: "JS" },
 ];
 
-export function HtmlSourceEditor({ settings, disabled, onChange }) {
+export function HtmlSourceEditor({ settings, disabled, onChange, menu = null }) {
   const [tab, setTab] = useState("html");
   const current = TABS.find((item) => item.id === tab) || TABS[0];
   const source = {
@@ -18,6 +20,8 @@ export function HtmlSourceEditor({ settings, disabled, onChange }) {
     css: settings?.css || "",
     js: settings?.js || "",
   };
+  const htmlInsert = useTokenInsert(source.html, (html) => onChange({ ...source, html }));
+  const hint = tab === "html" ? tokenHint(source.html, menu?.survey) : "";
 
   return (
     <div>
@@ -39,7 +43,11 @@ export function HtmlSourceEditor({ settings, disabled, onChange }) {
           );
         })}
       </div>
+      <div className="mt-3 flex justify-end">
+        {tab === "html" ? <VariableInsert {...menu} disabled={disabled} onInsert={htmlInsert.insert} /> : null}
+      </div>
       <textarea
+        ref={tab === "html" ? htmlInsert.ref : undefined}
         className={`${fieldClass} mt-3 min-h-72 font-mono text-sm`}
         rows={16}
         spellCheck={false}
@@ -48,7 +56,11 @@ export function HtmlSourceEditor({ settings, disabled, onChange }) {
         maxLength={HTML_SOURCE_LIMIT}
         value={source[tab]}
         onChange={(event) => onChange({ ...source, [tab]: event.target.value })}
+        onSelect={tab === "html" ? htmlInsert.remember : undefined}
+        onKeyUp={tab === "html" ? htmlInsert.remember : undefined}
+        onBlur={tab === "html" ? htmlInsert.remember : undefined}
       />
+      {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
     </div>
   );
 }

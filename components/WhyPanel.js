@@ -56,7 +56,7 @@ export function WhyPanel({ survey, answers = {}, variableValues = {}, onVariable
                 const item = trace.questions.find((question) => question.id === entry.question.id);
                 return (
                   <p key={entry.question.id} className="text-sm leading-5">
-                    <span className="font-medium">{questionLabel(entry)}. </span>
+                    <span className="font-medium">{questionLabel(entry, survey)}. </span>
                     {explainQuestion(survey, entry.question, item?.status || "unreached", answers, variables, trace.variables || {})}
                   </p>
                 );

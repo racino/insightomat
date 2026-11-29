@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ConditionEditor } from "@/components/RuleSentence";
 import { Button } from "@/components/ui";
 import { questionsInOrder } from "@/lib/logicText";
+import { labelTokens } from "@/lib/pipe";
 import { logicRules, validateSurvey } from "@/lib/logicValidate";
 import { fieldClass } from "@/lib/styles";
 
@@ -113,7 +114,7 @@ export function LogicOverview({ survey, variables = [], disabled = false, onChan
                       >
                         {choices.map((entry) => (
                           <option key={entry.question.id} value={entry.question.id}>
-                            {entry.number ? `Q${entry.number}. ` : ""}{entry.question.title || "Pytanie"}
+                            {entry.number ? `Q${entry.number}. ` : ""}{labelTokens(entry.question.title, survey) || "Pytanie"}
                           </option>
                         ))}
                       </select>
@@ -250,7 +251,7 @@ export function LogicOverview({ survey, variables = [], disabled = false, onChan
               <option value="">Wszystkie pytania</option>
               {questions.map((entry) => (
                 <option key={entry.question.id} value={entry.question.id}>
-                  Q{entry.number}. {entry.question.title || "Pytanie"}
+                  Q{entry.number}. {labelTokens(entry.question.title, survey) || "Pytanie"}
                 </option>
               ))}
             </select>

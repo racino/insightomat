@@ -10,10 +10,11 @@ import { api } from "@/components/ui";
 import { attachBranchOptions } from "@/lib/branchList";
 import { answerText, localizedSurvey, rememberLocale } from "@/lib/i18n";
 import { nextStep, surveyView, validatePage } from "@/lib/logic";
+import { pipeSurvey } from "@/lib/pipe";
 import { probeDone, probeFilled } from "@/lib/probe";
 import { buttonInk, resolveTheme } from "@/lib/theme";
 
-export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [], onAnswers, variableValues = {} }) {
+export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [], onAnswers, variableValues = {}, pipeCatalog = null }) {
   const [locale, setLocale] = useState(initialLocale || survey.i18n?.source || "pl");
   const [stack, setStack] = useState(() => [{ pageId: survey.pages?.[0]?.id, startQuestionId: null }]);
   const [answers, setAnswers] = useState({});
@@ -33,12 +34,27 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
   const localized = useMemo(() => localizedSurvey(survey, locale), [survey, locale]);
   const view = useMemo(() => attachBranchOptions(localized.survey, branches), [localized.survey, branches]);
   const t = localized.t;
-  const theme = resolveTheme(view.theme);
   const pages = view.pages || [];
   const current = stack[stack.length - 1];
   const page = pages.find((item) => item.id === current?.pageId) || pages[0];
   const variableInput = useMemo(() => ({ params: queryParams, values: variableValues }), [queryParams, variableValues]);
   const viewed = useMemo(() => surveyView(view, answers, variableInput), [view, answers, variableInput]);
+  const display = useMemo(
+    () =>
+      pipeSurvey(
+        { ...view, theme: resolveTheme(view.theme) },
+        {
+          catalog: pipeCatalog || view,
+          answers: viewed.trace?.answers || {},
+          variables: viewed.trace?.variables || {},
+          preview: mode === "preview",
+        }
+      ),
+    [view, viewed, mode, pipeCatalog]
+  );
+  const theme = display.theme || resolveTheme(view.theme);
+  const displayPage = display.pages.find((item) => item.id === page?.id) || page;
+  const renderQuestion = (question) => displayPage?.questions?.find((item) => item.id === question.id) || question;
   const readyAnswers = viewed.answers;
   const visibleIds = new Set(viewed.trace.questions.filter((item) => item.pageId === page?.id && item.status === "visible").map((item) => item.id));
   const visible = page ? page.questions.filter((question) => visibleIds.has(question.id)) : [];
@@ -337,8 +353,8 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
       <ThemedFrame theme={theme} embedded={embedded}>
         {switcher}
         {logo}
-        <h2 className="text-2xl font-semibold">{endId === "screenout" ? theme.screenOutTitle : theme.thankYouTitle}</h2>
-        <p className="mt-3 text-sm leading-6 opacity-80">{endId === "screenout" ? theme.screenOutText : theme.thankYouText}</p>
+        <h2 className="text-2xl font-semibold">{endId === "screenout" ? display.theme.screenOutTitle : display.theme.thankYouTitle}</h2>
+        <p className="mt-3 text-sm leading-6 opacity-80">{endId === "screenout" ? display.theme.screenOutText : display.theme.thankYouText}</p>
         <button
           type="button"
           className="mt-6 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium"
@@ -367,13 +383,14 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
         <div className="h-full rounded-full" style={{ width: `${progress}%`, background: theme.primary }} />
       </div>
       <p className="text-xs font-medium uppercase tracking-wide opacity-60">{t("chrome.page", { page: pageIndex + 1, total: pages.length })}</p>
-      {visible[0]?.type === "text" ? null : <h1 className="mt-2 text-2xl font-semibold tracking-tight">{view.title}</h1>}
-      {visible[0]?.type !== "text" && stack.length === 1 && view.description ? <p className="mt-2 text-sm leading-6 opacity-80">{view.description}</p> : null}
+      {displayPage?.description ? <p className="mt-2 text-sm leading-6 opacity-80">{displayPage.description}</p> : null}
+      {visible[0]?.type === "text" ? null : <h1 className="mt-2 text-2xl font-semibold tracking-tight">{display.title}</h1>}
+      {visible[0]?.type !== "text" && stack.length === 1 && display.description ? <p className="mt-2 text-sm leading-6 opacity-80">{display.description}</p> : null}
       <div className="mt-6 space-y-7">
         {(shown.length ? shown : visible).map((question) => (
           <QuestionInput
             key={question.id}
-            question={question}
+            question={renderQuestion(question)}
             value={readyAnswers[question.id]}
             onChange={(value) => setValue(question.id, value)}
             error={errors[question.id] ? answerText(errors[question.id], t) : ""}
