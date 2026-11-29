@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { HtmlSourceEditor } from "@/components/HtmlBlock";
 import { LogicOverview } from "@/components/LogicOverview";
 import { ConditionEditor, PageLogic, RuleImpactDialog } from "@/components/RuleSentence";
-import { QuestionTypePicker } from "@/components/QuestionTypePicker";
+import { QuestionTypeOverlay, QuestionTypePicker } from "@/components/QuestionTypePicker";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { WhyPanel } from "@/components/WhyPanel";
 import { Icon } from "@/components/icons";
@@ -439,6 +439,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
   const [dragId, setDragId] = useState("");
   const [dropAt, setDropAt] = useState(null);
   const [impact, setImpact] = useState(null);
+  const [addPageId, setAddPageId] = useState("");
   const [highlightSource, setHighlightSource] = useState("");
   const skipSave = useRef(!boot.current.inserted);
   const pagesRef = useRef(pages);
@@ -484,6 +485,16 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
 
   function updatePage(id, patch) {
     setPages((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
+
+  function addChosenQuestion(type) {
+    const target = pages.find((item) => item.id === addPageId);
+    if (!target || !type) return;
+    const created = blankQuestion(type);
+    updatePage(target.id, { questions: [...target.questions, created] });
+    setPageId(target.id);
+    setQuestionId(created.id);
+    setAddPageId("");
   }
 
   function updateQuestion(id, patch) {
@@ -960,16 +971,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                 </div>
                 {canWrite ? (
                   <div className="px-3 pb-3">
-                    <Button
-                      variant="secondary"
-                      icon="plus"
-                      onClick={() => {
-                        const created = blankQuestion("single");
-                        updatePage(item.id, { questions: [...item.questions, created] });
-                        setPageId(item.id);
-                        setQuestionId(created.id);
-                      }}
-                    >
+                    <Button variant="secondary" icon="plus" onClick={() => setAddPageId(item.id)}>
                       Dodaj pytanie
                     </Button>
                   </div>
@@ -1310,6 +1312,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
         ) : null}
       </div>
       <RuleImpactDialog impact={impact} onCancel={() => setImpact(null)} />
+      <QuestionTypeOverlay open={Boolean(addPageId)} onClose={() => setAddPageId("")} onSelect={addChosenQuestion} />
     </div>
   );
 }

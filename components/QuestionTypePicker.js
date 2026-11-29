@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/icons";
 import { QuestionTypeIcon } from "@/components/QuestionTypeIcon";
+import { Button } from "@/components/ui";
 import { QUESTION_TYPES, typeLabel } from "@/lib/labels";
 
 function revealOption(node) {
@@ -217,5 +218,124 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
         )
         : null}
     </div>
+  );
+}
+
+export function QuestionTypeOverlay({ open, onClose, onSelect }) {
+  const titleId = useId();
+  const dialogRef = useRef(null);
+  const gridRef = useRef(null);
+  const closeRef = useRef(null);
+  const optionRefs = useRef([]);
+  const onCloseRef = useRef(onClose);
+  const activeIdRef = useRef(QUESTION_TYPES[0]?.id || "");
+  const [activeId, setActiveId] = useState(QUESTION_TYPES[0]?.id || "");
+  onCloseRef.current = onClose;
+  activeIdRef.current = activeId;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const opener = document.activeElement;
+    setActiveId(QUESTION_TYPES[0]?.id || "");
+    const frame = requestAnimationFrame(() => {
+      optionRefs.current[0]?.focus({ preventScroll: true });
+    });
+
+    function onKey(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      event.preventDefault();
+      const close = closeRef.current;
+      const activeIndex = Math.max(0, QUESTION_TYPES.findIndex((item) => item.id === activeIdRef.current));
+      const option = optionRefs.current[activeIndex];
+      if (document.activeElement === close) option?.focus({ preventScroll: true });
+      else close?.focus({ preventScroll: true });
+    }
+
+    document.addEventListener("keydown", onKey);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  function onListKeyDown(event) {
+    const keys = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const index = QUESTION_TYPES.findIndex((item) => item.id === activeId);
+    if (index < 0) return;
+    const next = nextIndex(index, event.key, columnCount(gridRef.current));
+    if (next === index) return;
+    const option = optionRefs.current[next];
+    setActiveId(QUESTION_TYPES[next].id);
+    option?.focus({ preventScroll: true });
+    revealOption(option);
+  }
+
+  if (!open) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" role="presentation" onClick={onClose}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="flex max-h-[min(40rem,calc(100dvh-2rem))] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-[0_16px_40px_rgba(20,33,43,0.12)]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <div>
+            <h2 id={titleId} className="text-base font-semibold">
+              Dodaj pytanie
+            </h2>
+            <p className="mt-1 text-sm text-muted">Wybierz typ. Pytanie pojawi się na tej stronie.</p>
+          </div>
+          <Button ref={closeRef} variant="ghost" icon="x" aria-label="Zamknij" onClick={onClose}>
+            Zamknij
+          </Button>
+        </div>
+        <div className="overflow-y-auto p-3" role="listbox" aria-labelledby={titleId} onKeyDown={onListKeyDown}>
+          <div ref={gridRef} className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            {QUESTION_TYPES.map((item, index) => {
+              const active = item.id === activeId;
+              return (
+                <button
+                  key={item.id}
+                  ref={(node) => {
+                    optionRefs.current[index] = node;
+                  }}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  tabIndex={active ? 0 : -1}
+                  className={`flex items-start gap-2.5 rounded-xl border px-2.5 py-2 text-left outline-none transition ${active ? "border-accent bg-accent-soft" : "border-transparent hover:bg-paper"}`}
+                  onFocus={() => setActiveId(item.id)}
+                  onClick={() => onSelect(item.id)}
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line bg-card text-accent">
+                    <QuestionTypeIcon type={item.id} className="h-7 w-7" />
+                  </span>
+                  <span className="min-w-0 pt-0.5">
+                    <span className="block text-sm font-medium text-ink">{item.label}</span>
+                    <span className="mt-0.5 block text-xs leading-snug text-muted">{item.description}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
