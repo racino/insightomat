@@ -14,9 +14,27 @@ import { pipeSurvey } from "@/lib/pipe";
 import { probeDone, probeFilled } from "@/lib/probe";
 import { buttonInk, resolveTheme } from "@/lib/theme";
 
-export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [], onAnswers, variableValues = {}, pipeCatalog = null }) {
+function openingPageId(pages, startPageId) {
+  if (startPageId && pages.some((page) => page.id === startPageId)) return startPageId;
+  return pages[0]?.id;
+}
+
+function surveyForPage(survey, pageId, answers, variables) {
+  const viewed = surveyView(survey, answers, variables);
+  if (!pageId) return { survey, viewed };
+  const onPage = viewed.trace.questions.filter((item) => item.pageId === pageId);
+  const reached = onPage.some((item) => item.status === "visible" || item.status === "hidden");
+  if (reached || !onPage.length) return { survey, viewed };
+  const index = (survey.pages || []).findIndex((item) => item.id === pageId);
+  if (index <= 0) return { survey, viewed };
+  const pages = survey.pages.slice(index).map((item, itemIndex) => (itemIndex === 0 ? { ...item, displayCondition: undefined } : item));
+  const sliced = { ...survey, pages };
+  return { survey: sliced, viewed: surveyView(sliced, answers, variables) };
+}
+
+export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [], onAnswers, variableValues = {}, pipeCatalog = null, startPageId = "" }) {
   const [locale, setLocale] = useState(initialLocale || survey.i18n?.source || "pl");
-  const [stack, setStack] = useState(() => [{ pageId: survey.pages?.[0]?.id, startQuestionId: null }]);
+  const [stack, setStack] = useState(() => [{ pageId: openingPageId(survey.pages || [], startPageId), startQuestionId: null }]);
   const [answers, setAnswers] = useState({});
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
@@ -38,7 +56,8 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
   const current = stack[stack.length - 1];
   const page = pages.find((item) => item.id === current?.pageId) || pages[0];
   const variableInput = useMemo(() => ({ params: queryParams, values: variableValues }), [queryParams, variableValues]);
-  const viewed = useMemo(() => surveyView(view, answers, variableInput), [view, answers, variableInput]);
+  const logicPageId = mode === "preview" ? page?.id || "" : "";
+  const viewed = useMemo(() => surveyForPage(view, logicPageId, answers, variableInput).viewed, [view, logicPageId, answers, variableInput]);
   const display = useMemo(
     () =>
       pipeSurvey(
@@ -61,7 +80,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
   const shown = probeId ? visible.filter((question) => question.id === probeId) : visible;
   const pageIndex = Math.max(0, pages.findIndex((item) => item.id === page?.id));
   const progress = pages.length ? Math.round(((pageIndex + 1) / pages.length) * 100) : 0;
-  const upcoming = page ? nextStep(view, page.id, null, readyAnswers, variableInput) : { type: "end", id: "complete" };
+  const upcoming = page ? nextStep(surveyForPage(view, logicPageId, readyAnswers, variableInput).survey, page.id, null, readyAnswers, variableInput) : { type: "end", id: "complete" };
   const ink = buttonInk(theme.primary);
   const logo = (
     <SurveyLogo
@@ -158,7 +177,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
   }
 
   function questionsOnPage(answerMap) {
-    const viewedNow = surveyView(view, answerMap, variableInput);
+    const viewedNow = surveyForPage(view, logicPageId, answerMap, variableInput).viewed;
     const ids = new Set(
       viewedNow.trace.questions.filter((item) => item.pageId === page.id && item.status === "visible").map((item) => item.id)
     );
@@ -170,8 +189,9 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
   }
 
   async function advance(answerMap) {
-    const viewedNow = surveyView(view, answerMap, variableInput);
-    const next = nextStep(view, page.id, null, viewedNow.answers, variableInput);
+    const currentLogic = surveyForPage(view, logicPageId, answerMap, variableInput);
+    const viewedNow = currentLogic.viewed;
+    const next = nextStep(currentLogic.survey, page.id, null, viewedNow.answers, variableInput);
     if (next.type === "loop") {
       setFormError("chrome.loop");
       return;
@@ -334,7 +354,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
       await sendProbe();
       return;
     }
-    const pageErrors = validatePage(view, page, readyAnswers, variableInput);
+    const pageErrors = validatePage(surveyForPage(view, logicPageId, readyAnswers, variableInput).survey, page, readyAnswers, variableInput);
     if (Object.keys(pageErrors).length) {
       setErrors(pageErrors);
       return;
@@ -362,7 +382,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
           onClick={() => {
             setDone(false);
             setEndId("complete");
-            setStack([{ pageId: pages[0].id, startQuestionId: null }]);
+            setStack([{ pageId: openingPageId(pages, startPageId), startQuestionId: null }]);
             setAnswers({});
             setErrors({});
           }}
@@ -385,7 +405,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
       <p className="text-xs font-medium uppercase tracking-wide opacity-60">{t("chrome.page", { page: pageIndex + 1, total: pages.length })}</p>
       {displayPage?.description ? <p className="mt-2 text-sm leading-6 opacity-80">{displayPage.description}</p> : null}
       {visible[0]?.type === "text" ? null : <h1 className="mt-2 text-2xl font-semibold tracking-tight">{display.title}</h1>}
-      {visible[0]?.type !== "text" && stack.length === 1 && display.description ? <p className="mt-2 text-sm leading-6 opacity-80">{display.description}</p> : null}
+      {visible[0]?.type !== "text" && stack.length === 1 && page?.id === pages[0]?.id && display.description ? <p className="mt-2 text-sm leading-6 opacity-80">{display.description}</p> : null}
       <div className="mt-6 space-y-7">
         {(shown.length ? shown : visible).map((question) => (
           <QuestionInput

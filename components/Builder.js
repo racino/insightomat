@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { HtmlSourceEditor } from "@/components/HtmlBlock";
 import { LogicOverview } from "@/components/LogicOverview";
 import { ConditionEditor, PageLogic, RuleImpactDialog } from "@/components/RuleSentence";
@@ -29,6 +30,120 @@ import { buttonClass, fieldClass } from "@/lib/styles";
 function previewTokenOf(url) {
   const match = String(url || "").match(/\/podglad\/([^/?#]+)/);
   return match ? decodeURIComponent(match[1]) : "";
+}
+
+function measurePreviewMenu(button) {
+  const rect = button?.getBoundingClientRect();
+  if (!rect?.width) return null;
+  const width = 220;
+  const margin = 8;
+  const left = Math.min(Math.max(margin, rect.right - width), Math.max(margin, window.innerWidth - width - margin));
+  return { top: rect.bottom + 6, left, width };
+}
+
+function PreviewStart({ pages, onStart }) {
+  const [open, setOpen] = useState(false);
+  const [box, setBox] = useState(null);
+  const rootRef = useRef(null);
+  const buttonRef = useRef(null);
+  const menuRef = useRef(null);
+  const menuId = useId();
+  const many = pages.length > 1;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function onPointer(event) {
+      const target = event.target;
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    }
+    function onKey(event) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    }
+    function place() {
+      setBox(measurePreviewMenu(buttonRef.current));
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+
+  function toggle() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const next = measurePreviewMenu(buttonRef.current);
+    if (!next) return;
+    setBox(next);
+    setOpen(true);
+  }
+
+  return (
+    <div ref={rootRef} className="inline-flex">
+      <Button
+        variant="secondary"
+        icon="eye"
+        className={many ? "rounded-r-none!" : ""}
+        onClick={() => {
+          setOpen(false);
+          onStart("");
+        }}
+      >
+        Podgląd
+      </Button>
+      {many ? (
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-expanded={open}
+          aria-haspopup="menu"
+          aria-controls={menuId}
+          aria-label="Zacznij podgląd od strony"
+          className={buttonClass("secondary", "rounded-l-none! border-l-0! px-2!")}
+          onClick={toggle}
+        >
+          <Icon name="chevron-down" className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
+        </button>
+      ) : null}
+      {open && box
+        ? createPortal(
+            <div
+              ref={menuRef}
+              id={menuId}
+              role="menu"
+              style={{ position: "fixed", zIndex: 40, top: box.top, left: box.left, width: box.width }}
+              className="max-h-80 overflow-y-auto rounded-xl border border-line bg-card p-1 shadow-[0_16px_40px_rgba(20,33,43,0.12)]"
+            >
+              {pages.map((item, index) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  className="flex w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-ink hover:bg-paper"
+                  onClick={() => {
+                    setOpen(false);
+                    onStart(item.id);
+                  }}
+                >
+                  {pageName(index)}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
+    </div>
+  );
 }
 
 function missingMaxDiffFeatures(question) {
@@ -314,6 +429,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
   const [pageId, setPageId] = useState(boot.current.pages[0]?.id || "");
   const [questionId, setQuestionId] = useState(boot.current.pages[0]?.questions?.[0]?.id || "");
   const [preview, setPreview] = useState(false);
+  const [previewStart, setPreviewStart] = useState("");
   const [previewUrl, setPreviewUrl] = useState(survey.previewUrl || "");
   const [previewKey, setPreviewKey] = useState(0);
   const [previewAnswers, setPreviewAnswers] = useState({});
@@ -690,7 +806,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
           Wróć do edycji
         </Button>
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <SurveyRunner key={previewKey} survey={liveSurvey} mode="preview" previewToken={previewTokenOf(previewUrl)} embedded branches={branches} onAnswers={setPreviewAnswers} variableValues={previewVariables} />
+          <SurveyRunner key={previewKey} survey={liveSurvey} mode="preview" startPageId={previewStart} previewToken={previewTokenOf(previewUrl)} embedded branches={branches} onAnswers={setPreviewAnswers} variableValues={previewVariables} />
           <WhyPanel survey={liveSurvey} answers={previewAnswers} variableValues={previewVariables} onVariableValues={setPreviewVariables} />
         </div>
       </div>
@@ -715,25 +831,19 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
           {saveState === "Zapisano" ? "Wszystkie zmiany zapisane" : saveState}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <a className={buttonClass("secondary")} href={`/api/surveys/${survey.id}/structure`}>
-            <Icon name="download" />
-            Eksportuj pytania
-          </a>
-          <Button
-            variant="secondary"
-            icon="eye"
-            onClick={() => {
+          <PreviewStart
+            pages={pages}
+            onStart={(pageId) => {
               setLogicOpen(false);
               setPreviewAnswers({});
               setPreviewVariables({});
+              setPreviewStart(pageId);
               setPreviewKey((value) => value + 1);
               setPreview(true);
             }}
-          >
-            Podgląd
-          </Button>
-          <Button variant="secondary" icon="logic" onClick={() => { setPreview(false); setLogicOpen(true); }}>
-            Logika
+          />
+          <Button variant="secondary" icon="variable" onClick={() => { setPreview(false); setLogicOpen(true); }}>
+            Zmienne
           </Button>
         </div>
       </div>

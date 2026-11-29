@@ -28,7 +28,7 @@ function MoreTabs({ items }) {
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
   const menuId = useId();
-  const active = items.some((item) => pathname.startsWith(item.href));
+  const active = items.some((item) => !item.download && pathname.startsWith(item.href));
 
   useEffect(() => {
     setOpen(false);
@@ -97,18 +97,31 @@ function MoreTabs({ items }) {
             className="rounded-xl border border-line bg-card p-1 shadow-[0_16px_40px_rgba(20,33,43,0.12)]"
           >
             {items.map((item) => {
-              const itemActive = pathname.startsWith(item.href);
+              const itemActive = !item.download && pathname.startsWith(item.href);
+              const className = `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${itemActive ? "bg-accent-soft text-accent-dark" : "text-ink hover:bg-paper"}`;
+              const content = (
+                <>
+                  <Icon name={item.icon} />
+                  {item.label}
+                </>
+              );
+              if (item.download) {
+                return (
+                  <a key={item.href} href={item.href} role="menuitem" className={className} onClick={() => setOpen(false)}>
+                    {content}
+                  </a>
+                );
+              }
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   role="menuitem"
                   aria-current={itemActive ? "page" : undefined}
-                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${itemActive ? "bg-accent-soft text-accent-dark" : "text-ink hover:bg-paper"}`}
+                  className={className}
                   onClick={() => setOpen(false)}
                 >
-                  <Icon name={item.icon} />
-                  {item.label}
+                  {content}
                 </Link>
               );
             })}
@@ -132,6 +145,7 @@ export function SurveyTabs({ id, count }) {
     { href: `/ankiety/${id}/jezyki`, label: "Języki", icon: "languages" },
     { href: `/ankiety/${id}/historia`, label: "Historia", icon: "history" },
     { href: `/ankiety/${id}/przejscia`, label: "Reguły przejścia", icon: "logic" },
+    { href: `/api/surveys/${id}/structure`, label: "Eksportuj pytania", icon: "download", download: true },
   ];
 
   return (
