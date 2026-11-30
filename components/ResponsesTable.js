@@ -1,19 +1,14 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { withQuery, writeFilters } from "@/lib/resultFilter";
 import { buttonClass, cardClass } from "@/lib/styles";
 
 function filterQuery(filters, page) {
-  const query = new URLSearchParams();
-  if (filters.collector) query.set("collector", filters.collector);
-  if (filters.from) query.set("from", filters.from);
-  if (filters.to) query.set("to", filters.to);
-  if (page > 1) query.set("page", String(page));
-  return query;
+  return writeFilters({ ...filters, saved: "" }, { page });
 }
 
 function responsesHref(surveyId, filters, page) {
-  const suffix = filterQuery(filters, page).toString();
-  return `/ankiety/${surveyId}/wyniki${suffix ? `?${suffix}` : ""}`;
+  return withQuery(`/ankiety/${surveyId}/wyniki`, filters, { page });
 }
 
 function PageLink({ href, icon, children, disabled }) {

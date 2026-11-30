@@ -10,6 +10,7 @@ export function SettingsTabs() {
     { href: "/ustawienia/poczta", label: "Poczta i klucze" },
     { href: "/ustawienia/oddzialy", label: "Oddziały firmy" },
     { href: "/ustawienia/tematy", label: "Tematy AI" },
+    { href: "/ustawienia/filtry", label: "Filtry" },
     { href: "/ustawienia/wersjonowanie", label: "Wersjonowanie" },
     { href: "/ustawienia/dane-testowe", label: "Dummy data" },
   ];

@@ -19,7 +19,8 @@ function model(name, schema) {
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false || !existing.schema.path("activeBranchImportId"))) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
       (name === "UsageDay" && (!existing.schema.path("apiOperations") || !existing.schema.path("storageBytes"))) ||
-      (name === "Collector" && (!existing.schema.path("widget") || !collectorType?.enumValues?.includes("widget")));
+      (name === "Collector" && (!existing.schema.path("widget") || !collectorType?.enumValues?.includes("widget"))) ||
+      (name === "ResultFilter" && (!existing.schema.path("clauses") || !existing.schema.path("nameKey") || !existing.schema.path("op")));
     if (stale) mongoose.deleteModel(name);
   }
   return mongoose.models[name] || mongoose.model(name, schema);
@@ -278,6 +279,22 @@ const topicListSchema = new Schema(
 );
 topicListSchema.index({ teamId: 1, nameKey: 1 }, { unique: true });
 
+const resultFilterSchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    surveyId: { type: Schema.Types.ObjectId, ref: "Survey", required: true },
+    name: { type: String, required: true, trim: true },
+    nameKey: { type: String, required: true },
+    collector: { type: String, default: "" },
+    from: { type: String, default: "" },
+    to: { type: String, default: "" },
+    op: { type: String, enum: ["and", "or"], default: "and" },
+    clauses: { type: Schema.Types.Mixed, default: [] },
+  },
+  { timestamps: true }
+);
+resultFilterSchema.index({ teamId: 1, surveyId: 1, nameKey: 1 }, { unique: true });
+
 export const User = model("User", userSchema);
 export const Team = model("Team", teamSchema);
 export const Membership = model("Membership", membershipSchema);
@@ -294,3 +311,4 @@ export const BranchImport = model("BranchImport", branchImportSchema);
 export const Contact = model("Contact", contactSchema);
 export const AttributeKey = model("AttributeKey", attributeKeySchema);
 export const TopicList = model("TopicList", topicListSchema);
+export const ResultFilter = model("ResultFilter", resultFilterSchema);

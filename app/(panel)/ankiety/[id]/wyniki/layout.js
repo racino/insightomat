@@ -2,18 +2,24 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AnalysisBar } from "@/components/AnalysisBar";
 import { getSession } from "@/lib/auth";
-import { surveyCollectorOptions } from "@/lib/repo";
+import { resultBar } from "@/lib/repo";
 
 export default async function ResultsLayout({ children, params }) {
   const { id } = await params;
   const ctx = await getSession();
   if (!ctx) redirect("/logowanie");
-  const collectors = await surveyCollectorOptions(ctx.teamId, id);
-  if (!collectors) return null;
+  const bar = await resultBar(ctx.teamId, id);
+  if (!bar) return null;
   return (
     <div className="space-y-4">
       <Suspense fallback={null}>
-        <AnalysisBar surveyId={id} collectors={collectors} />
+        <AnalysisBar
+          surveyId={id}
+          collectors={bar.collectors}
+          questions={bar.questions}
+          savedFilters={bar.savedFilters}
+          canWrite={ctx.role !== "viewer"}
+        />
       </Suspense>
       {children}
     </div>

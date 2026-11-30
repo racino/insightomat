@@ -1,18 +1,13 @@
 import { redirect } from "next/navigation";
 import { ResponsesTable } from "@/components/ResponsesTable";
 import { getSession } from "@/lib/auth";
+import { withQuery } from "@/lib/resultFilter";
 import { responsePage, resultFilters, resultPage } from "@/lib/repo";
 
 export const metadata = { title: "Wypełnienia" };
 
 function responsesHref(id, filters, page) {
-  const query = new URLSearchParams();
-  if (filters.collector) query.set("collector", filters.collector);
-  if (filters.from) query.set("from", filters.from);
-  if (filters.to) query.set("to", filters.to);
-  if (page > 1) query.set("page", String(page));
-  const suffix = query.toString();
-  return `/ankiety/${id}/wyniki${suffix ? `?${suffix}` : ""}`;
+  return withQuery(`/ankiety/${id}/wyniki`, filters, { page });
 }
 
 export default async function ResponsesPage({ params, searchParams }) {
