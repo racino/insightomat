@@ -29,7 +29,7 @@ export default async function SurveyLayout({ children, params }) {
   return (
     <div className="space-y-6">
       <DraftBar survey={workspace.survey} canWrite={canWrite} />
-      <SurveySwitcher teamId={ctx.teamId} surveyId={id} title={workspace.survey.title} surveys={surveys} />
+      <SurveySwitcher surveyId={id} title={workspace.survey.title} surveys={surveys} />
       <SurveyTabs
         id={id}
         count={workspace.responseCount}

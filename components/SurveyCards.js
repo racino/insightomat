@@ -1,24 +1,14 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { StatusBadge } from "@/components/brand";
-import { readSurveyReturn } from "@/lib/surveyReturn";
 import { cardClass } from "@/lib/styles";
 
-export function SurveyCards({ teamId, items }) {
-  const [sections, setSections] = useState(null);
-
-  useEffect(() => {
-    setSections(readSurveyReturn(teamId).sections);
-  }, [teamId]);
-
+export function SurveyCards({ items }) {
   return (
     <div className="space-y-3">
       {items.map((survey) => (
         <Link
           key={survey.id}
-          href={sections?.[survey.id] || `/ankiety/${survey.id}`}
+          href={`/ankiety/${survey.id}`}
           className={`${cardClass} flex items-center justify-between gap-3 hover:border-accent`}
         >
           <span>

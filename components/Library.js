@@ -10,7 +10,6 @@ import { Icon } from "@/components/icons";
 import { NewSurvey } from "@/components/NewSurvey";
 import { Button, Notice, SelectField, TextField, api } from "@/components/ui";
 import { formatDate } from "@/lib/labels";
-import { readSurveyReturn } from "@/lib/surveyReturn";
 import { cardClass, fieldClass } from "@/lib/styles";
 
 const FILTERS = [
@@ -57,10 +56,10 @@ function compareItems(sort) {
   };
 }
 
-function hrefFor(item, sections) {
+function hrefFor(item) {
   if (item.type === "folder") return `/ankiety?folder=${item.id}`;
   if (item.type === "dashboard") return `/dashboardy/${item.id}`;
-  return sections?.[item.id] || `/ankiety/${item.id}`;
+  return `/ankiety/${item.id}`;
 }
 
 function rowWhere(event, item) {
@@ -97,10 +96,9 @@ function Dialog({ title, text, onClose, wide = false, children }) {
   );
 }
 
-export function Library({ library, aiEnabled, teamId }) {
+export function Library({ library, aiEnabled }) {
   const router = useRouter();
   const folderId = library.folder?.id || "";
-  const [sections, setSections] = useState(null);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("added");
@@ -113,9 +111,6 @@ export function Library({ library, aiEnabled, teamId }) {
   const [composer, setComposer] = useState("");
   const [over, setOver] = useState("");
   const drag = useRef(null);
-  useEffect(() => {
-    setSections(readSurveyReturn(teamId).sections);
-  }, [teamId]);
   useEffect(() => {
     setQuery("");
   }, [folderId]);
@@ -352,7 +347,7 @@ export function Library({ library, aiEnabled, teamId }) {
                       <Button variant="ghost" icon="x" type="button" onClick={() => setRenaming(null)}>Anuluj</Button>
                     </form>
                   ) : (
-                    <Link href={hrefFor(item, sections)} className="block min-w-0 hover:text-accent-dark">
+                    <Link href={hrefFor(item)} className="block min-w-0 hover:text-accent-dark">
                       <span className="block truncate font-medium">{item.name}</span>
                       <span className="mt-1 block truncate text-sm text-muted">
                         {item.type === "folder" ? `Folder · ${formatDate(item.createdAt)}` : null}

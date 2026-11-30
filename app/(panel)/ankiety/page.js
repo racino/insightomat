@@ -14,7 +14,7 @@ export default async function SurveysPage({ searchParams }) {
   const folderId = typeof sp.folder === "string" ? sp.folder : "";
   try {
     const library = await listLibrary(ctx, folderId);
-    return <Library library={library} aiEnabled={aiEnabled()} teamId={ctx.teamId} />;
+    return <Library library={library} aiEnabled={aiEnabled()} />;
   } catch (error) {
     if (error instanceof AccountError && folderId) redirect("/ankiety");
     throw error;

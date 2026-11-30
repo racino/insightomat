@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { StatusBadge } from "@/components/brand";
 import { Icon } from "@/components/icons";
-import { switchSurveyHref, writeSurveyReturn } from "@/lib/surveyReturn";
+import { switchSurveyHref } from "@/lib/surveyReturn";
 
 function measureMenu(button) {
   const rect = button?.getBoundingClientRect();
@@ -18,18 +18,7 @@ function measureMenu(button) {
   return { top: rect.bottom + 6, left, width, room };
 }
 
-function SurveyReturnTracker({ teamId, surveyId }) {
-  const pathname = usePathname();
-  const search = useSearchParams().toString();
-
-  useEffect(() => {
-    writeSurveyReturn(teamId, surveyId, pathname, search);
-  }, [teamId, surveyId, pathname, search]);
-
-  return null;
-}
-
-export function SurveySwitcher({ teamId, surveyId, title, surveys }) {
+export function SurveySwitcher({ surveyId, title, surveys }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState(null);
@@ -84,11 +73,7 @@ export function SurveySwitcher({ teamId, surveyId, title, surveys }) {
   }
 
   return (
-    <>
-      <Suspense fallback={null}>
-        <SurveyReturnTracker teamId={teamId} surveyId={surveyId} />
-      </Suspense>
-      <div ref={rootRef} className="min-w-0">
+    <div ref={rootRef} className="min-w-0">
         <button
           ref={buttonRef}
           type="button"
@@ -166,7 +151,6 @@ export function SurveySwitcher({ teamId, surveyId, title, surveys }) {
             document.body,
           )
           : null}
-      </div>
-    </>
+    </div>
   );
 }
