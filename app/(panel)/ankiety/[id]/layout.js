@@ -3,6 +3,7 @@ import { DraftBar } from "@/components/DraftBar";
 import { SurveySwitcher } from "@/components/SurveySwitcher";
 import { SurveyTabs } from "@/components/SurveyTabs";
 import { getSession } from "@/lib/auth";
+import { visibleNodeIds } from "@/lib/library";
 import { loadWorkspace, teamSurveys } from "@/lib/repo";
 import { redirect } from "next/navigation";
 
@@ -10,14 +11,14 @@ export default async function SurveyLayout({ children, params }) {
   const { id } = await params;
   const ctx = await getSession();
   if (!ctx) redirect("/logowanie");
-  const [workspace, catalog] = await Promise.all([
-    loadWorkspace(ctx.teamId, id, ctx.role !== "viewer"),
-    teamSurveys(ctx.teamId),
-  ]);
+  const workspace = await loadWorkspace(ctx, id);
   if (!workspace) {
     return <EmptyState title="Nie znaleziono ankiety" text="Ta ankieta nie należy do aktywnego zespołu." />;
   }
-  const surveys = catalog.items.map((item) => ({
+  const catalog = await teamSurveys(ctx.teamId);
+  const allowed = new Set(await visibleNodeIds(ctx, "survey"));
+  const canWrite = workspace.access === "edit";
+  const surveys = catalog.items.filter((item) => allowed.has(item.id)).map((item) => ({
     id: item.id,
     title: item.id === id ? workspace.survey.title : item.title,
     status: item.status,
@@ -27,7 +28,7 @@ export default async function SurveyLayout({ children, params }) {
   }
   return (
     <div className="space-y-6">
-      <DraftBar survey={workspace.survey} canWrite={ctx.role !== "viewer"} />
+      <DraftBar survey={workspace.survey} canWrite={canWrite} />
       <SurveySwitcher teamId={ctx.teamId} surveyId={id} title={workspace.survey.title} surveys={surveys} />
       <SurveyTabs
         id={id}

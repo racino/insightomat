@@ -47,7 +47,7 @@ export function VersioningSettings({ canWrite, surveys }) {
                   type="checkbox"
                   className="mt-0.5"
                   checked={!item.versioning}
-                  disabled={!canWrite || pending !== ""}
+                  disabled={(item.canWrite ?? canWrite) === false || pending !== ""}
                   onChange={(event) => toggle(item.id, !event.target.checked)}
                 />
                 <span>Automatycznie zapisuj zmiany, bez wersjonowania</span>

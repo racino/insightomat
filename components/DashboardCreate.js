@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, Notice, TextField, api } from "@/components/ui";
 
-export function DashboardCreate() {
+export function DashboardCreate({ folderId = "" }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -15,7 +15,7 @@ export function DashboardCreate() {
     setPending(true);
     setError("");
     try {
-      const data = await api("/api/dashboards", { method: "POST", body: { name: title } });
+      const data = await api("/api/dashboards", { method: "POST", body: folderId ? { name: title, folderId } : { name: title } });
       window.location.href = `/dashboardy/${data.dashboard.id}`;
     } catch (err) {
       setError(err.message);

@@ -12,9 +12,9 @@ export default async function EditPage({ params }) {
   const { id } = await params;
   const ctx = await getSession();
   if (!ctx) redirect("/logowanie");
-  const workspace = await loadWorkspace(ctx.teamId, id, ctx.role !== "viewer");
+  const workspace = await loadWorkspace(ctx, id);
   if (!workspace) return null;
-  const canWrite = ctx.role !== "viewer";
+  const canWrite = workspace.access === "edit";
   const [branches, attributeKeys, topicLists] = await Promise.all([
     activeBranches(ctx.teamId),
     listAttributeKeys(ctx.teamId),

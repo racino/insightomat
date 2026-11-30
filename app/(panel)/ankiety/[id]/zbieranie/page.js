@@ -15,14 +15,14 @@ export default async function CollectPage({ params }) {
   const { id } = await params;
   const ctx = await getSession();
   if (!ctx) redirect("/logowanie");
-  const canWrite = ctx.role !== "viewer";
+  const workspace = await loadWorkspace(ctx, id);
+  if (!workspace) return null;
+  const canWrite = workspace.access === "edit";
   await connectDb();
-  const [workspace, team, attributeKeys] = await Promise.all([
-    loadWorkspace(ctx.teamId, id, canWrite, canWrite),
+  const [team, attributeKeys] = await Promise.all([
     Team.findById(ctx.teamId).select("smtp").lean(),
     listAttributeKeys(ctx.teamId),
   ]);
-  if (!workspace) return null;
   return (
     <div className="space-y-4">
       <SurveyHeader survey={workspace.survey} canWrite={canWrite} />

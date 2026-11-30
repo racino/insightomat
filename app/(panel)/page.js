@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { getSession } from "@/lib/auth";
 import { listDashboards } from "@/lib/dashboards";
 import { formatDate } from "@/lib/labels";
+import { visibleNodeIds } from "@/lib/library";
 import { teamPulse, teamSurveys } from "@/lib/repo";
 import { cardClass } from "@/lib/styles";
 
@@ -38,21 +39,34 @@ function attentionDetail(item) {
 export default async function DashboardPage() {
   const ctx = await getSession();
   if (!ctx) redirect("/logowanie");
-  const [surveys, dashboards, pulse] = await Promise.all([
+  const [surveyIds, dashboardIds] = await Promise.all([
+    visibleNodeIds(ctx, "survey"),
+    visibleNodeIds(ctx, "dashboard"),
+  ]);
+  const [surveyList, dashboardList, pulse] = await Promise.all([
     teamSurveys(ctx.teamId),
     listDashboards(ctx.teamId),
-    teamPulse(ctx.teamId),
+    teamPulse(ctx.teamId, surveyIds),
   ]);
+  const allowedSurveys = new Set(surveyIds);
+  const allowedDashboards = new Set(dashboardIds);
+  const surveys = {
+    ...surveyList,
+    items: surveyList.items.filter((item) => allowedSurveys.has(item.id)),
+  };
+  surveys.responses = surveys.items.reduce((sum, item) => sum + item.responses, 0);
+  surveys.open = surveys.items.filter((item) => item.status === "open").length;
+  const dashboards = { items: dashboardList.items.filter((item) => allowedDashboards.has(item.id)) };
   const surveyItems = surveys.items.slice(0, 6);
   const dashboardItems = dashboards.items.slice(0, 6);
   return (
     <div className="space-y-6">
-      <PageIntro title={`Witaj, ${ctx.user.name}`} text="Ankiety i dashboardy zespołu, odpowiedzi z ostatniego tygodnia i rzeczy do zrobienia.">
+      <PageIntro title={`Witaj, ${ctx.user.name}`} text="Ankiety i dashboardy, które możesz otworzyć, odpowiedzi z ostatniego tygodnia i rzeczy do zrobienia.">
         <Link className={linkButton()} href="/ankiety">
           <Icon name="plus" />
           Nowa ankieta
         </Link>
-        <Link className={linkButton("secondary")} href="/dashboardy">
+        <Link className={linkButton("secondary")} href="/ankiety">
           <Icon name="plus" />
           Nowy dashboard
         </Link>
@@ -61,7 +75,7 @@ export default async function DashboardPage() {
         <Stat label="Ankiety" value={surveys.items.length} />
         <Stat label="Włączone" value={surveys.open} />
         <Stat label="Odpowiedzi" value={surveys.responses} />
-        <Stat label="Dashboardy" value={dashboards.items.length} href="/dashboardy" />
+        <Stat label="Dashboardy" value={dashboards.items.length} href="/ankiety" />
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Stat label="Ostatnie 7 dni" value={pulse.week.current} hint={weekHint(pulse.week.delta)} hintClass={weekTone(pulse.week.delta)} />
@@ -138,7 +152,7 @@ export default async function DashboardPage() {
               Dashboardy
               <CountPill count={dashboards.items.length} />
             </h2>
-            <Link className={linkButton("ghost")} href="/dashboardy">
+            <Link className={linkButton("ghost")} href="/ankiety">
               Wszystkie
               <Icon name="arrow-right" />
             </Link>
@@ -159,7 +173,7 @@ export default async function DashboardPage() {
               ))}
             </div>
           ) : (
-            <ColumnEmpty text="Nie masz jeszcze dashboardów." action="Utwórz dashboard" href="/dashboardy" />
+            <ColumnEmpty text="Nie masz jeszcze dashboardów." action="Utwórz dashboard" href="/ankiety" />
           )}
         </section>
       </div>

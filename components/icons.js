@@ -191,6 +191,19 @@ const icons = {
       <circle cx="15" cy="18" r="1.15" fill="currentColor" stroke="none" />
     </>
   ),
+  folder: (
+    <>
+      <path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+    </>
+  ),
+  share: (
+    <>
+      <circle cx="6" cy="12" r="2.2" />
+      <circle cx="16" cy="7" r="2.2" />
+      <circle cx="16" cy="17" r="2.2" />
+      <path d="m8 11 6-3M8 13l6 3" />
+    </>
+  ),
   mail: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />

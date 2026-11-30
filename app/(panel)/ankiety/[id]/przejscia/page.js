@@ -9,7 +9,7 @@ export default async function TransitionsPage({ params }) {
   const { id } = await params;
   const ctx = await getSession();
   if (!ctx) redirect("/logowanie");
-  const workspace = await loadWorkspace(ctx.teamId, id, ctx.role !== "viewer");
+  const workspace = await loadWorkspace(ctx, id);
   if (!workspace) return null;
   return <TransitionMap survey={workspace.survey} />;
 }

@@ -10,7 +10,7 @@ export default async function LanguagesPage({ params }) {
   const { id } = await params;
   const ctx = await getSession();
   if (!ctx) redirect("/logowanie");
-  const workspace = await loadWorkspace(ctx.teamId, id, ctx.role !== "viewer");
+  const workspace = await loadWorkspace(ctx, id);
   if (!workspace) return null;
-  return <LanguagesPanel surveyId={id} canWrite={ctx.role !== "viewer"} aiEnabled={aiEnabled()} />;
+  return <LanguagesPanel surveyId={id} canWrite={workspace.access === "edit"} aiEnabled={aiEnabled()} />;
 }

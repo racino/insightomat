@@ -11,11 +11,11 @@ function model(name, schema) {
     const collectorType = existing.schema.path("type");
     const stale =
       (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale") || !existing.schema.path("attributes") || !existing.schema.path("source") || !existing.schema.indexes().some((item) => item[0]?.teamId === 1 && item[0]?.completedAt === -1))) ||
-      (name === "Dashboard" && !existing.schema.path("widgets")) ||
+      (name === "Dashboard" && (!existing.schema.path("widgets") || !existing.schema.path("folderId"))) ||
       (name === "Recipient" && (!existing.schema.path("searchTokens") || !existing.schema.path("contactId") || !existing.schema.path("reminderCount"))) ||
       (name === "Contact" && !existing.schema.path("searchTokens")) ||
       (name === "AttributeKey" && !existing.schema.path("key")) ||
-      (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n") || !existing.schema.path("versioning"))) ||
+      (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n") || !existing.schema.path("versioning") || !existing.schema.path("folderId"))) ||
       (name === "SurveyRevision" && (!existing.schema.path("contentHash") || !existing.schema.path("i18n") || !existing.schema.path("logo"))) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false || !existing.schema.path("activeBranchImportId"))) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
@@ -84,6 +84,8 @@ const surveySchema = new Schema(
   {
     teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true, index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: "User" },
+    folderId: { type: Schema.Types.ObjectId, ref: "Folder", default: null },
+    position: { type: Number, default: 0 },
     title: { type: String, required: true, trim: true },
     description: { type: String, default: "" },
     status: { type: String, enum: ["draft", "open", "closed"], default: "open" },
@@ -109,6 +111,7 @@ const surveySchema = new Schema(
   { timestamps: true }
 );
 surveySchema.index({ draftPreviewToken: 1 }, { unique: true, sparse: true });
+surveySchema.index({ teamId: 1, folderId: 1, position: 1 });
 
 const revisionSchema = new Schema(
   {
@@ -303,12 +306,40 @@ const dashboardSchema = new Schema(
     name: { type: String, required: true, trim: true },
     description: { type: String, default: "" },
     createdBy: { type: Schema.Types.ObjectId, ref: "User" },
+    folderId: { type: Schema.Types.ObjectId, ref: "Folder", default: null },
+    position: { type: Number, default: 0 },
     range: { type: Schema.Types.Mixed, default: () => ({ preset: "30d", from: "", to: "" }) },
     widgets: { type: Schema.Types.Mixed, default: [] },
   },
   { timestamps: true }
 );
 dashboardSchema.index({ teamId: 1, updatedAt: -1 });
+dashboardSchema.index({ teamId: 1, folderId: 1, position: 1 });
+
+const folderSchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    parentId: { type: Schema.Types.ObjectId, ref: "Folder", default: null },
+    name: { type: String, required: true, trim: true },
+    position: { type: Number, default: 0 },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User" },
+  },
+  { timestamps: true }
+);
+folderSchema.index({ teamId: 1, parentId: 1, position: 1 });
+
+const accessGrantSchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    nodeType: { type: String, enum: ["folder", "survey", "dashboard"], required: true },
+    nodeId: { type: Schema.Types.ObjectId, required: true },
+    subjectType: { type: String, enum: ["user", "team"], required: true },
+    subjectId: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    mode: { type: String, enum: ["edit", "view"], required: true },
+  },
+  { timestamps: true }
+);
+accessGrantSchema.index({ teamId: 1, nodeType: 1, nodeId: 1, subjectType: 1, subjectId: 1 }, { unique: true });
 
 export const User = model("User", userSchema);
 export const Team = model("Team", teamSchema);
@@ -328,3 +359,5 @@ export const AttributeKey = model("AttributeKey", attributeKeySchema);
 export const TopicList = model("TopicList", topicListSchema);
 export const ResultFilter = model("ResultFilter", resultFilterSchema);
 export const Dashboard = model("Dashboard", dashboardSchema);
+export const Folder = model("Folder", folderSchema);
+export const AccessGrant = model("AccessGrant", accessGrantSchema);

@@ -25,7 +25,7 @@ function hasFiles(event) {
   return [...(event.dataTransfer?.types || [])].includes("Files");
 }
 
-export function NewSurvey({ aiEnabled }) {
+export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
   const jsonRef = useRef(null);
   const briefRef = useRef(null);
   const [prompt, setPrompt] = useState("");
@@ -36,11 +36,15 @@ export function NewSurvey({ aiEnabled }) {
   const dragging = dragDepth > 0;
   const ready = prompt.trim().length >= 10 || Boolean(brief);
 
+  function withFolder(body) {
+    return folderId ? { ...body, folderId } : body;
+  }
+
   async function create(body, mode) {
     setPending(mode);
     setError("");
     try {
-      const data = await api("/api/surveys", { method: "POST", body });
+      const data = await api("/api/surveys", { method: "POST", body: withFolder(body) });
       window.location.href = `/ankiety/${data.id}`;
     } catch (err) {
       setError(err.message);
@@ -102,7 +106,7 @@ export function NewSurvey({ aiEnabled }) {
       } catch {
         throw new Error("Plik nie jest poprawnym JSON");
       }
-      const data = await api("/api/surveys/import", { method: "POST", body });
+      const data = await api("/api/surveys/import", { method: "POST", body: folderId ? { ...body, folderId } : body });
       window.location.href = `/ankiety/${data.id}`;
     } catch (err) {
       setError(err.message);
@@ -122,7 +126,7 @@ export function NewSurvey({ aiEnabled }) {
         body.filename = brief.name;
         body.contentBase64 = await readFile(brief);
       }
-      const data = await api("/api/surveys", { method: "POST", body });
+      const data = await api("/api/surveys", { method: "POST", body: withFolder(body) });
       window.location.href = `/ankiety/${data.id}`;
     } catch (err) {
       setError(err.message);
@@ -130,16 +134,17 @@ export function NewSurvey({ aiEnabled }) {
     }
   }
 
+  const Tag = embedded ? "div" : "section";
   return (
-    <section
-      className={cardClass}
+    <Tag
+      className={embedded ? undefined : cardClass}
       onDragEnter={aiEnabled ? onDragEnter : undefined}
       onDragLeave={aiEnabled ? onDragLeave : undefined}
       onDragOver={aiEnabled ? onDragOver : undefined}
       onDrop={aiEnabled ? onDrop : undefined}
     >
-      <h2 className="text-lg font-semibold">Nowa ankieta</h2>
-      <p className="mt-1 text-sm text-muted">
+      {embedded ? null : <h2 className="text-lg font-semibold">Nowa ankieta</h2>}
+      <p className={embedded ? "text-sm text-muted" : "mt-1 text-sm text-muted"}>
         {aiEnabled
           ? "Opisz badanie albo upuść plik z materiałem. AI ułoży pytania, nawet gdy pole zostanie puste."
           : "Zacznij od pustego szkicu albo zaimportuj strukturę z pliku."}
@@ -247,6 +252,6 @@ export function NewSurvey({ aiEnabled }) {
       <div className="mt-3">
         <Notice>{error}</Notice>
       </div>
-    </section>
+    </Tag>
   );
 }

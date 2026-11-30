@@ -93,7 +93,7 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
     setPending(true);
     try {
       await api(`/api/dashboards/${dashboard.id}`, { method: "DELETE" });
-      window.location.href = "/dashboardy";
+      window.location.href = "/ankiety";
     } catch (err) {
       setError(err.message);
       setPending(false);
@@ -118,9 +118,9 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
   return (
     <div className="space-y-6">
       <PageIntro title={dashboard.name} text={description || "Dashboard zespołu"}>
-        <Link className={linkButton("secondary")} href="/dashboardy">
+        <Link className={linkButton("secondary")} href="/ankiety">
           <Icon name="arrow-left" />
-          Dashboardy
+          Biblioteka
         </Link>
         {canWrite && !showBuilder ? (
           <Link className={linkButton()} href={`/dashboardy/${dashboard.id}?widget=nowy`}>
@@ -231,7 +231,10 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
           ))}
         </div>
       ) : (
-        <EmptyState title="Dashboard jest pusty" text="Dodaj kafelek i wybierz miarę, przecięcie oraz sposób prezentacji.">
+        <EmptyState
+          title="Dashboard jest pusty"
+          text={canWrite ? "Dodaj kafelek i wybierz miarę, przecięcie oraz sposób prezentacji." : "Nie ma jeszcze kafelków do pokazania."}
+        >
           {canWrite ? (
             <Link className={linkButton()} href={`/dashboardy/${dashboard.id}?widget=nowy`}>
               <Icon name="plus" />

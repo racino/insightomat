@@ -2,12 +2,15 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AnalysisBar } from "@/components/AnalysisBar";
 import { getSession } from "@/lib/auth";
+import { nodeAccess } from "@/lib/library";
 import { resultBar } from "@/lib/repo";
 
 export default async function ResultsLayout({ children, params }) {
   const { id } = await params;
   const ctx = await getSession();
   if (!ctx) redirect("/logowanie");
+  const access = await nodeAccess(ctx, "survey", id);
+  if (access === "none") return null;
   const bar = await resultBar(ctx.teamId, id);
   if (!bar) return null;
   return (
@@ -18,7 +21,7 @@ export default async function ResultsLayout({ children, params }) {
           collectors={bar.collectors}
           questions={bar.questions}
           savedFilters={bar.savedFilters}
-          canWrite={ctx.role !== "viewer"}
+          canWrite={access === "edit"}
         />
       </Suspense>
       {children}

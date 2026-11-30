@@ -1,5 +1,6 @@
 import { guard, WRITE_ROLES } from "@/lib/auth";
 import { fail, ok } from "@/lib/http";
+import { nodeAccess } from "@/lib/library";
 import { MAX_LOGO_BYTES, imageType, logoMeta, storeSurveyLogo } from "@/lib/logo";
 import { deleteR2Object } from "@/lib/r2";
 import { editorView, saveDraft } from "@/lib/revisions";
@@ -7,11 +8,11 @@ import { surveyInTeam } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
 
-async function ownedSurvey(id, roles) {
-  const { ctx, response } = await guard(roles);
+async function ownedSurvey(id) {
+  const { ctx, response } = await guard(WRITE_ROLES);
   if (response) return { response };
   const survey = await surveyInTeam(ctx.teamId, id);
-  if (!survey) return { response: fail("Nie znaleziono ankiety", 404) };
+  if (!survey || (await nodeAccess(ctx, "survey", id)) !== "edit") return { response: fail("Nie znaleziono ankiety", 404) };
   return { ctx, survey };
 }
 
@@ -36,7 +37,7 @@ function logoResponse(survey, result) {
 
 export async function POST(request, { params }) {
   const { id } = await params;
-  const { ctx, survey, response } = await ownedSurvey(id, WRITE_ROLES);
+  const { ctx, survey, response } = await ownedSurvey(id);
   if (response) return response;
   let form;
   try {
@@ -65,7 +66,7 @@ export async function POST(request, { params }) {
 
 export async function DELETE(_request, { params }) {
   const { id } = await params;
-  const { ctx, survey, response } = await ownedSurvey(id, WRITE_ROLES);
+  const { ctx, survey, response } = await ownedSurvey(id);
   if (response) return response;
   try {
     const result = await saveDraft(survey, { logo: { key: "", contentType: "", updatedAt: new Date() } }, authorOf(ctx));
