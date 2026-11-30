@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { CountPill } from "@/components/brand";
 import { Icon } from "@/components/icons";
 import { api, Button, CopyButton, Notice } from "@/components/ui";
@@ -14,7 +15,7 @@ function SummaryText({ text }) {
   });
 }
 
-export function HistoryPanel({ surveyId, revisions, canWrite }) {
+export function HistoryPanel({ surveyId, revisions, canWrite, versioning = true }) {
   const [origin, setOrigin] = useState("");
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
@@ -24,8 +25,9 @@ export function HistoryPanel({ surveyId, revisions, canWrite }) {
   }, []);
 
   async function restore(revision, target) {
-    const message =
-      target === "live"
+    const message = !versioning
+      ? "Przywrócić tę wersję? Respondenci od razu ją zobaczą."
+      : target === "live"
         ? "Opublikować tę wersję? Respondenci od razu ją zobaczą, a bieżąca kopia robocza zostanie zastąpiona."
         : "Wczytać tę wersję do kopii roboczej? Link publiczny zostaje przy wersji na żywo.";
     if (!window.confirm(message)) return;
@@ -47,6 +49,15 @@ export function HistoryPanel({ surveyId, revisions, canWrite }) {
         <p className="mt-1 text-sm text-muted">
           Każda sesja edycji zostaje tutaj. Podgląd można wypełnić na próbę — odpowiedzi nie trafiają do wyników.
         </p>
+        {versioning ? null : (
+          <p className="mt-1 text-sm text-muted">
+            Kolejne zapisy nie tworzą wersji. Włączysz to w{" "}
+            <Link href="/ustawienia/wersjonowanie" className="font-medium text-accent-dark underline">
+              Ustawieniach, w sekcji Wersjonowanie
+            </Link>
+            .
+          </p>
+        )}
       </div>
       {error ? (
         <div className="px-5 pt-4">
@@ -84,9 +95,11 @@ export function HistoryPanel({ surveyId, revisions, canWrite }) {
                   </a>
                   {canWrite ? (
                     <>
-                      <Button variant="secondary" icon="history" disabled={pending !== ""} onClick={() => restore(revision, "draft")}>
-                        {busy && pending.startsWith("draft:") ? "Wczytywanie…" : "Wczytaj do kopii"}
-                      </Button>
+                      {versioning ? (
+                        <Button variant="secondary" icon="history" disabled={pending !== ""} onClick={() => restore(revision, "draft")}>
+                          {busy && pending.startsWith("draft:") ? "Wczytywanie…" : "Wczytaj do kopii"}
+                        </Button>
+                      ) : null}
                       <Button icon="publish" disabled={pending !== ""} onClick={() => restore(revision, "live")}>
                         {busy && pending.startsWith("live:") ? "Publikowanie…" : "Opublikuj tę wersję"}
                       </Button>

@@ -14,7 +14,7 @@ function model(name, schema) {
       (name === "Recipient" && (!existing.schema.path("searchTokens") || !existing.schema.path("contactId") || !existing.schema.path("reminderCount"))) ||
       (name === "Contact" && !existing.schema.path("searchTokens")) ||
       (name === "AttributeKey" && !existing.schema.path("key")) ||
-      (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n"))) ||
+      (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n") || !existing.schema.path("versioning"))) ||
       (name === "SurveyRevision" && (!existing.schema.path("contentHash") || !existing.schema.path("i18n") || !existing.schema.path("logo"))) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false || !existing.schema.path("activeBranchImportId"))) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
@@ -97,6 +97,7 @@ const surveySchema = new Schema(
     },
     draftPreviewToken: { type: String },
     publishedRevisionId: { type: Schema.Types.ObjectId, default: null },
+    versioning: { type: Boolean, default: true },
     i18n: {
       source: { type: String, default: "pl" },
       locales: { type: [String], default: () => ["pl"] },

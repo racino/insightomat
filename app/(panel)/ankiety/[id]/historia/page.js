@@ -13,5 +13,5 @@ export default async function HistoryPage({ params }) {
   const survey = await surveyInTeam(ctx.teamId, id);
   if (!survey) return null;
   const revisions = await listRevisions(survey);
-  return <HistoryPanel surveyId={id} revisions={revisions} canWrite={ctx.role !== "viewer"} />;
+  return <HistoryPanel surveyId={id} revisions={revisions} canWrite={ctx.role !== "viewer"} versioning={survey.versioning !== false} />;
 }

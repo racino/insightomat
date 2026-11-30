@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { api, Button, Notice } from "@/components/ui";
 import { clearDraftSession } from "@/lib/draftSession";
@@ -12,6 +13,7 @@ export function DraftBar({ survey, canWrite }) {
   const [previewUrl, setPreviewUrl] = useState(survey.previewUrl || "");
   const [pending, setPending] = useState("");
   const [message, setMessage] = useState("");
+  const [autoSave, setAutoSave] = useState(false);
   const shown = Boolean(dirty || message);
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export function DraftBar({ survey, canWrite }) {
       window.removeEventListener("resize", measure);
       root.style.setProperty("--draft-sticky", "0px");
     };
-  }, [shown, dirty, message, pending, previewUrl, canWrite]);
+  }, [shown, dirty, message, pending, previewUrl, canWrite, survey.versioning, autoSave]);
 
   async function publish() {
     if (!window.confirm("Opublikować kopię roboczą? Respondenci zobaczą te pytania, logikę, wygląd i języki.")) return;
@@ -77,6 +79,21 @@ export function DraftBar({ survey, canWrite }) {
       clearDraftSession(survey.id);
       window.location.reload();
     } catch (error) {
+      setMessage(error.message);
+      setPending("");
+    }
+  }
+
+  async function disableVersioning() {
+    setAutoSave(true);
+    setPending("versioning");
+    setMessage("");
+    try {
+      await api(`/api/surveys/${survey.id}/versioning`, { method: "PATCH", body: { versioning: false } });
+      clearDraftSession(survey.id);
+      window.location.reload();
+    } catch (error) {
+      setAutoSave(false);
       setMessage(error.message);
       setPending("");
     }
@@ -108,6 +125,29 @@ export function DraftBar({ survey, canWrite }) {
                 </a>
               ) : null}
             </div>
+            {canWrite && survey.versioning !== false ? (
+              <div className="mt-3">
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={autoSave}
+                    disabled={pending !== ""}
+                    onChange={(event) => {
+                      if (event.target.checked) disableVersioning();
+                    }}
+                  />
+                  <span>Automatycznie zapisuj zmiany, bez wersjonowania</span>
+                </label>
+                <p className="mt-1 pl-6 text-xs text-muted">
+                  Wyłączysz to w{" "}
+                  <Link href="/ustawienia/wersjonowanie" className="font-medium text-accent-dark underline">
+                    Ustawieniach, w sekcji Wersjonowanie
+                  </Link>
+                  .
+                </p>
+              </div>
+            ) : null}
           </>
         ) : null}
         {message ? <div className={dirty ? "mt-3" : ""}><Notice>{message}</Notice></div> : null}

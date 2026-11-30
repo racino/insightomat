@@ -9,6 +9,7 @@ export function SettingsTabs() {
     { href: "/ustawienia", label: "Poczta i klucze", exact: true },
     { href: "/ustawienia/oddzialy", label: "Oddziały firmy" },
     { href: "/ustawienia/zuzycie", label: "Zużycie" },
+    { href: "/ustawienia/wersjonowanie", label: "Wersjonowanie" },
   ];
   return (
     <nav className="flex gap-1 overflow-auto border-b border-line">
