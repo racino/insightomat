@@ -6,16 +6,17 @@ import { usePathname } from "next/navigation";
 export function SettingsTabs() {
   const pathname = usePathname();
   const tabs = [
-    { href: "/ustawienia", label: "Poczta i klucze", exact: true },
+    { href: "/ustawienia/zuzycie", label: "Zużycie" },
+    { href: "/ustawienia/poczta", label: "Poczta i klucze" },
     { href: "/ustawienia/oddzialy", label: "Oddziały firmy" },
     { href: "/ustawienia/tematy", label: "Tematy AI" },
-    { href: "/ustawienia/zuzycie", label: "Zużycie" },
     { href: "/ustawienia/wersjonowanie", label: "Wersjonowanie" },
+    { href: "/ustawienia/dane-testowe", label: "Dummy data" },
   ];
   return (
     <nav className="flex gap-1 overflow-auto border-b border-line">
       {tabs.map((tab) => {
-        const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
+        const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
         return (
           <Link
             key={tab.href}

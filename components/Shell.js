@@ -42,12 +42,13 @@ const links = [
   { href: "/", label: "Pulpit", icon: "home" },
   { href: "/ankiety", label: "Ankiety", icon: "surveys" },
   { href: "/zespol", label: "Zespół", icon: "team" },
-  { href: "/ustawienia", label: "Ustawienia", icon: "settings" },
+  { href: "/ustawienia/zuzycie", label: "Ustawienia", icon: "settings", match: "/ustawienia" },
 ];
 
-function NavLink({ href, label, icon, iconOnly = false }) {
+function NavLink({ href, label, icon, match, iconOnly = false }) {
   const pathname = usePathname();
-  const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const base = match || href;
+  const active = base === "/" ? pathname === "/" : pathname === base || pathname.startsWith(`${base}/`);
   return (
     <Link
       href={href}
@@ -252,7 +253,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
         </div>
         <nav className="flex gap-1 overflow-auto border-b border-line bg-card px-3 py-2">
           {links.map((link) => (
-            <NavLink key={link.href} href={link.href} label={link.label} icon={link.icon} />
+            <NavLink key={link.href} href={link.href} label={link.label} icon={link.icon} match={link.match} />
           ))}
           <AgentButton open={agentOpen} onClick={() => setAgentOpen((open) => !open)} />
         </nav>
@@ -284,7 +285,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
           </div>
           <nav className={`flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto ${iconOnly ? "px-2" : "px-3"}`}>
             {links.map((link) => (
-              <NavLink key={link.href} href={link.href} label={link.label} icon={link.icon} iconOnly={iconOnly} />
+              <NavLink key={link.href} href={link.href} label={link.label} icon={link.icon} match={link.match} iconOnly={iconOnly} />
             ))}
             <AgentButton open={agentOpen} onClick={() => setAgentOpen((open) => !open)} iconOnly={iconOnly} />
           </nav>

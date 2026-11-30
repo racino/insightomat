@@ -10,7 +10,7 @@ function model(name, schema) {
     const smtpPass = existing.schema.path("smtp.passEnc");
     const collectorType = existing.schema.path("type");
     const stale =
-      (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale") || !existing.schema.path("attributes"))) ||
+      (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale") || !existing.schema.path("attributes") || !existing.schema.path("source"))) ||
       (name === "Recipient" && (!existing.schema.path("searchTokens") || !existing.schema.path("contactId") || !existing.schema.path("reminderCount"))) ||
       (name === "Contact" && !existing.schema.path("searchTokens")) ||
       (name === "AttributeKey" && !existing.schema.path("key")) ||
@@ -196,11 +196,13 @@ const responseSchema = new Schema(
     durationMs: { type: Number, default: 0 },
     locale: { type: String, default: "" },
     status: { type: String, default: "completed" },
+    source: { type: String, default: "" },
   },
   { timestamps: true }
 );
 responseSchema.index({ surveyId: 1, completedAt: -1 });
 responseSchema.index({ collectorId: 1 });
+responseSchema.index({ surveyId: 1, source: 1 });
 
 const apiKeySchema = new Schema(
   {
