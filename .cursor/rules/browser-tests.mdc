@@ -1,0 +1,24 @@
+---
+description: Testy przeglądarkowe trzymaj lokalnie i składaj z gotowych kroków
+alwaysApply: true
+---
+
+# Testy przeglądarkowe
+
+Scenariusze i kroki wspólne leżą w `.local/browser/`. Przed nowym przebiegiem przeczytaj ten folder. Uruchom istniejący plik przez Playwright (`browser_run_code_unsafe`, argument `filename` względem katalogu projektu) albo dopisz brakujący krok. Logowania i nawigacji, które już są w pliku, nie pisz od nowa.
+
+- `helpers/` — kroki wielokrotnego użytku. `helpers/login.js` eksportuje `ensureLogin(page)`: wczytuje `.local/browser/.auth/state.json`, a formularz `/logowanie` otwiera tylko gdy sesji nie ma. E-mail i hasło bierz ze zmiennych `BROWSER_EMAIL` i `BROWSER_PASSWORD`. Adres z `APP_URL`.
+- `flows/` — cały scenariusz danej funkcji. Gdy funkcja już ma flow, rozszerz ten plik.
+- Flow to funkcja `async (page) => { ... }`. Helper to moduł `module.exports`. Flow ładuje go tak:
+
+```js
+async (page) => {
+  const path = require("path");
+  const { ensureLogin } = require(path.join(process.cwd(), ".local/browser/helpers/login.js"));
+  await ensureLogin(page);
+}
+```
+
+- Drugi raz ten sam krok (wejście w ankietę, zakładka, ustawienia) staje się helperem, nie kopią w kolejnym flow.
+- Selektory bierz z ról i etykiet (`getByRole`, `getByLabel`). Po zmianie UI popraw helper, którego to dotyczy.
+- Haseł, ciasteczek i stanu sesji nie zapisuj w regule ani w pliku flow. Katalog `.local/browser/.auth/` zostaje poza gitem.
