@@ -1,0 +1,12 @@
+{
+  "VsCodeTaskButtons.showCounter": false,
+  "VsCodeTaskButtons.tasks": [
+    {
+      "label": "$(cloud-upload) Env prod",
+      "task": "Wyślij env na produkcję",
+      "tooltip": "Wyślij .env.prod na produkcję i przebuduj aplikację",
+      "color": "warning",
+      "alignment": "left"
+    }
+  ]
+}

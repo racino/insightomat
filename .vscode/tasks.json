@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Wyślij env na produkcję",
+      "type": "shell",
+      "command": "if [ \"${input:confirmPushEnv}\" = tak ]; then bash scripts/push-env.sh; else echo 'Anulowano.'; fi",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": true,
+        "showReuseMessage": false
+      },
+      "runOptions": {
+        "instanceLimit": 1
+      },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "confirmPushEnv",
+      "type": "pickString",
+      "description": "Wysłać .env.prod na produkcję i przebudować aplikację?",
+      "options": ["tak", "nie"],
+      "default": "nie"
+    }
+  ]
+}
