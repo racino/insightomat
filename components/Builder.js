@@ -895,12 +895,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
 
   if (logicOpen) {
     return (
-      <div className="space-y-3">
-        <Button variant="secondary" icon="arrow-left" onClick={() => setLogicOpen(false)}>
-          Wróć do edycji
-        </Button>
-        <LogicOverview survey={liveSurvey} variables={variables} disabled={!canWrite} onChange={setVariables} onOpen={openRule} />
-      </div>
+      <LogicOverview survey={liveSurvey} variables={variables} disabled={!canWrite} onChange={setVariables} onOpen={openRule} onBack={() => setLogicOpen(false)} />
     );
   }
 
