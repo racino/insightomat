@@ -50,8 +50,18 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [tab, setTab] = useState("link");
+  const [advanced, setAdvanced] = useState(() => new Set());
   useServerSync(JSON.stringify(collectors), () => setItems(collectors));
   const visible = items.filter((item) => item.type === tab);
+
+  function toggleAdvanced(id) {
+    setAdvanced((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   function patchLocal(id, patch) {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
@@ -114,7 +124,7 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
         })}
       </nav>
       {tab === "email" && !mailReady ? <Notice tone="info">Poczta nie jest skonfigurowana. Listy i linki działają, a wysyłka pokaże błąd konfiguracji.</Notice> : null}
-      {canWrite ? (
+      {canWrite && tab !== "link" ? (
         <Button icon="plus" disabled={Boolean(busy)} onClick={() => mutate(tab, `/api/surveys/${surveyId}/collectors`, { method: "POST", body: { type: tab } })}>
           Dodaj
         </Button>
@@ -122,6 +132,8 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
       {visible.length ? null : <p className="text-sm text-muted">Brak kolektorów tego typu.</p>}
       {visible.map((collector) => {
         const embed = `<iframe src="${collector.url}" title="Ankieta" style="width:100%;height:640px;border:0"></iframe>`;
+        const linkAdvanced = collector.type === "link";
+        const showSettings = !linkAdvanced || advanced.has(collector.id);
         return (
           <article key={collector.id} className={cardClass}>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -147,40 +159,55 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
                 </Button>
               ) : null}
             </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
-              <TextField label="Nazwa" value={collector.name} disabled={!canWrite} maxLength={80} onChange={(event) => patchLocal(collector.id, { name: event.target.value })} />
-              <label className="block text-sm">
-                <span className="mb-1.5 block font-medium">Stan</span>
-                <select className={fieldClass} disabled={!canWrite} value={collector.status} onChange={(event) => patchLocal(collector.id, { status: event.target.value })}>
-                  <option value="active">Włączone</option>
-                  <option value="closed">Wyłączone</option>
-                </select>
-              </label>
-              {canWrite ? (
-                <TextField label="Hasło dostępu" value={collector.password || ""} maxLength={80} placeholder="Puste oznacza brak hasła" onChange={(event) => patchLocal(collector.id, { password: event.target.value })} />
-              ) : (
-                <p className="text-sm text-muted">{collector.hasPassword ? "Chronione hasłem" : "Bez hasła"}</p>
-              )}
-              <TextField label="Limit odpowiedzi" type="number" min="1" disabled={!canWrite} value={collector.responseLimit} placeholder="Bez limitu" onChange={(event) => patchLocal(collector.id, { responseLimit: event.target.value })} />
-              <TextField label="Zamknij dnia" type="datetime-local" disabled={!canWrite} value={collector.closeAt || ""} onChange={(event) => patchLocal(collector.id, { closeAt: event.target.value })} />
-              {collector.type === "link" ? (
-                <label className="block text-sm md:col-span-2">
-                  <span className="mb-1.5 block font-medium text-ink">Adres</span>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <input
-                      className={fieldClass}
-                      disabled={!canWrite}
-                      maxLength={32}
-                      placeholder="nazwa"
-                      value={collector.subdomain || ""}
-                      onChange={(event) => patchLocal(collector.id, { subdomain: event.target.value.toLowerCase() })}
-                    />
-                    <span className="shrink-0 text-sm text-muted">.insightomat.com</span>
-                  </span>
-                  <span className="mt-1 block text-xs text-muted">Zapis chwilę trwa, bo powstaje certyfikat. Puste pole zdejmuje adres.</span>
+            {linkAdvanced ? (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  aria-expanded={advanced.has(collector.id)}
+                  className={buttonClass("secondary")}
+                  onClick={() => toggleAdvanced(collector.id)}
+                >
+                  <Icon name="chevron-down" className={`h-4 w-4 transition ${advanced.has(collector.id) ? "rotate-180" : ""}`} />
+                  Zaawansowane
+                </button>
+              </div>
+            ) : null}
+            {showSettings ? (
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                <TextField label="Nazwa" value={collector.name} disabled={!canWrite} maxLength={80} onChange={(event) => patchLocal(collector.id, { name: event.target.value })} />
+                <label className="block text-sm">
+                  <span className="mb-1.5 block font-medium">Stan</span>
+                  <select className={fieldClass} disabled={!canWrite} value={collector.status} onChange={(event) => patchLocal(collector.id, { status: event.target.value })}>
+                    <option value="active">Włączone</option>
+                    <option value="closed">Wyłączone</option>
+                  </select>
                 </label>
-              ) : null}
-            </div>
+                {canWrite ? (
+                  <TextField label="Hasło dostępu" value={collector.password || ""} maxLength={80} placeholder="Puste oznacza brak hasła" onChange={(event) => patchLocal(collector.id, { password: event.target.value })} />
+                ) : (
+                  <p className="text-sm text-muted">{collector.hasPassword ? "Chronione hasłem" : "Bez hasła"}</p>
+                )}
+                <TextField label="Limit odpowiedzi" type="number" min="1" disabled={!canWrite} value={collector.responseLimit} placeholder="Bez limitu" onChange={(event) => patchLocal(collector.id, { responseLimit: event.target.value })} />
+                <TextField label="Zamknij dnia" type="datetime-local" disabled={!canWrite} value={collector.closeAt || ""} onChange={(event) => patchLocal(collector.id, { closeAt: event.target.value })} />
+                {collector.type === "link" ? (
+                  <label className="block text-sm md:col-span-2">
+                    <span className="mb-1.5 block font-medium text-ink">Adres</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <input
+                        className={fieldClass}
+                        disabled={!canWrite}
+                        maxLength={32}
+                        placeholder="nazwa"
+                        value={collector.subdomain || ""}
+                        onChange={(event) => patchLocal(collector.id, { subdomain: event.target.value.toLowerCase() })}
+                      />
+                      <span className="shrink-0 text-sm text-muted">.insightomat.com</span>
+                    </span>
+                    <span className="mt-1 block text-xs text-muted">Zapis chwilę trwa, bo powstaje certyfikat. Puste pole zdejmuje adres.</span>
+                  </label>
+                ) : null}
+              </div>
+            ) : null}
             {collector.type !== "email" ? (
               <div className="mt-4 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -301,6 +328,11 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
           </article>
         );
       })}
+      {canWrite && tab === "link" ? (
+        <Button icon="plus" disabled={Boolean(busy)} onClick={() => mutate(tab, `/api/surveys/${surveyId}/collectors`, { method: "POST", body: { type: tab } })}>
+          Dodaj kolejny kolektor
+        </Button>
+      ) : null}
     </div>
   );
 }
