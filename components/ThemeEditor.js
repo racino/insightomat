@@ -104,8 +104,8 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !canWrite) return;
-    if (file.size > 1_000_000) {
-      setMessage("Logo może mieć najwyżej 1 MB");
+    if (file.size > 10_000_000) {
+      setMessage("Logo może mieć najwyżej 10 MB");
       return;
     }
     if (file.type && !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
@@ -208,13 +208,13 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
           <span className="mb-1.5 block font-medium">Logo</span>
           {logoSrc ? <SurveyLogo src={logoSrc} /> : <p className="mb-3 text-xs text-muted">Brak logo. Wgraj plik albo podaj adres.</p>}
           <div className="flex flex-wrap gap-2">
-            <label className={buttonClass("secondary", canWrite ? "cursor-pointer" : "pointer-events-none opacity-50")}>
+            <label className={buttonClass("secondary", `relative ${canWrite ? "cursor-pointer" : "pointer-events-none opacity-50"}`)}>
               <Icon name="upload" />
               Dodaj logo
               <input
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                className="sr-only"
+                accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
+                className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
                 disabled={!canWrite}
                 onChange={onLogoFile}
               />
@@ -225,7 +225,7 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
               </Button>
             ) : null}
           </div>
-          <p className="mt-2 text-xs text-muted">PNG, JPEG, WebP lub GIF, do 1 MB. Wgrany plik ma pierwszeństwo przed adresem.</p>
+          <p className="mt-2 text-xs text-muted">PNG, JPEG, WebP lub GIF, do 10 MB. Wgrany plik ma pierwszeństwo przed adresem.</p>
         </div>
         <label className="block text-sm">
           <span className="mb-1.5 block font-medium">Adres logo</span>

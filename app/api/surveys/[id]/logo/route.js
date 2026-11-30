@@ -47,7 +47,7 @@ export async function POST(request, { params }) {
   }
   const file = form.get("file");
   if (!file || typeof file.arrayBuffer !== "function") return fail("Wybierz plik logo");
-  if (file.size > MAX_LOGO_BYTES) return fail("Logo może mieć najwyżej 1 MB");
+  if (file.size > MAX_LOGO_BYTES) return fail(`Logo może mieć najwyżej ${MAX_LOGO_BYTES / 1_000_000} MB`);
   const bytes = Buffer.from(await file.arrayBuffer());
   const contentType = imageType(bytes);
   if (!contentType) return fail("Dozwolone formaty: PNG, JPEG, WebP i GIF");
