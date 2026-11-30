@@ -3,6 +3,7 @@ import { PageIntro } from "@/components/brand";
 import { DummyDataSettings } from "@/components/DummyDataSettings";
 import { SettingsTabs } from "@/components/SettingsTabs";
 import { getSession } from "@/lib/auth";
+import { DUMMY_MAX_COUNT } from "@/lib/dummy";
 import { COLLECTOR_LABELS } from "@/lib/labels";
 import { teamSurveys } from "@/lib/repo";
 import { Collector, SurveyResponse } from "@/models";
@@ -35,6 +36,7 @@ export default async function DummyDataPage({ searchParams }) {
         surveys={list.items.map((survey) => ({ id: survey.id, title: survey.title }))}
         surveyId={surveyId}
         dummyCount={dummyCount}
+        maxCount={DUMMY_MAX_COUNT}
         collectors={collectors.map((collector) => ({
           id: String(collector._id),
           name: collector.name || "Zbieranie",
