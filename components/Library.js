@@ -96,7 +96,7 @@ function Dialog({ title, text, onClose, wide = false, children }) {
   );
 }
 
-export function Library({ library, aiEnabled }) {
+export function Library({ library, aiEnabled, startSurvey = false }) {
   const router = useRouter();
   const folderId = library.folder?.id || "";
   const [filter, setFilter] = useState("all");
@@ -109,6 +109,9 @@ export function Library({ library, aiEnabled }) {
   const [shareId, setShareId] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [composer, setComposer] = useState("");
+  useEffect(() => {
+    if (startSurvey) setComposer("survey");
+  }, [startSurvey]);
   const [over, setOver] = useState("");
   const drag = useRef(null);
   useEffect(() => {
