@@ -140,7 +140,7 @@ export function SurveyTabs({ id, count, publicUrl = "" }) {
     { href: `/ankiety/${id}`, label: "Pytania", icon: "pencil", exact: true },
     { href: `/ankiety/${id}/wyglad`, label: "Wygląd", icon: "palette" },
     { href: `/ankiety/${id}/zbieranie`, label: "Zbieranie", icon: "inbox" },
-    { href: `/ankiety/${id}/wyniki`, label: "Wyniki", icon: "chart", count },
+    { href: `/ankiety/${id}/wyniki`, label: "Analiza", icon: "chart", count },
   ];
   const more = [
     { href: `/ankiety/${id}/jezyki`, label: "Języki", icon: "languages" },
