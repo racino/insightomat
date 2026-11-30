@@ -162,6 +162,68 @@ function recordingSettingsOf(question) {
   };
 }
 
+function probeSettingsOf(question) {
+  const settings = question.settings || {};
+  return {
+    maxFollowups: clampFollowups(settings.maxFollowups),
+    prompt: settings.prompt ?? DEFAULT_PROBE_PROMPT,
+    topicsEnabled: Boolean(settings.topicsEnabled),
+    topics: Array.isArray(settings.topics) ? settings.topics : [],
+  };
+}
+
+function TopicFields({ topicsEnabled, topics, disabled, onChange }) {
+  const list = Array.isArray(topics) ? topics : [];
+  return (
+    <>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5" disabled={disabled} checked={Boolean(topicsEnabled)} onChange={(event) => onChange({ topicsEnabled: event.target.checked })} />
+        <span>Szukaj tematów</span>
+      </label>
+      {topicsEnabled ? (
+        <div className="space-y-2">
+          {list.map((topic) => (
+            <div key={topic.id} className="space-y-2 rounded-xl bg-paper p-3">
+              <input
+                className={fieldClass}
+                disabled={disabled}
+                maxLength={80}
+                placeholder="Obsługa klienta"
+                value={topic.name}
+                onChange={(event) => onChange({ topics: list.map((item) => (item.id === topic.id ? { ...item, name: event.target.value } : item)) })}
+              />
+              <textarea
+                className={fieldClass}
+                rows={2}
+                disabled={disabled}
+                maxLength={400}
+                placeholder="Jak klient ocenia kontakt z pracownikiem"
+                value={topic.description || ""}
+                onChange={(event) => onChange({ topics: list.map((item) => (item.id === topic.id ? { ...item, description: event.target.value } : item)) })}
+              />
+              {disabled ? null : (
+                <Button variant="danger" icon="trash" onClick={() => onChange({ topics: list.filter((item) => item.id !== topic.id) })}>
+                  Usuń temat
+                </Button>
+              )}
+            </div>
+          ))}
+          {disabled || list.length >= 8 ? null : (
+            <Button
+              variant="ghost"
+              icon="plus"
+              onClick={() => onChange({ topics: [...list, { id: crypto.randomUUID(), name: "", description: "" }] })}
+            >
+              Dodaj temat
+            </Button>
+          )}
+          <p className="text-xs text-muted">Na wynikach pojawi się wykres sentymentu, na przykład obsługa klienta: 0,9.</p>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function RecordingSettings({ question, disabled, onChange }) {
   const settings = recordingSettingsOf(question);
   function patch(next) {
@@ -190,50 +252,7 @@ function RecordingSettings({ question, disabled, onChange }) {
         <input type="checkbox" className="mt-0.5" disabled={disabled} checked={settings.summary} onChange={(event) => patch({ summary: event.target.checked })} />
         <span>Podsumowanie AI</span>
       </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5" disabled={disabled} checked={settings.topicsEnabled} onChange={(event) => patch({ topicsEnabled: event.target.checked })} />
-        <span>Szukaj tematów</span>
-      </label>
-      {settings.topicsEnabled ? (
-        <div className="space-y-2">
-          {settings.topics.map((topic) => (
-            <div key={topic.id} className="space-y-2 rounded-xl bg-paper p-3">
-              <input
-                className={fieldClass}
-                disabled={disabled}
-                maxLength={80}
-                placeholder="Obsługa klienta"
-                value={topic.name}
-                onChange={(event) => patch({ topics: settings.topics.map((item) => (item.id === topic.id ? { ...item, name: event.target.value } : item)) })}
-              />
-              <textarea
-                className={fieldClass}
-                rows={2}
-                disabled={disabled}
-                maxLength={400}
-                placeholder="Jak klient ocenia kontakt z pracownikiem"
-                value={topic.description || ""}
-                onChange={(event) => patch({ topics: settings.topics.map((item) => (item.id === topic.id ? { ...item, description: event.target.value } : item)) })}
-              />
-              {disabled ? null : (
-                <Button variant="danger" icon="trash" onClick={() => patch({ topics: settings.topics.filter((item) => item.id !== topic.id) })}>
-                  Usuń temat
-                </Button>
-              )}
-            </div>
-          ))}
-          {disabled || settings.topics.length >= 8 ? null : (
-            <Button
-              variant="ghost"
-              icon="plus"
-              onClick={() => patch({ topics: [...settings.topics, { id: crypto.randomUUID(), name: "", description: "" }] })}
-            >
-              Dodaj temat
-            </Button>
-          )}
-          <p className="text-xs text-muted">Na wynikach pojawi się wykres sentymentu, na przykład obsługa klienta: 0,9.</p>
-        </div>
-      ) : null}
+      <TopicFields topicsEnabled={settings.topicsEnabled} topics={settings.topics} disabled={disabled} onChange={patch} />
     </div>
   );
 }
@@ -1104,7 +1123,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                     onChange={(event) =>
                       updateQuestion(question.id, {
                         settings: {
-                          prompt: question.settings?.prompt || DEFAULT_PROBE_PROMPT,
+                          ...probeSettingsOf(question),
                           maxFollowups: clampFollowups(event.target.value),
                         },
                       })
@@ -1122,7 +1141,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                     onChange={(event) =>
                       updateQuestion(question.id, {
                         settings: {
-                          maxFollowups: clampFollowups(question.settings?.maxFollowups),
+                          ...probeSettingsOf(question),
                           prompt: event.target.value,
                         },
                       })
@@ -1136,7 +1155,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                     onClick={() =>
                       updateQuestion(question.id, {
                         settings: {
-                          maxFollowups: clampFollowups(question.settings?.maxFollowups),
+                          ...probeSettingsOf(question),
                           prompt: DEFAULT_PROBE_PROMPT,
                         },
                       })
@@ -1146,6 +1165,12 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                   </Button>
                 ) : null}
                 <p className="text-xs text-muted">Model dopyta tylko wtedy, gdy odpowiedź jest zbyt krótka albo ogólnikowa. Pusty prompt wraca do domyślnego.</p>
+                <TopicFields
+                  topicsEnabled={Boolean(question.settings?.topicsEnabled)}
+                  topics={question.settings?.topics}
+                  disabled={!canWrite}
+                  onChange={(next) => updateQuestion(question.id, { settings: { ...probeSettingsOf(question), ...next } })}
+                />
               </div>
             ) : null}
             {question.type === "audio" || question.type === "video" ? (

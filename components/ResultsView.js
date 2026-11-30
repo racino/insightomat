@@ -46,7 +46,7 @@ function FileLinks({ surveyId, files }) {
 }
 
 function ProbeThread({ probe }) {
-  if (!probe?.turns?.length && !probe?.summary) return <span>—</span>;
+  if (!probe?.turns?.length && !probe?.summary && !probe?.topics?.length && !probe?.status) return <span>—</span>;
   return (
     <div className="space-y-2">
       {(probe.turns || []).map((turn, index) => (
@@ -61,6 +61,9 @@ function ProbeThread({ probe }) {
           <p className="mt-1 whitespace-pre-wrap">{probe.summary}</p>
         </div>
       ) : null}
+      {probe.status === "pending" ? <p className="text-xs text-muted">Analiza w toku.</p> : null}
+      {probe.status === "failed" ? <p className="text-xs text-muted">Nie udało się przeanalizować odpowiedzi.</p> : null}
+      {probe.topics?.length ? <p className="text-sm">{probe.topics.map((topic) => `${topic.name}: ${formatSentiment(topic.score)}`).join(" · ")}</p> : null}
     </div>
   );
 }
