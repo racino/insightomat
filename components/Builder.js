@@ -11,7 +11,8 @@ import { SurveyRunner } from "@/components/SurveyRunner";
 import { WhyPanel } from "@/components/WhyPanel";
 import { Icon } from "@/components/icons";
 import { TokenField, TokenInput } from "@/components/VariableInsert";
-import { api, Button } from "@/components/ui";
+import { TopicEditor } from "@/components/TopicEditor";
+import { api, Button, Notice } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { BRANCH_LABEL_PARTS, branchLabel, labelPartsOf } from "@/lib/branchList";
 import { CHOICE_TYPES, typeLabel } from "@/lib/labels";
@@ -158,6 +159,7 @@ function recordingSettingsOf(question) {
     transcript: settings.transcript !== false,
     summary: Boolean(settings.summary),
     topicsEnabled: Boolean(settings.topicsEnabled),
+    topicListId: String(settings.topicListId || ""),
     topics: Array.isArray(settings.topics) ? settings.topics : [],
   };
 }
@@ -168,12 +170,38 @@ function probeSettingsOf(question) {
     maxFollowups: clampFollowups(settings.maxFollowups),
     prompt: settings.prompt ?? DEFAULT_PROBE_PROMPT,
     topicsEnabled: Boolean(settings.topicsEnabled),
+    topicListId: String(settings.topicListId || ""),
     topics: Array.isArray(settings.topics) ? settings.topics : [],
   };
 }
 
-function TopicFields({ topicsEnabled, topics, disabled, onChange }) {
-  const list = Array.isArray(topics) ? topics : [];
+function suggestedListName(question) {
+  const title = String(question?.title || "").trim();
+  if (!title || title === "Pytanie" || title === "Nowe pytanie") return "Lista tematów";
+  return title.slice(0, 80);
+}
+
+function TopicFields({ question, topicsEnabled, topics, topicListId, lists, disabled, onChange, onCreated }) {
+  const [name, setName] = useState(suggestedListName(question));
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const linked = (lists || []).find((item) => item.id === topicListId) || null;
+  const missing = Boolean(topicListId) && !linked;
+  const showPicker = (lists || []).length > 0 || Boolean(topicListId);
+  const named = (topics || []).some((topic) => String(topic.name || "").trim());
+  async function saveList() {
+    setPending(true);
+    setError("");
+    try {
+      const data = await api("/api/settings/topic-lists", { method: "POST", body: { name, topics } });
+      onChange({ topicListId: data.list.id, topics: [] });
+      onCreated(data.list);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPending(false);
+    }
+  }
   return (
     <>
       <label className="flex items-start gap-2 text-sm">
@@ -181,50 +209,60 @@ function TopicFields({ topicsEnabled, topics, disabled, onChange }) {
         <span>Szukaj tematów</span>
       </label>
       {topicsEnabled ? (
-        <div className="space-y-2">
-          {list.map((topic) => (
-            <div key={topic.id} className="space-y-2 rounded-xl bg-paper p-3">
-              <input
+        <div className="space-y-3">
+          {showPicker ? (
+            <label className="block text-sm">
+              <span className="mb-1.5 block font-medium">Lista tematów</span>
+              <select
                 className={fieldClass}
                 disabled={disabled}
-                maxLength={80}
-                placeholder="Obsługa klienta"
-                value={topic.name}
-                onChange={(event) => onChange({ topics: list.map((item) => (item.id === topic.id ? { ...item, name: event.target.value } : item)) })}
-              />
-              <textarea
-                className={fieldClass}
-                rows={2}
-                disabled={disabled}
-                maxLength={400}
-                placeholder="Jak klient ocenia kontakt z pracownikiem"
-                value={topic.description || ""}
-                onChange={(event) => onChange({ topics: list.map((item) => (item.id === topic.id ? { ...item, description: event.target.value } : item)) })}
-              />
+                value={topicListId || ""}
+                onChange={(event) => onChange({ topicListId: event.target.value, topics: [] })}
+              >
+                <option value="">Nowa lista</option>
+                {(lists || []).map((list) => (
+                  <option key={list.id} value={list.id}>{list.name}</option>
+                ))}
+                {missing ? <option value={topicListId}>Lista została usunięta</option> : null}
+              </select>
+            </label>
+          ) : null}
+          {linked ? (
+            <>
+              <TopicEditor topics={linked.topics} disabled onChange={() => {}} />
+              <p className="text-xs text-muted">
+                Tę listę edytujesz w{" "}
+                <Link href="/ustawienia/tematy" className="font-medium text-accent-dark underline">
+                  ustawieniach zespołu
+                </Link>
+                .
+              </p>
+            </>
+          ) : missing ? (
+            <p className="text-xs text-muted">Ta lista została usunięta. Wybierz inną albo zapisz nową.</p>
+          ) : (
+            <>
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium">Nazwa listy</span>
+                <input className={fieldClass} maxLength={80} disabled={disabled || pending} value={name} onChange={(event) => setName(event.target.value)} />
+              </label>
+              <TopicEditor topics={topics} disabled={disabled || pending} onChange={(next) => onChange({ topics: next })} />
+              <p className="text-xs text-muted">Na wynikach pojawi się wykres sentymentu, na przykład obsługa klienta: 0,9.</p>
               {disabled ? null : (
-                <Button variant="danger" icon="trash" onClick={() => onChange({ topics: list.filter((item) => item.id !== topic.id) })}>
-                  Usuń temat
+                <Button icon="check" disabled={pending || !name.trim() || !named} onClick={saveList}>
+                  {pending ? "Zapisywanie…" : "Zapisz listę"}
                 </Button>
               )}
-            </div>
-          ))}
-          {disabled || list.length >= 8 ? null : (
-            <Button
-              variant="ghost"
-              icon="plus"
-              onClick={() => onChange({ topics: [...list, { id: crypto.randomUUID(), name: "", description: "" }] })}
-            >
-              Dodaj temat
-            </Button>
+              <Notice>{error}</Notice>
+            </>
           )}
-          <p className="text-xs text-muted">Na wynikach pojawi się wykres sentymentu, na przykład obsługa klienta: 0,9.</p>
         </div>
       ) : null}
     </>
   );
 }
 
-function RecordingSettings({ question, disabled, onChange }) {
+function RecordingSettings({ question, lists, disabled, onChange, onCreated }) {
   const settings = recordingSettingsOf(question);
   function patch(next) {
     onChange({ ...settings, ...next });
@@ -252,7 +290,17 @@ function RecordingSettings({ question, disabled, onChange }) {
         <input type="checkbox" className="mt-0.5" disabled={disabled} checked={settings.summary} onChange={(event) => patch({ summary: event.target.checked })} />
         <span>Podsumowanie AI</span>
       </label>
-      <TopicFields topicsEnabled={settings.topicsEnabled} topics={settings.topics} disabled={disabled} onChange={patch} />
+      <TopicFields
+        key={question.id}
+        question={question}
+        topicsEnabled={settings.topicsEnabled}
+        topics={settings.topics}
+        topicListId={settings.topicListId}
+        lists={lists}
+        disabled={disabled}
+        onChange={patch}
+        onCreated={onCreated}
+      />
     </div>
   );
 }
@@ -440,7 +488,7 @@ function editorPages(survey, canWrite) {
   return { pages, inserted: pages[0]?.questions?.[0]?.id !== source[0]?.questions?.[0]?.id };
 }
 
-export function Builder({ survey, canWrite, branches = [], attributeKeys = [] }) {
+export function Builder({ survey, canWrite, branches = [], attributeKeys = [], topicLists: topicListsProp = [] }) {
   const boot = useRef(null);
   if (!boot.current) boot.current = editorPages(survey, canWrite);
   const [pages, setPages] = useState(boot.current.pages);
@@ -454,6 +502,8 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
   const [previewAnswers, setPreviewAnswers] = useState({});
   const [previewVariables, setPreviewVariables] = useState({});
   const [logicOpen, setLogicOpen] = useState(false);
+  const [topicLists, setTopicLists] = useState(topicListsProp);
+  useServerSync(JSON.stringify(topicListsProp), () => setTopicLists(topicListsProp));
   const [saveState, setSaveState] = useState("");
   const [dragId, setDragId] = useState("");
   const [dropAt, setDropAt] = useState(null);
@@ -1166,15 +1216,26 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [] })
                 ) : null}
                 <p className="text-xs text-muted">Model dopyta tylko wtedy, gdy odpowiedź jest zbyt krótka albo ogólnikowa. Pusty prompt wraca do domyślnego.</p>
                 <TopicFields
+                  key={question.id}
+                  question={question}
                   topicsEnabled={Boolean(question.settings?.topicsEnabled)}
                   topics={question.settings?.topics}
+                  topicListId={String(question.settings?.topicListId || "")}
+                  lists={topicLists}
                   disabled={!canWrite}
                   onChange={(next) => updateQuestion(question.id, { settings: { ...probeSettingsOf(question), ...next } })}
+                  onCreated={(list) => setTopicLists((current) => [...current.filter((item) => item.id !== list.id), list].sort((left, right) => left.name.localeCompare(right.name, "pl")))}
                 />
               </div>
             ) : null}
             {question.type === "audio" || question.type === "video" ? (
-              <RecordingSettings question={question} disabled={!canWrite} onChange={(settings) => updateQuestion(question.id, { settings })} />
+              <RecordingSettings
+              question={question}
+              lists={topicLists}
+              disabled={!canWrite}
+              onChange={(settings) => updateQuestion(question.id, { settings })}
+              onCreated={(list) => setTopicLists((current) => [...current.filter((item) => item.id !== list.id), list].sort((left, right) => left.name.localeCompare(right.name, "pl")))}
+            />
             ) : null}
             {question.type === "file" ? (
               <FileSettings key={question.id} question={question} disabled={!canWrite} onChange={(settings) => updateQuestion(question.id, { settings })} />

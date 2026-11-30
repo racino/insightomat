@@ -265,6 +265,17 @@ const attributeKeySchema = new Schema(
 );
 attributeKeySchema.index({ teamId: 1, key: 1 }, { unique: true });
 
+const topicListSchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+    name: { type: String, required: true, trim: true },
+    nameKey: { type: String, required: true },
+    topics: { type: Schema.Types.Mixed, default: [] },
+  },
+  { timestamps: true }
+);
+topicListSchema.index({ teamId: 1, nameKey: 1 }, { unique: true });
+
 export const User = model("User", userSchema);
 export const Team = model("Team", teamSchema);
 export const Membership = model("Membership", membershipSchema);
@@ -280,3 +291,4 @@ export const UsageDay = model("UsageDay", usageDaySchema);
 export const BranchImport = model("BranchImport", branchImportSchema);
 export const Contact = model("Contact", contactSchema);
 export const AttributeKey = model("AttributeKey", attributeKeySchema);
+export const TopicList = model("TopicList", topicListSchema);

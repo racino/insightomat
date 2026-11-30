@@ -8,6 +8,7 @@ export function SettingsTabs() {
   const tabs = [
     { href: "/ustawienia", label: "Poczta i klucze", exact: true },
     { href: "/ustawienia/oddzialy", label: "Oddziały firmy" },
+    { href: "/ustawienia/tematy", label: "Tematy AI" },
     { href: "/ustawienia/zuzycie", label: "Zużycie" },
     { href: "/ustawienia/wersjonowanie", label: "Wersjonowanie" },
   ];

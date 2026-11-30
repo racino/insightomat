@@ -1,0 +1,43 @@
+"use client";
+
+import { Button } from "@/components/ui";
+import { fieldClass } from "@/lib/styles";
+
+export function TopicEditor({ topics, disabled, onChange }) {
+  const list = Array.isArray(topics) ? topics : [];
+  return (
+    <div className="space-y-2">
+      {list.map((topic) => (
+        <div key={topic.id} className="space-y-2 rounded-xl bg-paper p-3">
+          <input
+            className={fieldClass}
+            disabled={disabled}
+            maxLength={80}
+            placeholder="Obsługa klienta"
+            value={topic.name}
+            onChange={(event) => onChange(list.map((item) => (item.id === topic.id ? { ...item, name: event.target.value } : item)))}
+          />
+          <textarea
+            className={fieldClass}
+            rows={2}
+            disabled={disabled}
+            maxLength={400}
+            placeholder="Jak klient ocenia kontakt z pracownikiem"
+            value={topic.description || ""}
+            onChange={(event) => onChange(list.map((item) => (item.id === topic.id ? { ...item, description: event.target.value } : item)))}
+          />
+          {disabled ? null : (
+            <Button variant="danger" icon="trash" onClick={() => onChange(list.filter((item) => item.id !== topic.id))}>
+              Usuń temat
+            </Button>
+          )}
+        </div>
+      ))}
+      {disabled || list.length >= 8 ? null : (
+        <Button variant="ghost" icon="plus" onClick={() => onChange([...list, { id: crypto.randomUUID(), name: "", description: "" }])}>
+          Dodaj temat
+        </Button>
+      )}
+    </div>
+  );
+}
