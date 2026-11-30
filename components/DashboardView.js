@@ -120,7 +120,7 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
       <PageIntro title={dashboard.name} text={description || "Dashboard zespołu"}>
         <Link className={linkButton("secondary")} href="/ankiety">
           <Icon name="arrow-left" />
-          Biblioteka
+          Pulpit
         </Link>
         {canWrite && !showBuilder ? (
           <Link className={linkButton()} href={`/dashboardy/${dashboard.id}?widget=nowy`}>

@@ -39,8 +39,7 @@ function readLayout() {
 }
 
 const links = [
-  { href: "/", label: "Pulpit", icon: "home" },
-  { href: "/ankiety", label: "Biblioteka", icon: "folder" },
+  { href: "/ankiety", label: "Pulpit", icon: "home" },
   { href: "/zespol", label: "Zespół", icon: "team" },
   { href: "/ustawienia/zuzycie", label: "Ustawienia", icon: "settings", match: "/ustawienia" },
 ];

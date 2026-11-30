@@ -257,7 +257,7 @@ export function Library({ library, aiEnabled }) {
           );
         })}
       </nav>
-      <PageIntro title={current?.name || "Biblioteka"} text={library.folder ? "Ankiety i dashboardy w tym folderze dziedziczą jego dostęp." : "Na wierzchu każda rzecz ma własne udziały."}>
+      <PageIntro title={current?.name || "Pulpit"} text={library.folder ? "Ankiety i dashboardy w tym folderze dziedziczą jego dostęp." : "Na wierzchu każda rzecz ma własne udziały."}>
         {library.canEdit ? (
           <>
             <Button icon="plus" onClick={() => { setError(""); setComposer("survey"); }}>Nowa ankieta</Button>

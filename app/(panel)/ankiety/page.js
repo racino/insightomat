@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { aiEnabled } from "@/lib/config";
 import { listLibrary } from "@/lib/library";
 
-export const metadata = { title: "Biblioteka" };
+export const metadata = { title: "Pulpit" };
 
 export default async function SurveysPage({ searchParams }) {
   const ctx = await getSession();
