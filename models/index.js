@@ -10,7 +10,8 @@ function model(name, schema) {
     const smtpPass = existing.schema.path("smtp.passEnc");
     const collectorType = existing.schema.path("type");
     const stale =
-      (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale") || !existing.schema.path("attributes") || !existing.schema.path("source"))) ||
+      (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale") || !existing.schema.path("attributes") || !existing.schema.path("source") || !existing.schema.indexes().some((item) => item[0]?.teamId === 1 && item[0]?.completedAt === -1))) ||
+      (name === "Dashboard" && !existing.schema.path("widgets")) ||
       (name === "Recipient" && (!existing.schema.path("searchTokens") || !existing.schema.path("contactId") || !existing.schema.path("reminderCount"))) ||
       (name === "Contact" && !existing.schema.path("searchTokens")) ||
       (name === "AttributeKey" && !existing.schema.path("key")) ||
@@ -202,6 +203,7 @@ const responseSchema = new Schema(
   { timestamps: true }
 );
 responseSchema.index({ surveyId: 1, completedAt: -1 });
+responseSchema.index({ teamId: 1, completedAt: -1 });
 responseSchema.index({ collectorId: 1 });
 responseSchema.index({ surveyId: 1, source: 1 });
 
@@ -295,6 +297,19 @@ const resultFilterSchema = new Schema(
 );
 resultFilterSchema.index({ teamId: 1, surveyId: 1, nameKey: 1 }, { unique: true });
 
+const dashboardSchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true, index: true },
+    name: { type: String, required: true, trim: true },
+    description: { type: String, default: "" },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User" },
+    range: { type: Schema.Types.Mixed, default: () => ({ preset: "30d", from: "", to: "" }) },
+    widgets: { type: Schema.Types.Mixed, default: [] },
+  },
+  { timestamps: true }
+);
+dashboardSchema.index({ teamId: 1, updatedAt: -1 });
+
 export const User = model("User", userSchema);
 export const Team = model("Team", teamSchema);
 export const Membership = model("Membership", membershipSchema);
@@ -312,3 +327,4 @@ export const Contact = model("Contact", contactSchema);
 export const AttributeKey = model("AttributeKey", attributeKeySchema);
 export const TopicList = model("TopicList", topicListSchema);
 export const ResultFilter = model("ResultFilter", resultFilterSchema);
+export const Dashboard = model("Dashboard", dashboardSchema);

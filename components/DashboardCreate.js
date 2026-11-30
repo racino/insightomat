@@ -1,0 +1,37 @@
+"use client";
+
+import { useState } from "react";
+import { Button, Notice, TextField, api } from "@/components/ui";
+
+export function DashboardCreate() {
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function create(event) {
+    event.preventDefault();
+    const title = name.trim();
+    if (!title || pending) return;
+    setPending(true);
+    setError("");
+    try {
+      const data = await api("/api/dashboards", { method: "POST", body: { name: title } });
+      window.location.href = `/dashboardy/${data.dashboard.id}`;
+    } catch (err) {
+      setError(err.message);
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="space-y-3" onSubmit={create}>
+      {error ? <Notice>{error}</Notice> : null}
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-64 flex-1">
+          <TextField label="Nazwa" value={name} onChange={(event) => setName(event.target.value)} placeholder="Np. Placówki i sentyment" />
+        </div>
+        <Button icon="plus" type="submit" disabled={pending || !name.trim()}>{pending ? "Tworzenie…" : "Nowy dashboard"}</Button>
+      </div>
+    </form>
+  );
+}

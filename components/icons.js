@@ -262,6 +262,54 @@ const icons = {
       <path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" />
     </>
   ),
+  dashboard: (
+    <>
+      <rect x="3" y="3" width="8" height="8" rx="1.5" />
+      <rect x="13" y="3" width="8" height="5" rx="1.5" />
+      <rect x="13" y="10" width="8" height="11" rx="1.5" />
+      <rect x="3" y="13" width="8" height="8" rx="1.5" />
+    </>
+  ),
+  trend: (
+    <>
+      <path d="M3 17l6-6 4 3 8-8" />
+      <path d="M15 6h6v6" />
+    </>
+  ),
+  area: (
+    <>
+      <path d="M3 17l5-5 4 3 8-8v13H3Z" />
+    </>
+  ),
+  donut: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  table: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 10h18M3 15h18M9 10v10" />
+    </>
+  ),
+  stack: (
+    <>
+      <path d="M4 19V10" />
+      <path d="M4 10h4v9" />
+      <path d="M10 19V7" />
+      <path d="M10 7h4v12" />
+      <path d="M16 19V4" />
+      <path d="M16 4h4v15" />
+      <path d="M3 19h18" />
+    </>
+  ),
+  gauge: (
+    <>
+      <path d="M5 16a7 7 0 0 1 14 0" />
+      <path d="M12 16 16 12" />
+    </>
+  ),
 };
 
 export function Icon({ name, className = "h-4 w-4" }) {

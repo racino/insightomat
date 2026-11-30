@@ -42,6 +42,7 @@ function readLayout() {
 const links = [
   { href: "/", label: "Pulpit", icon: "home" },
   { href: "/ankiety", label: "Ankiety", icon: "surveys" },
+  { href: "/dashboardy", label: "Dashboardy", icon: "dashboard" },
   { href: "/zespol", label: "Zespół", icon: "team" },
   { href: "/ustawienia/zuzycie", label: "Ustawienia", icon: "settings", match: "/ustawienia" },
 ];
