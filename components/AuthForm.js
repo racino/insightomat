@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, Button, Notice, TextField } from "@/components/ui";
 
-export function AuthForm({ mode, nextPath = "/", inviteToken = "", email = "" }) {
+export function AuthForm({ mode, nextPath = "/", inviteToken = "", email = "", teamName = "" }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const login = mode === "login";
+  const joining = Boolean(inviteToken);
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -28,8 +29,7 @@ export function AuthForm({ mode, nextPath = "/", inviteToken = "", email = "" })
               name: form.get("name"),
               email: form.get("email"),
               password,
-              teamName: form.get("teamName"),
-              inviteToken,
+              ...(joining ? { inviteToken } : { teamName: form.get("teamName") }),
             },
       });
       const target = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/";
@@ -48,7 +48,11 @@ export function AuthForm({ mode, nextPath = "/", inviteToken = "", email = "" })
       {login ? null : (
         <>
           <TextField label="Powtórz hasło" name="repeat" type="password" required minLength={8} autoComplete="new-password" />
-          <TextField label="Nazwa zespołu" name="teamName" maxLength={80} placeholder="Na przykład Zespół badań" />
+          {joining ? (
+            teamName ? <p className="text-sm text-muted">Dołączysz do zespołu {teamName}.</p> : null
+          ) : (
+            <TextField label="Nazwa zespołu" name="teamName" maxLength={80} placeholder="Na przykład Zespół badań" />
+          )}
         </>
       )}
       <Notice>{error}</Notice>
