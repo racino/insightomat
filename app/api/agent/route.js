@@ -1,4 +1,5 @@
 import { runAgent } from "@/lib/account/agent";
+import { ACCOUNT_TOKEN_LIMIT_MESSAGE } from "@/lib/usage";
 import { guard } from "@/lib/auth";
 import { aiEnabled } from "@/lib/config";
 import { fail, readJson } from "@/lib/http";
@@ -17,6 +18,7 @@ function historyOf(input) {
 function publicError(error) {
   const message = error?.message || "";
   if (
+    message === ACCOUNT_TOKEN_LIMIT_MESSAGE ||
     message.startsWith("AI ") ||
     message.startsWith("Nie udało") ||
     message.startsWith("Brak") ||

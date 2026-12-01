@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { AgentPanel } from "@/components/AgentPanel";
 import { Logo } from "@/components/brand";
 import { Icon } from "@/components/icons";
-import { api, Button } from "@/components/ui";
+import { api, Button, Notice } from "@/components/ui";
 import { roleLabel } from "@/lib/labels";
 
 const LAYOUT_KEY = "ankiety-layout";
@@ -118,7 +118,7 @@ function ResizeHandle({ label, value, min, max, className = "", onChange }) {
   );
 }
 
-export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
+export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage = "", children }) {
   const [agentOpen, setAgentOpen] = useState(false);
   const [sidebar, setSidebar] = useState(SIDEBAR_DEFAULT);
   const [agent, setAgent] = useState(AGENT_DEFAULT);
@@ -362,7 +362,10 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, children }) {
           />
         ) : null}
         <main className="min-h-0 w-full flex-1 overflow-auto">
-          <div className="px-4 py-6 md:px-8 md:py-8">{children}</div>
+          <div className="px-4 py-6 md:px-8 md:py-8">
+            {tokenLimitMessage ? <div className="mb-4"><Notice tone="error">{tokenLimitMessage}</Notice></div> : null}
+            {children}
+          </div>
         </main>
       </div>
     </div>

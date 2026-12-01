@@ -3,6 +3,7 @@ import { AuthFrame } from "@/components/brand";
 import { Shell } from "@/components/Shell";
 import { getSession } from "@/lib/auth";
 import { aiEnabled } from "@/lib/config";
+import { ACCOUNT_TOKEN_LIMIT_MESSAGE, tokenQuota } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +24,15 @@ export default async function PanelLayout({ children }) {
     );
   }
   if (!ctx) redirect("/logowanie");
+  const quota = await tokenQuota(ctx.teamId);
   return (
-    <Shell user={ctx.user} teams={ctx.teams} activeTeamId={ctx.teamId} aiEnabled={aiEnabled()}>
+    <Shell
+      user={ctx.user}
+      teams={ctx.teams}
+      activeTeamId={ctx.teamId}
+      aiEnabled={aiEnabled()}
+      tokenLimitMessage={quota.reached ? ACCOUNT_TOKEN_LIMIT_MESSAGE : ""}
+    >
       {children}
     </Shell>
   );

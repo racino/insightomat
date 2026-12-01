@@ -63,6 +63,7 @@ export function BranchesPanel({ canManage, directory }) {
       const csv = await file.text();
       const data = await api("/api/settings/branches/preview", { method: "POST", body: { csv, filename: file.name } });
       setPreview({ ...data, csv });
+      if (data.message) setError(data.message);
     } catch (err) {
       setError(err.message);
     } finally {
