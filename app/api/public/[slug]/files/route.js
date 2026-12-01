@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { preparePublicFile } from "@/lib/access";
 import { FILE_MAX_MB } from "@/lib/files";
 import { fail, ok } from "@/lib/http";
+import { inviteCookieName } from "@/lib/inviteGate";
 import { unlockCookieName } from "@/lib/unlock";
 
 const ABSOLUTE_MAX_BYTES = FILE_MAX_MB * 1024 * 1024;
@@ -23,6 +24,7 @@ export async function POST(request, { params }) {
       slug,
       recipientToken: String(form.get("recipientToken") || ""),
       unlockToken: jar.get(unlockCookieName(slug))?.value || "",
+      inviteSession: jar.get(inviteCookieName(slug))?.value || "",
       questionId: form.get("questionId"),
       name: file.name,
       contentType: file.type,

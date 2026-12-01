@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CountPill } from "@/components/brand";
-import { MailingEditor } from "@/components/MailingEditor";
-import { RecipientList } from "@/components/RecipientList";
+import { CampaignPanel } from "@/components/CampaignPanel";
 import { Icon } from "@/components/icons";
 import { api, Button, CopyButton, Notice, SelectField, TextArea, TextField } from "@/components/ui";
 import { COLLECTOR_LABELS } from "@/lib/labels";
@@ -43,13 +42,16 @@ function settingsOf(collector) {
   return body;
 }
 
-export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady, attributeKeys = [], accountEmail = "" }) {
+export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady, attributeKeys = [], accountEmail = "", pages = [], theme = null, captchaReady = false, initialCampaign = "", initialView = "" }) {
   const router = useRouter();
   const [items, setItems] = useState(collectors);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  const [tab, setTab] = useState("link");
+  const [tab, setTab] = useState(initialCampaign ? "email" : "link");
+  useEffect(() => {
+    if (initialCampaign) setTab("email");
+  }, [initialCampaign]);
   const [advanced, setAdvanced] = useState(() => new Set());
   useServerSync(JSON.stringify(collectors), () => setItems(collectors));
   const visible = items.filter((item) => item.type === tab);
@@ -123,14 +125,29 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
           );
         })}
       </nav>
-      {tab === "email" && !mailReady ? <Notice tone="info">Poczta nie jest skonfigurowana. Listy i linki działają, a wysyłka pokaże błąd konfiguracji.</Notice> : null}
-      {canWrite && tab !== "link" ? (
+      {tab === "email" ? (
+        <CampaignPanel
+          surveyId={surveyId}
+          surveyTitle={surveyTitle}
+          collectors={items.filter((item) => item.type === "email")}
+          canWrite={canWrite}
+          mailReady={mailReady}
+          attributeKeys={attributeKeys}
+          accountEmail={accountEmail}
+          pages={pages}
+          theme={theme}
+          captchaReady={captchaReady}
+          initialCampaign={initialCampaign}
+          initialView={initialView}
+        />
+      ) : null}
+      {canWrite && tab !== "link" && tab !== "email" ? (
         <Button icon="plus" disabled={Boolean(busy)} onClick={() => mutate(tab, `/api/surveys/${surveyId}/collectors`, { method: "POST", body: { type: tab } })}>
           Dodaj
         </Button>
       ) : null}
-      {visible.length ? null : <p className="text-sm text-muted">Brak kolektorów tego typu.</p>}
-      {visible.map((collector) => {
+      {tab === "email" || visible.length ? null : <p className="text-sm text-muted">Brak kolektorów tego typu.</p>}
+      {(tab === "email" ? [] : visible).map((collector) => {
         const embed = `<iframe src="${collector.url}" title="Ankieta" style="width:100%;height:640px;border:0"></iframe>`;
         const linkAdvanced = collector.type === "link";
         const settingsFields = (
@@ -315,12 +332,6 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
                     <Button variant="secondary" icon="eye" onClick={() => previewWidget(collector)}>Wypróbuj</Button>
                   </div>
                 </div>
-              </div>
-            ) : null}
-            {collector.type === "email" ? (
-              <div className="mt-4 space-y-3">
-                <MailingEditor surveyId={surveyId} surveyTitle={surveyTitle} collector={collector} canWrite={canWrite} attributeKeys={attributeKeys} />
-                <RecipientList surveyId={surveyId} collectorId={collector.id} attributeKeys={attributeKeys} canWrite={canWrite} accountEmail={accountEmail} onChanged={() => router.refresh()} />
               </div>
             ) : null}
             {linkAdvanced ? (

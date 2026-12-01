@@ -32,10 +32,11 @@ function surveyForPage(survey, pageId, answers, variables) {
   return { survey: sliced, viewed: surveyView(sliced, answers, variables) };
 }
 
-export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [], onAnswers, variableValues = {}, pipeCatalog = null, startPageId = "" }) {
+export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = "", recipientToken = "", queryParams = {}, embedded = false, initialLocale = "", branches = [], onAnswers, variableValues = {}, pipeCatalog = null, startPageId = "", attributes = {}, captchaSiteKey = "", initialAnswers = null, initialPageId = "" }) {
   const [locale, setLocale] = useState(initialLocale || survey.i18n?.source || "pl");
-  const [stack, setStack] = useState(() => [{ pageId: openingPageId(survey.pages || [], startPageId), startQuestionId: null }]);
-  const [answers, setAnswers] = useState({});
+  const [stack, setStack] = useState(() => [{ pageId: openingPageId(survey.pages || [], initialPageId || startPageId), startQuestionId: null }]);
+  const [answers, setAnswers] = useState(() => (initialAnswers && typeof initialAnswers === "object" && !Array.isArray(initialAnswers) ? initialAnswers : {}));
+  const [captchaPassed, setCaptchaPassed] = useState(!captchaSiteKey);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
@@ -48,6 +49,11 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
   const [endId, setEndId] = useState("complete");
   const startedAt = useRef(new Date().toISOString());
   const reportedAnswers = useRef("");
+  const startedPing = useRef(false);
+  const captchaBox = useRef(null);
+  const draftTimer = useRef(null);
+  const startPromise = useRef(null);
+  const draftPayload = useRef(null);
   const mediaBusy = useRef(new Set());
   const localized = useMemo(() => localizedSurvey(survey, locale), [survey, locale]);
   const view = useMemo(() => attachBranchOptions(localized.survey, branches), [localized.survey, branches]);
@@ -55,7 +61,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
   const pages = view.pages || [];
   const current = stack[stack.length - 1];
   const page = pages.find((item) => item.id === current?.pageId) || pages[0];
-  const variableInput = useMemo(() => ({ params: queryParams, values: variableValues }), [queryParams, variableValues]);
+  const variableInput = useMemo(() => ({ params: queryParams, values: variableValues, attributes }), [queryParams, variableValues, attributes]);
   const logicPageId = mode === "preview" ? page?.id || "" : "";
   const viewed = useMemo(() => surveyForPage(view, logicPageId, answers, variableInput).viewed, [view, logicPageId, answers, variableInput]);
   const display = useMemo(
@@ -132,13 +138,33 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
   }, [mode, readyAnswers, onAnswers]);
 
   useEffect(() => {
-    if (mode !== "live" || !recipientToken || !slug) return;
-    fetch(`/api/public/${slug}/open`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: recipientToken }),
-    });
-  }, [mode, recipientToken, slug]);
+    if (!captchaSiteKey || captchaPassed) return undefined;
+    let widgetId = null;
+    let alive = true;
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.onload = () => {
+      if (!alive || !captchaBox.current || !window.turnstile) return;
+      widgetId = window.turnstile.render(captchaBox.current, {
+        sitekey: captchaSiteKey,
+        callback: async (token) => {
+          try {
+            await api(`/api/public/${slug}/captcha`, { method: "POST", body: { token, recipientToken } });
+            if (alive) setCaptchaPassed(true);
+          } catch (error) {
+            if (alive) setFormError(error.message);
+          }
+        },
+      });
+    };
+    document.body.appendChild(script);
+    return () => {
+      alive = false;
+      if (widgetId != null && window.turnstile) window.turnstile.remove(widgetId);
+      script.remove();
+    };
+  }, [captchaPassed, captchaSiteKey, recipientToken, slug]);
 
   function showError(value) {
     if (!value) return "";
@@ -155,8 +181,27 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
     );
   }
 
+  function rememberDraft(next, pageId) {
+    if (mode !== "live" || !recipientToken || !captchaPassed) return;
+    draftPayload.current = { answers: next, pageId: pageId || page?.id || "" };
+    clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => {
+      const payload = draftPayload.current;
+      const pending = startPromise.current || Promise.resolve();
+      pending.finally(() => {
+        if (!payload) return;
+        api(`/api/public/${slug}/draft`, {
+          method: "POST",
+          body: { token: recipientToken, answers: payload.answers, pageId: payload.pageId },
+        }).catch(() => {});
+      });
+    }, 200);
+  }
+
   function setValue(questionId, value) {
+    const next = { ...readyAnswers, [questionId]: value };
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
+    rememberDraft(next, page?.id || "");
     setErrors((prev) => {
       if (!prev[questionId]) return prev;
       const next = { ...prev };
@@ -197,6 +242,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
       return;
     }
     if (next.type === "page") {
+      rememberDraft(viewedNow.answers, next.pageId);
       const loop = stack.some((step) => step.pageId === next.pageId);
       if (loop) {
         setFormError("chrome.loop");
@@ -368,6 +414,32 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
     await advance(readyAnswers);
   }
 
+  function engage(event) {
+    if (mode !== "live" || !recipientToken || !captchaPassed || startedPing.current) return;
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest("[data-question]")) return;
+    startedPing.current = true;
+    startPromise.current = api(`/api/public/${slug}/start`, {
+      method: "POST",
+      body: { token: recipientToken, pageId: page?.id || "" },
+    }).catch(() => {
+      startedPing.current = false;
+    });
+  }
+
+  if (!captchaPassed) {
+    return (
+      <ThemedFrame theme={theme} embedded={embedded}>
+        {switcher}
+        {logo}
+        <h1 className="text-2xl font-semibold tracking-tight">{display.title}</h1>
+        <p className="mt-3 text-sm leading-6 opacity-80">Potwierdź, że wypełniasz ankietę samodzielnie.</p>
+        <div ref={captchaBox} className="mt-6" />
+        {formError ? <p className="mt-4 text-sm text-rose-600">{showError(formError)}</p> : null}
+      </ThemedFrame>
+    );
+  }
+
   if (done) {
     return (
       <ThemedFrame theme={theme} embedded={embedded}>
@@ -406,8 +478,9 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
       {displayPage?.description ? <p className="mt-2 text-sm leading-6 opacity-80">{displayPage.description}</p> : null}
       {visible[0]?.type === "text" ? null : <h1 className="mt-2 text-2xl font-semibold tracking-tight">{display.title}</h1>}
       {visible[0]?.type !== "text" && stack.length === 1 && page?.id === pages[0]?.id && display.description ? <p className="mt-2 text-sm leading-6 opacity-80">{display.description}</p> : null}
-      <div className="mt-6 space-y-7">
+      <div className="mt-6 space-y-7" onPointerDown={engage} onKeyDown={engage}>
         {(shown.length ? shown : visible).map((question) => (
+          <div key={question.id} data-question={question.id}>
           <QuestionInput
             key={question.id}
             question={renderQuestion(question)}
@@ -439,6 +512,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
               setMediaPending(mediaBusy.current.size > 0);
             }}
           />
+          </div>
         ))}
       </div>
       {probeError ? <p className="mt-4 text-sm text-rose-600">{showError(probeError)}</p> : null}

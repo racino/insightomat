@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { probePublic } from "@/lib/access";
 import { fail, ok, readJson } from "@/lib/http";
+import { inviteCookieName } from "@/lib/inviteGate";
 import { unlockCookieName } from "@/lib/unlock";
 
 export async function POST(request, { params }) {
@@ -13,6 +14,7 @@ export async function POST(request, { params }) {
       slug,
       recipientToken: String(body.recipientToken || ""),
       unlockToken: jar.get(unlockCookieName(slug))?.value || "",
+      inviteSession: jar.get(inviteCookieName(slug))?.value || "",
       questionId: body.questionId,
       turns: body.turns,
       answers,

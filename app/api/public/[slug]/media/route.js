@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { preparePublicMedia } from "@/lib/access";
 import { fail, ok } from "@/lib/http";
 import { MEDIA_MAX_BYTES } from "@/lib/recording";
+import { inviteCookieName } from "@/lib/inviteGate";
 import { unlockCookieName } from "@/lib/unlock";
 
 export async function POST(request, { params }) {
@@ -21,6 +22,7 @@ export async function POST(request, { params }) {
       slug,
       recipientToken: String(form.get("recipientToken") || ""),
       unlockToken: jar.get(unlockCookieName(slug))?.value || "",
+      inviteSession: jar.get(inviteCookieName(slug))?.value || "",
       questionId: form.get("questionId"),
       contentType: file.type,
       size: file.size,

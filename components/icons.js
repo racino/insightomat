@@ -210,6 +210,12 @@ const icons = {
       <path d="m3 7 9 6 9-6" />
     </>
   ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </>
+  ),
   logic: (
     <>
       <circle cx="6" cy="6" r="2.5" />

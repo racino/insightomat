@@ -19,6 +19,14 @@ function pluginOf(mod) {
   return typeof value === "function" ? value : value?.default;
 }
 
+function restoreTokenInEditor(editor) {
+  const wrapper = editor?.getWrapper?.();
+  if (!wrapper) return;
+  wrapper.find("[data-pierwsze-pytanie]").forEach((component) => {
+    component.replaceWith("{{pierwsze_pytanie}}");
+  });
+}
+
 function loadInto(editor, html, design) {
   if (design && typeof design === "object" && !Array.isArray(design)) {
     try {
@@ -54,8 +62,17 @@ function exportDesign(editor) {
   return null;
 }
 
-function previewDocument(html, title, link) {
-  const body = String(html || "").replace(/\{\{(ankieta|link)\}\}/g, (_, key) => {
+function previewDocument(html, title, link, questionHtml = "", includeQuestion = false) {
+  let body = String(html || "");
+  const hasToken = /\{\{\s*pierwsze_pytanie\s*\}\}/.test(body);
+  if (questionHtml && (hasToken || includeQuestion)) {
+    if (!hasToken) body += questionHtml;
+    else body = body.replace(/\{\{\s*pierwsze_pytanie\s*\}\}/g, questionHtml);
+    body = body.replace(/<a\b([^>]*href="[^"]*pick=[^"]*"[^>]*)>/gi, (full, attrs) => (
+      /\btarget=/i.test(attrs) ? full : `<a${attrs} target="_top">`
+    ));
+  }
+  body = body.replace(/\{\{(ankieta|link)\}\}/g, (_, key) => {
     if (key === "ankieta") return escapeHtml(title || "Ankieta");
     return escapeHtml(link || "");
   });
@@ -76,18 +93,22 @@ function fileBase64(file) {
   });
 }
 
-export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attributeKeys = [] }) {
+export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attributeKeys = [], questionHtml = "", includeQuestion = false, local = null, onLocalSave, bindRef }) {
+  const localMode = Boolean(local);
   const router = useRouter();
   const hostRef = useRef(null);
   const editorRef = useRef(null);
   const fileRef = useRef(null);
+  const questionHtmlRef = useRef(questionHtml);
+  questionHtmlRef.current = questionHtml;
+  const startingHtml = localMode ? local.html || "" : collector.emailHtmlDraft || "";
   const contentRef = useRef({
-    html: collector.emailHtmlDraft || "",
-    design: collector.emailDesignDraft || null,
+    html: startingHtml,
+    design: localMode ? local.design || null : collector.emailDesignDraft || null,
   });
   const [tab, setTab] = useState("visual");
-  const [subject, setSubject] = useState(collector.emailSubjectDraft || "");
-  const [html, setHtml] = useState(collector.emailHtmlDraft || "");
+  const [subject, setSubject] = useState(localMode ? local.subject || "" : collector.emailSubjectDraft || "");
+  const [html, setHtml] = useState(startingHtml);
   const [unpublished, setUnpublished] = useState(Boolean(collector.mailingUnpublished));
   const [ready, setReady] = useState(false);
   const [editorError, setEditorError] = useState("");
@@ -102,15 +123,20 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
     design: collector.emailDesignDraft,
   });
 
-  useServerSync(serverSnapshot, () => {
+  useServerSync(localMode ? "" : serverSnapshot, () => {
+    if (localMode) return;
+    const nextHtml = collector.emailHtmlDraft || "";
     contentRef.current = {
-      html: collector.emailHtmlDraft || "",
+      html: nextHtml,
       design: collector.emailDesignDraft || null,
     };
     setSubject(collector.emailSubjectDraft || "");
-    setHtml(collector.emailHtmlDraft || "");
+    setHtml(nextHtml);
     setUnpublished(Boolean(collector.mailingUnpublished));
-    if (editorRef.current) loadInto(editorRef.current, contentRef.current.html, contentRef.current.design);
+    if (editorRef.current) {
+      loadInto(editorRef.current, nextHtml, contentRef.current.design);
+      if (questionHtmlRef.current) restoreTokenInEditor(editorRef.current);
+    }
   });
 
   useEffect(() => {
@@ -146,6 +172,7 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
         });
         editorRef.current = editor;
         loadInto(editor, contentRef.current.html, contentRef.current.design);
+        if (questionHtmlRef.current) restoreTokenInEditor(editor);
         if (alive) setReady(true);
       } catch (err) {
         console.error(err);
@@ -207,37 +234,13 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
     }
   }
 
-  async function saveDraft() {
-    const data = await run("save", () => api(`${root}/draft`, { method: "POST", body: collect() }));
-    if (data) setMessage("Zapisano szkic");
-  }
-
-  async function publish() {
-    if (!window.confirm("Opublikować mailing? Najbliższa wysyłka użyje tej wersji.")) return;
-    setBusy("publish");
-    setError("");
-    setMessage("");
-    let saved = false;
-    try {
-      await api(`${root}/draft`, { method: "POST", body: collect() });
-      saved = true;
-      const data = await api(`${root}/publish`, { method: "POST" });
-      setUnpublished(Boolean(data?.mailingUnpublished));
-      setMessage("Opublikowano mailing");
-      router.refresh();
-    } catch (err) {
-      setError(err.message);
-      if (saved) router.refresh();
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function discard() {
-    if (!window.confirm("Odrzucić szkic mailingu? Edytor wróci do wersji, która jest wysyłana.")) return;
-    const data = await run("discard", () => api(`${root}/discard`, { method: "POST" }));
-    if (data) setMessage("Przywrócono wersję wysyłaną");
-  }
+  useEffect(() => {
+    if (!bindRef) return undefined;
+    bindRef.current = { collect };
+    return () => {
+      if (bindRef.current?.collect === collect) bindRef.current = null;
+    };
+  });
 
   async function onImage(event) {
     const file = event.target.files?.[0];
@@ -255,7 +258,9 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
       const data = await api(`${root}/image`, { method: "POST", body: { image } });
       if (typeof data?.mailingUnpublished === "boolean") setUnpublished(data.mailingUnpublished);
       if (data?.subject) setSubject(data.subject);
-      setMessage("Zapisano szkic ze zrzutu");
+      setMessage(data?.linkAdded
+        ? "Zapisano szkic ze zrzutu. W treści nie było linku do ankiety, więc dodałem przycisk „Wypełnij ankietę”."
+        : "Zapisano szkic ze zrzutu");
       router.refresh();
     } catch (err) {
       setError(err.message);
@@ -265,11 +270,13 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
   }
 
   if (!canWrite) {
+    const readSubject = localMode ? local.subject : collector.emailSubjectDraft;
+    const readHtml = localMode ? local.html : collector.emailHtmlDraft;
     return (
       <div className="space-y-3">
-        <p className="text-sm"><span className="font-medium">Temat. </span>{collector.emailSubjectDraft}</p>
+        <p className="text-sm"><span className="font-medium">Temat. </span>{readSubject}</p>
         {unpublished ? <Notice tone="info">Jest nieopublikowany szkic. Wysłana zostanie ostatnia opublikowana wersja.</Notice> : null}
-        <iframe title="Podgląd mailingu" sandbox="" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(collector.emailHtmlDraft, surveyTitle, collector.url)} />
+        <iframe title="Podgląd mailingu" sandbox="allow-popups allow-top-navigation-by-user-activation" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(readHtml, surveyTitle, collector.url, questionHtml, includeQuestion)} />
       </div>
     );
   }
@@ -279,9 +286,8 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
       <Notice tone="error">{error}</Notice>
       {message ? <Notice tone="ok">{message}</Notice> : null}
       {editorError ? <Notice tone="info">{editorError}</Notice> : null}
-      {unpublished ? <Notice tone="info">Szkic nie jest jeszcze wysyłany. Odbiorcy dostaną ostatnią opublikowaną wersję.</Notice> : null}
-      <TokenField label="Temat szkicu" maxLength={200} value={subject} disabled={Boolean(busy)} menu={{ mail: true, attributeKeys }} onChange={setSubject} />
-      <p className="text-xs text-muted">Zostaw {"{{ankieta}}"} oraz link {"{{link}}"}. Publikacja bez {"{{link}}"} nie przejdzie. Wysyłka używa opublikowanej wersji.</p>
+      <TokenField label="Temat" maxLength={200} value={subject} disabled={Boolean(busy)} menu={{ mail: true, attributeKeys }} onChange={setSubject} />
+      <p className="text-xs text-muted">Zostaw {"{{ankieta}}"}, {"{{link}}"} i {"{{pierwsze_pytanie}}"}. W edycji widać znacznik pytania, a podgląd wstawia kolejne pytanie. Gdy przy przejściu dalej nie ma linku do ankiety, zostanie dopisany przycisk „Wypełnij ankietę”.</p>
       <div className="flex gap-1 overflow-auto border-b border-line">
         {TABS.map((item) => (
           <button
@@ -315,22 +321,19 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
         />
       ) : null}
       {tab === "preview" ? (
-        <iframe title="Podgląd mailingu" sandbox="" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(html, surveyTitle, collector.url)} />
+        <iframe key={questionHtml} title="Podgląd mailingu" sandbox="allow-popups allow-top-navigation-by-user-activation" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(html, surveyTitle, collector.url, questionHtml, includeQuestion)} />
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" icon="upload" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
-          {busy === "image" ? "Tworzenie szkicu…" : "Utwórz ze zrzutu"}
-        </Button>
-        <Button variant="secondary" icon="check" disabled={Boolean(busy)} onClick={saveDraft}>
-          {busy === "save" ? "Zapisywanie…" : "Zapisz szkic"}
-        </Button>
-        <Button icon="publish" disabled={Boolean(busy)} onClick={publish}>
-          {busy === "publish" ? "Publikowanie…" : "Opublikuj"}
-        </Button>
-        <Button variant="secondary" icon="undo" disabled={Boolean(busy)} onClick={discard}>
-          {busy === "discard" ? "Przywracanie…" : "Odrzuć szkic"}
-        </Button>
-        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onImage} />
+        {localMode ? (
+          <Button icon="check" disabled={Boolean(busy)} onClick={() => onLocalSave?.(collect())}>Zapisz follow-up</Button>
+        ) : (
+          <>
+            <Button variant="secondary" icon="upload" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
+              {busy === "image" ? "Tworzenie szkicu…" : "Utwórz ze zrzutu"}
+            </Button>
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onImage} />
+          </>
+        )}
       </div>
     </div>
   );

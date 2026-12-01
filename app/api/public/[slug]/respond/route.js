@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { submitResponse } from "@/lib/access";
 import { fail, ok, readJson } from "@/lib/http";
+import { captchaCookieName, inviteCookieName } from "@/lib/inviteGate";
 import { unlockCookieName } from "@/lib/unlock";
 
 export async function POST(request, { params }) {
@@ -13,6 +14,8 @@ export async function POST(request, { params }) {
       slug,
       recipientToken: String(body.recipientToken || ""),
       unlockToken: jar.get(unlockCookieName(slug))?.value || "",
+      inviteSession: jar.get(inviteCookieName(slug))?.value || "",
+      captchaCookie: jar.get(captchaCookieName(slug))?.value || "",
       answers,
       path: body.path,
       startedAt: body.startedAt,

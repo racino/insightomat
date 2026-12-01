@@ -12,7 +12,7 @@ function model(name, schema) {
     const stale =
       (name === "SurveyResponse" && (!existing.schema.path("params") || !existing.schema.path("locale") || !existing.schema.path("attributes") || !existing.schema.path("source") || !existing.schema.indexes().some((item) => item[0]?.teamId === 1 && item[0]?.completedAt === -1))) ||
       (name === "Dashboard" && (!existing.schema.path("widgets") || !existing.schema.path("folderId"))) ||
-      (name === "Recipient" && (!existing.schema.path("searchTokens") || !existing.schema.path("contactId") || !existing.schema.path("reminderCount"))) ||
+      (name === "Recipient" && (!existing.schema.path("searchTokens") || !existing.schema.path("contactId") || !existing.schema.path("reminderCount") || !existing.schema.path("startedAt") || !existing.schema.path("draftAnswers"))) ||
       (name === "Contact" && !existing.schema.path("searchTokens")) ||
       (name === "AttributeKey" && !existing.schema.path("key")) ||
       (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n") || !existing.schema.path("versioning") || !existing.schema.path("folderId"))) ||
@@ -21,7 +21,7 @@ function model(name, schema) {
       (name === "ApiKey" && !existing.schema.path("hash")) ||
       (name === "Session" && !existing.schema.path("lastSeenAt")) ||
       (name === "UsageDay" && (!existing.schema.path("apiOperations") || !existing.schema.path("storageBytes"))) ||
-      (name === "Collector" && (!existing.schema.path("widget") || !collectorType?.enumValues?.includes("widget"))) ||
+      (name === "Collector" && (!existing.schema.path("widget") || !existing.schema.path("accessMode") || !collectorType?.enumValues?.includes("widget"))) ||
       (name === "ResultFilter" && (!existing.schema.path("clauses") || !existing.schema.path("nameKey") || !existing.schema.path("op")));
     if (stale) mongoose.deleteModel(name);
   }
@@ -155,6 +155,12 @@ const collectorSchema = new Schema(
     emailSubjectDraft: { type: String, default: "" },
     emailHtmlDraft: { type: String, default: "" },
     emailDesignDraft: { type: String, default: "" },
+    accessMode: { type: String, enum: ["once", "resume"], default: "resume" },
+    sendAt: { type: Date, default: null },
+    armedAt: { type: Date, default: null },
+    embeddedQuestion: { type: Boolean, default: false },
+    followupsEnabled: { type: Boolean, default: false },
+    followups: { type: Schema.Types.Mixed, default: () => [] },
     widget: { type: Schema.Types.Mixed },
   },
   { timestamps: true }
@@ -168,10 +174,23 @@ const recipientSchema = new Schema(
     teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
     email: { type: String, required: true, lowercase: true, trim: true },
     token: { type: String, required: true, unique: true },
-    status: { type: String, enum: ["pending", "sent", "opened", "completed"], default: "pending" },
+    status: { type: String, enum: ["pending", "sent", "opened", "rejected", "started", "completed"], default: "pending" },
     sentAt: { type: Date, default: null },
     openedAt: { type: Date, default: null },
+    startedAt: { type: Date, default: null },
     completedAt: { type: Date, default: null },
+    codeUsedAt: { type: Date, default: null },
+    rejectReason: { type: String, default: "" },
+    providerId: { type: String, default: "" },
+    sentWaves: { type: [Number], default: [] },
+    lastWaveAt: { type: Date, default: null },
+    queuedWave: { type: Number, default: null },
+    claimUntil: { type: Date, default: null },
+    followupHoldUntil: { type: Date, default: null },
+    sessionNonce: { type: String, default: "" },
+    draftAnswers: { type: Schema.Types.Mixed, default: null },
+    draftPageId: { type: String, default: "" },
+    draftUpdatedAt: { type: Date, default: null },
     contactId: { type: Schema.Types.ObjectId, ref: "Contact", default: null },
     attributes: { type: Schema.Types.Mixed, default: () => ({}) },
     searchTokens: { type: [String], default: [] },
@@ -184,6 +203,8 @@ recipientSchema.index({ collectorId: 1, email: 1 }, { unique: true });
 recipientSchema.index({ collectorId: 1, status: 1, email: 1 });
 recipientSchema.index({ collectorId: 1, searchTokens: 1 });
 recipientSchema.index({ collectorId: 1, status: 1, lastRemindedAt: 1 });
+recipientSchema.index({ collectorId: 1, status: 1, claimUntil: 1 });
+recipientSchema.index({ providerId: 1 }, { sparse: true });
 recipientSchema.index({ teamId: 1, email: 1 });
 recipientSchema.index({ surveyId: 1, status: 1 });
 

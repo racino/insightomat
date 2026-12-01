@@ -6,6 +6,7 @@ import { TokenField } from "@/components/VariableInsert";
 import { sourceOperators } from "@/lib/rules";
 import {
   OPERATOR_LABELS,
+  attributeOperators,
   availableSources,
   describeCondition,
   endLabel,
@@ -22,6 +23,7 @@ function freshValue(kind) {
 }
 
 function operatorsFor(source) {
+  if (source.attribute) return attributeOperators();
   if (source.variable) return variableOperators(source.variable);
   return sourceOperators(source.question.type);
 }
@@ -29,23 +31,32 @@ function operatorsFor(source) {
 function blankClause(source) {
   const operators = operatorsFor(source);
   const operator = operators[0];
+  const id = source.attribute?.id || source.variable?.id || source.question.id;
+  const type = source.attribute ? "attribute" : source.variable ? "variable" : "question";
   return {
     id: crypto.randomUUID(),
-    source: source.variable ? { type: "variable", id: source.variable.id } : { type: "question", id: source.question.id },
+    source: { type, id },
     operator: operator?.id || "answered",
     value: freshValue(operator?.value),
   };
+}
+
+function clauseFromItem(item) {
+  if (item.entry) return blankClause({ question: item.entry.question });
+  if (item.attribute) return blankClause({ attribute: item.attribute });
+  return blankClause({ variable: item.variable });
 }
 
 function sourceKey(source) {
   return `${source?.type || "question"}:${source?.id || ""}`;
 }
 
-export function ConditionEditor({ buttonLabel, sentenceLead, condition, onChange, survey, pageId, questionId, includePage = false, includeAll = false, variables = [], disabled = false, plain = false }) {
-  const sources = availableSources(survey, { pageId, questionId, includePage, includeAll, variables });
+export function ConditionEditor({ buttonLabel, sentenceLead, condition, onChange, survey, pageId, questionId, includePage = false, includeAll = false, variables = [], attributeKeys = [], disabled = false, plain = false }) {
+  const sources = availableSources(survey, { pageId, questionId, includePage, includeAll, variables, attributeKeys });
   const flat = [
     ...sources.questions.map((entry) => ({ key: `question:${entry.question.id}`, entry })),
     ...sources.variables.map((variable) => ({ key: `variable:${variable.id}`, variable })),
+    ...sources.attributes.map((attribute) => ({ key: `attribute:${attribute.id}`, attribute })),
   ];
   const empty = !condition?.clauses?.length;
 
@@ -57,7 +68,7 @@ export function ConditionEditor({ buttonLabel, sentenceLead, condition, onChange
   function addClause(groupIndex = -1) {
     const source = flat[0];
     if (!source) return;
-    const clause = blankClause(source.entry ? { question: source.entry.question } : { variable: source.variable });
+    const clause = clauseFromItem(source);
     if (!condition) {
       onChange({ op: "and", clauses: [clause] });
       return;
@@ -73,7 +84,7 @@ export function ConditionEditor({ buttonLabel, sentenceLead, condition, onChange
   function addGroup() {
     const source = flat[0];
     if (!source) return;
-    const clause = blankClause(source.entry ? { question: source.entry.question } : { variable: source.variable });
+    const clause = clauseFromItem(source);
     const group = { id: crypto.randomUUID(), op: "or", clauses: [clause] };
     emit({ op: condition?.op || "and", clauses: [...(condition?.clauses || []), group] });
   }
@@ -204,14 +215,14 @@ function ClauseRow({ clause, survey, variables, flat, disabled, joiner, onChange
 
 function Predicate({ clause, survey, variables, flat, disabled, onChange, onRemove }) {
   const selected = flat.find((item) => item.key === sourceKey(clause.source)) || null;
-  const operators = selected ? operatorsFor(selected.entry ? { question: selected.entry.question } : { variable: selected.variable }) : [];
+  const operators = selected ? operatorsFor(selected.entry ? { question: selected.entry.question } : selected.attribute ? { attribute: selected.attribute } : { variable: selected.variable }) : [];
   const spec = operators.find((item) => item.id === clause.operator) || operators[0];
   const question = selected?.entry?.question;
 
   function chooseSource(key) {
     const next = flat.find((item) => item.key === key);
     if (!next) return;
-    onChange(blankClause(next.entry ? { question: next.entry.question } : { variable: next.variable }));
+    onChange(clauseFromItem(next));
   }
 
   function chooseOperator(operator) {
@@ -225,7 +236,7 @@ function Predicate({ clause, survey, variables, flat, disabled, onChange, onRemo
         {selected ? null : <option value={sourceKey(clause.source)}>usunięte źródło</option>}
         {flat.map((item) => (
           <option key={item.key} value={item.key}>
-            {item.entry ? questionLabel(item.entry, survey) : item.variable.name}
+            {item.entry ? questionLabel(item.entry, survey) : item.attribute ? `Atrybut: ${item.attribute.name}` : item.variable.name}
           </option>
         ))}
       </select>
@@ -286,22 +297,28 @@ function ValueField({ question, spec, value, disabled, onChange }) {
   return <input className={`${fieldClass} w-40`} disabled={disabled} type={type} value={value ?? ""} onChange={(event) => onChange(event.target.value)} />;
 }
 
-export function PageLogic({ page, survey, variables = [], menu = null, disabled = false, onChange }) {
+export function PageLogic({ page, survey, variables = [], attributeKeys = [], menu = null, disabled = false, onChange }) {
   const pages = survey.pages || [];
   const index = pages.findIndex((item) => item.id === page.id);
   const later = pages.filter((_, itemIndex) => itemIndex > index);
   const jumps = page.jumps || [];
-  const sources = availableSources(survey, { pageId: page.id, includePage: true, variables });
-  const canAddJump = sources.questions.length > 0 || sources.variables.length > 0;
+  const sources = availableSources(survey, { pageId: page.id, includePage: true, variables, attributeKeys });
+  const canAddJump = sources.questions.length > 0 || sources.variables.length > 0 || sources.attributes.length > 0;
 
   function patchJump(id, next) {
     onChange({ jumps: jumps.map((jump) => (jump.id === id ? next : jump)) });
   }
 
   function addJump() {
-    const first = sources.questions[0] || (sources.variables[0] ? { variable: sources.variables[0] } : null);
+    const first = sources.questions[0]
+      ? { entry: sources.questions[0] }
+      : sources.variables[0]
+        ? { variable: sources.variables[0] }
+        : sources.attributes[0]
+          ? { attribute: sources.attributes[0] }
+          : null;
     if (!first) return;
-    const clause = blankClause(first.question ? { question: first.question } : { variable: first.variable });
+    const clause = clauseFromItem(first);
     const target = later[0] ? { type: "page", id: later[0].id } : { type: "end", id: "complete" };
     onChange({ jumps: [...jumps, { id: crypto.randomUUID(), when: { op: "and", clauses: [clause] }, target }] });
   }
@@ -331,6 +348,7 @@ export function PageLogic({ page, survey, variables = [], menu = null, disabled 
         survey={survey}
         pageId={page.id}
         variables={variables}
+        attributeKeys={attributeKeys}
         disabled={disabled}
       />
       <div className="space-y-3">
@@ -387,6 +405,7 @@ export function PageLogic({ page, survey, variables = [], menu = null, disabled 
               pageId={page.id}
               includePage
               variables={variables}
+              attributeKeys={attributeKeys}
               disabled={disabled}
             />
           </div>

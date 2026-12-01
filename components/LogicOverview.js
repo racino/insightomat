@@ -46,7 +46,7 @@ function variableType(variable) {
   return variable?.type === "score" || variable?.type === "assign" ? variable.type : "hidden";
 }
 
-export function LogicOverview({ survey, variables = [], disabled = false, onChange, onOpen, onBack }) {
+export function LogicOverview({ survey, variables = [], attributeKeys = [], disabled = false, onChange, onOpen, onBack }) {
   const [filter, setFilter] = useState("");
   const issues = useMemo(() => validateSurvey({ ...survey, variables }), [survey, variables]);
   const rules = useMemo(() => logicRules({ ...survey, variables }), [survey, variables]);
@@ -217,6 +217,7 @@ export function LogicOverview({ survey, variables = [], disabled = false, onChan
                       condition={item.when}
                       survey={survey}
                       variables={variables.slice(0, index)}
+                      attributeKeys={attributeKeys}
                       disabled={disabled}
                       onChange={(when) => {
                         if (!when?.clauses?.length) {

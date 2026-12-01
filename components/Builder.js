@@ -895,7 +895,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
 
   if (logicOpen) {
     return (
-      <LogicOverview survey={liveSurvey} variables={variables} disabled={!canWrite} onChange={setVariables} onOpen={openRule} onBack={() => setLogicOpen(false)} />
+      <LogicOverview survey={liveSurvey} variables={variables} attributeKeys={attributeKeys} disabled={!canWrite} onChange={setVariables} onOpen={openRule} onBack={() => setLogicOpen(false)} />
     );
   }
 
@@ -1354,6 +1354,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                     pageId={page.id}
                     questionId={question.id}
                     variables={variables}
+                    attributeKeys={attributeKeys}
                     disabled={!canWrite}
                   />
                 </>
@@ -1387,7 +1388,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
           ) : null}
           </>
           ) : (
-          <PageLogic page={page} survey={liveSurvey} variables={variables} menu={pageMenu} disabled={!canWrite} onChange={(patch) => updatePage(page.id, patch)} />
+          <PageLogic page={page} survey={liveSurvey} variables={variables} attributeKeys={attributeKeys} menu={pageMenu} disabled={!canWrite} onChange={(patch) => updatePage(page.id, patch)} />
           )}
           </div>
         ) : null}

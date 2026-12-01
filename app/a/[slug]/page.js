@@ -3,6 +3,8 @@ import { AuthFrame } from "@/components/brand";
 import { ClosedSurvey, PasswordGate } from "@/components/PublicSurvey";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { getPublicState } from "@/lib/access";
+import { seedPick } from "@/lib/campaign";
+import { captchaCookieName, captchaValid, inviteCookieName } from "@/lib/inviteGate";
 import { chooseLocale, languageCookieName } from "@/lib/i18n";
 import { captureQueryParams } from "@/lib/params";
 import { unlockCookieName } from "@/lib/unlock";
@@ -13,6 +15,7 @@ export default async function PublicSurveyPage({ params, searchParams }) {
   const { slug } = await params;
   const query = await searchParams;
   const recipient = Array.isArray(query.r) ? query.r[0] : query.r || "";
+  const pick = Array.isArray(query.pick) ? query.pick[0] : query.pick || "";
   const requestedLang = Array.isArray(query.lang) ? query.lang[0] : query.lang || "";
   const queryParams = captureQueryParams(query);
   const embedded = (Array.isArray(query.embed) ? query.embed[0] : query.embed) === "1";
@@ -23,6 +26,7 @@ export default async function PublicSurveyPage({ params, searchParams }) {
     state = await getPublicState(slug, {
       recipientToken: recipient,
       unlockToken: jar.get(unlockCookieName(slug))?.value || "",
+      inviteSession: jar.get(inviteCookieName(slug))?.value || "",
     });
   } catch (error) {
     const message = error?.message || "";
@@ -59,6 +63,8 @@ export default async function PublicSurveyPage({ params, searchParams }) {
   };
   if (state.state === "closed") return <ClosedSurvey {...chrome} reasonCode={state.reasonCode} />;
   if (state.state === "password") return <PasswordGate {...chrome} />;
+  const captchaPassed = await captchaValid(jar.get(captchaCookieName(slug))?.value || "", slug, recipient);
+  const initialAnswers = state.draft?.answers || seedPick(state.survey, pick);
   return (
     <SurveyRunner
       survey={state.survey}
@@ -69,6 +75,10 @@ export default async function PublicSurveyPage({ params, searchParams }) {
       initialLocale={initialLocale}
       branches={state.branches || []}
       embedded={embedded}
+      attributes={state.attributes || {}}
+      captchaSiteKey={captchaPassed ? "" : state.captchaSiteKey || ""}
+      initialAnswers={initialAnswers}
+      initialPageId={state.draft?.pageId || ""}
     />
   );
 }
