@@ -19,6 +19,7 @@ function model(name, schema) {
       (name === "SurveyRevision" && (!existing.schema.path("contentHash") || !existing.schema.path("i18n") || !existing.schema.path("logo"))) ||
       (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false || !existing.schema.path("activeBranchImportId"))) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
+      (name === "Session" && !existing.schema.path("lastSeenAt")) ||
       (name === "UsageDay" && (!existing.schema.path("apiOperations") || !existing.schema.path("storageBytes"))) ||
       (name === "Collector" && (!existing.schema.path("widget") || !collectorType?.enumValues?.includes("widget"))) ||
       (name === "ResultFilter" && (!existing.schema.path("clauses") || !existing.schema.path("nameKey") || !existing.schema.path("op")));
@@ -78,6 +79,7 @@ const sessionSchema = new Schema({
   userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
   activeTeamId: { type: Schema.Types.ObjectId, ref: "Team" },
   expiresAt: { type: Date, required: true },
+  lastSeenAt: { type: Date, default: null },
 });
 
 const surveySchema = new Schema(
@@ -236,6 +238,21 @@ const usageDaySchema = new Schema({
 });
 usageDaySchema.index({ teamId: 1, day: 1, surveyId: 1 }, { unique: true });
 
+const memberUsageDaySchema = new Schema({
+  teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
+  userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+  surveyId: { type: Schema.Types.ObjectId, ref: "Survey", default: null },
+  day: { type: String, required: true },
+  tokens: { type: Number, default: 0 },
+  promptTokens: { type: Number, default: 0 },
+  completionTokens: { type: Number, default: 0 },
+  surveysSent: { type: Number, default: 0 },
+  emailsSent: { type: Number, default: 0 },
+  apiOperations: { type: Number, default: 0 },
+  storageBytes: { type: Number, default: 0 },
+});
+memberUsageDaySchema.index({ teamId: 1, userId: 1, day: 1, surveyId: 1 }, { unique: true });
+
 const branchImportSchema = new Schema(
   {
     teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true, index: true },
@@ -353,6 +370,7 @@ export const Recipient = model("Recipient", recipientSchema);
 export const SurveyResponse = model("SurveyResponse", responseSchema);
 export const ApiKey = model("ApiKey", apiKeySchema);
 export const UsageDay = model("UsageDay", usageDaySchema);
+export const MemberUsageDay = model("MemberUsageDay", memberUsageDaySchema);
 export const BranchImport = model("BranchImport", branchImportSchema);
 export const Contact = model("Contact", contactSchema);
 export const AttributeKey = model("AttributeKey", attributeKeySchema);
