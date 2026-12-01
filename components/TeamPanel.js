@@ -301,9 +301,19 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
                     <p className="font-medium">{invite.email}</p>
                     <p className="text-sm text-muted">{roleLabel(invite.role)} · oczekuje</p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    {invite.activated ? null : (
+                      <Button
+                        variant="secondary"
+                        icon="send"
+                        disabled={pending}
+                        onClick={() => run({ action: "invite", email: invite.email, role: invite.role })}
+                      >
+                        Zaproś ponownie
+                      </Button>
+                    )}
                     <CopyButton value={invite.url} label="Kopiuj link" />
-                    <Button variant="danger" icon="undo" onClick={() => run({ action: "revoke", inviteId: invite.id })}>
+                    <Button variant="danger" icon="undo" disabled={pending} onClick={() => run({ action: "revoke", inviteId: invite.id })}>
                       Cofnij
                     </Button>
                   </div>
