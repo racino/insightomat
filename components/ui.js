@@ -13,9 +13,62 @@ export const Button = forwardRef(function Button({ variant = "primary", classNam
   );
 });
 
+function noticeText(node) {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(noticeText).join("");
+  if (typeof node === "object" && node.props) return noticeText(node.props.children);
+  return "";
+}
+
+function limitKind(text) {
+  const hit = text.includes("Osiągnięto limit");
+  const email = hit && text.includes("e-maili na konto");
+  const tokens = hit && text.includes("tokenów na konto");
+  if (email && tokens) return "both";
+  if (email) return "email";
+  if (tokens) return "tokens";
+  return "";
+}
+
+function LimitUnlock({ kind }) {
+  const [state, setState] = useState("idle");
+  const [note, setNote] = useState("");
+
+  async function ask() {
+    setState("pending");
+    setNote("");
+    try {
+      const data = await api("/api/settings/limit-request", { method: "POST", body: { kind } });
+      setState("sent");
+      setNote(data.message || "Daliśmy znać. Odezwiemy się w sprawie limitu.");
+    } catch (error) {
+      setState("idle");
+      setNote(error.message || "Nie udało się wysłać prośby.");
+    }
+  }
+
+  if (state === "sent") return <p className="mt-2">{note}</p>;
+
+  return (
+    <div className="mt-2">
+      <Button variant="secondary" icon="send" className="h-auto whitespace-normal text-left" disabled={state === "pending"} onClick={ask}>
+        {state === "pending" ? "Wysyłanie…" : "Daj nam znać, by odblokować Twój limit"}
+      </Button>
+      {note ? <p className="mt-2">{note}</p> : null}
+    </div>
+  );
+}
+
 export function Notice({ tone = "error", children }) {
   if (!children) return null;
-  return <div className={noticeClass(tone)}>{children}</div>;
+  const kind = limitKind(noticeText(children));
+  return (
+    <div className={noticeClass(tone)}>
+      {children}
+      {kind ? <LimitUnlock kind={kind} /> : null}
+    </div>
+  );
 }
 
 export const TextField = forwardRef(function TextField({ label, hint, ...props }, ref) {
