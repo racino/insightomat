@@ -17,7 +17,7 @@ function model(name, schema) {
       (name === "AttributeKey" && !existing.schema.path("key")) ||
       (name === "Survey" && (!existing.schema.path("draft") || !existing.schema.path("logo.key") || !existing.schema.path("i18n") || !existing.schema.path("versioning") || !existing.schema.path("folderId"))) ||
       (name === "SurveyRevision" && (!existing.schema.path("contentHash") || !existing.schema.path("i18n") || !existing.schema.path("logo"))) ||
-      (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false || !existing.schema.path("activeBranchImportId"))) ||
+      (name === "Team" && (!existing.schema.path("smtp") || smtpPass?.options?.select !== false || !existing.schema.path("activeBranchImportId") || !existing.schema.path("emailsSent"))) ||
       (name === "ApiKey" && !existing.schema.path("hash")) ||
       (name === "Session" && !existing.schema.path("lastSeenAt")) ||
       (name === "UsageDay" && (!existing.schema.path("apiOperations") || !existing.schema.path("storageBytes"))) ||
@@ -49,6 +49,7 @@ const teamSchema = new Schema(
       from: { type: String, default: "" },
     },
     activeBranchImportId: { type: Schema.Types.ObjectId, ref: "BranchImport", default: null },
+    emailsSent: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

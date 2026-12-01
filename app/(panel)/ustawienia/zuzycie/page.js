@@ -7,7 +7,7 @@ import { Icon } from "@/components/icons";
 import { Notice } from "@/components/ui";
 import { getSession } from "@/lib/auth";
 import { buttonClass, cardClass, fieldClass } from "@/lib/styles";
-import { usageReport } from "@/lib/usage";
+import { ACCOUNT_EMAIL_LIMIT_MESSAGE, emailQuota, usageReport } from "@/lib/usage";
 
 export const metadata = { title: "Zużycie" };
 
@@ -35,12 +35,15 @@ export default async function UsagePage({ searchParams }) {
   if (!ctx) redirect("/logowanie");
   const requestedTeam = typeof sp.teamId === "string" ? sp.teamId : "";
   const teamId = ctx.teams.some((team) => team.id === requestedTeam) ? requestedTeam : ctx.teamId;
-  const report = await usageReport({
-    teamId,
-    surveyId: typeof sp.surveyId === "string" ? sp.surveyId : "",
-    from: typeof sp.from === "string" ? sp.from : "",
-    to: typeof sp.to === "string" ? sp.to : "",
-  });
+  const [report, quota] = await Promise.all([
+    usageReport({
+      teamId,
+      surveyId: typeof sp.surveyId === "string" ? sp.surveyId : "",
+      from: typeof sp.from === "string" ? sp.from : "",
+      to: typeof sp.to === "string" ? sp.to : "",
+    }),
+    emailQuota(teamId),
+  ]);
   const idle = CARDS.every((card) => !report.totals[card.key]);
   const rows = [...report.days].reverse();
   return (
@@ -48,6 +51,7 @@ export default async function UsagePage({ searchParams }) {
       <PageIntro title="Zużycie" text="Dzienne zużycie zespołu. Wybierz zakres, zespół i ankietę." />
       <SettingsTabs />
       <Notice tone="info">Limit dzienny jest pokazowy. Przekroczenie nie zatrzymuje wysyłki, AI ani API.</Notice>
+      {quota.reached ? <Notice tone="error">{ACCOUNT_EMAIL_LIMIT_MESSAGE}</Notice> : null}
       <form
         key={`${report.teamId}-${report.surveyId}-${report.from}-${report.to}`}
         className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-card p-4"

@@ -63,7 +63,7 @@ function formOf(collector, title, theme) {
   };
 }
 
-export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady, attributeKeys = [], accountEmail = "", pages = [], theme = null, captchaReady = false, initialCampaign = "", initialView = "" }) {
+export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady, attributeKeys = [], accountEmail = "", pages = [], theme = null, captchaReady = false, initialCampaign = "", initialView = "", emailLimitMessage = "" }) {
   const router = useRouter();
   const selected = collectors.find((item) => item.id === initialCampaign) || null;
   const [step, setStep] = useState(1);
@@ -273,6 +273,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
       <div className="space-y-4">
         <Notice tone="error">{error}</Notice>
         {message ? <Notice tone="ok">{message}</Notice> : null}
+        {emailLimitMessage ? <Notice tone="error">{emailLimitMessage}</Notice> : null}
         {!mailReady ? <Notice tone="info">Poczta nie jest skonfigurowana. Kampanię można ułożyć, a wysyłka pokaże błąd konfiguracji.</Notice> : null}
         {!captchaReady ? <Notice tone="info">Captcha jest wyłączona, bo w środowisku nie ma kluczy Turnstile.</Notice> : null}
         {canWrite ? (
@@ -328,6 +329,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
         </div>
         <Notice tone="error">{error}</Notice>
         {message ? <Notice tone="ok">{message}</Notice> : null}
+        {emailLimitMessage ? <Notice tone="error">{emailLimitMessage}</Notice> : null}
         {canWrite && sources.length ? (
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-64 flex-1">
@@ -371,6 +373,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
       </div>
       <Notice tone="error">{error}</Notice>
       {message ? <Notice tone="ok">{message}</Notice> : null}
+      {emailLimitMessage ? <Notice tone="error">{emailLimitMessage}</Notice> : null}
       {!captchaReady ? <Notice tone="info">Captcha jest wyłączona, bo w środowisku nie ma kluczy Turnstile.</Notice> : null}
       <nav className="flex gap-1 overflow-auto border-b border-line">
         {STEPS.map((label, index) => (

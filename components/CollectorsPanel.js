@@ -42,7 +42,7 @@ function settingsOf(collector) {
   return body;
 }
 
-export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady, attributeKeys = [], accountEmail = "", pages = [], theme = null, captchaReady = false, initialCampaign = "", initialView = "" }) {
+export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady, attributeKeys = [], accountEmail = "", pages = [], theme = null, captchaReady = false, initialCampaign = "", initialView = "", emailLimitMessage = "" }) {
   const router = useRouter();
   const [items, setItems] = useState(collectors);
   const [message, setMessage] = useState("");
@@ -139,6 +139,7 @@ export function CollectorsPanel({ surveyId, surveyTitle, collectors, canWrite, m
           captchaReady={captchaReady}
           initialCampaign={initialCampaign}
           initialView={initialView}
+          emailLimitMessage={emailLimitMessage}
         />
       ) : null}
       {canWrite && tab !== "link" && tab !== "email" ? (

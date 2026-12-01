@@ -8,6 +8,7 @@ import { connectDb } from "@/lib/db";
 import { listAttributeKeys } from "@/lib/contacts";
 import { loadWorkspace } from "@/lib/repo";
 import { noticeClass } from "@/lib/styles";
+import { emailQuota, ACCOUNT_EMAIL_LIMIT_MESSAGE } from "@/lib/usage";
 import { Team } from "@/models";
 
 export const metadata = { title: "Zbieranie odpowiedzi" };
@@ -21,9 +22,10 @@ export default async function CollectPage({ params, searchParams }) {
   if (!workspace) return null;
   const canWrite = workspace.access === "edit";
   await connectDb();
-  const [team, attributeKeys] = await Promise.all([
+  const [team, attributeKeys, quota] = await Promise.all([
     Team.findById(ctx.teamId).select("smtp").lean(),
     listAttributeKeys(ctx.teamId),
+    emailQuota(ctx.teamId),
   ]);
   return (
     <div className="space-y-4">
@@ -46,6 +48,7 @@ export default async function CollectPage({ params, searchParams }) {
         captchaReady={turnstileConfigured()}
         initialCampaign={String(query.kampania || "")}
         initialView={String(query.widok || "")}
+        emailLimitMessage={quota.reached ? ACCOUNT_EMAIL_LIMIT_MESSAGE : ""}
       />
     </div>
   );

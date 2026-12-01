@@ -8,6 +8,7 @@ import { getSession } from "@/lib/auth";
 import { resendConfigured } from "@/lib/config";
 import { connectDb } from "@/lib/db";
 import { mailPublic } from "@/lib/mail";
+import { ACCOUNT_EMAIL_LIMIT_MESSAGE, emailQuota } from "@/lib/usage";
 import { Icon } from "@/components/icons";
 import { buttonClass } from "@/lib/styles";
 import { ApiKey, Team } from "@/models";
@@ -22,7 +23,7 @@ export default async function MailSettingsPage() {
   if (ctx.role === "owner") teamQuery.select("+smtp.passEnc");
   const team = await teamQuery.lean();
   if (!team) redirect("/");
-  const mail = mailPublic(team);
+  const [mail, quota] = [mailPublic(team), await emailQuota(ctx.teamId)];
   const keys = ctx.role === "owner"
     ? (await ApiKey.find({ teamId: ctx.teamId }).sort({ createdAt: -1 }).select("name prefix createdAt lastUsedAt").lean()).map((key) => ({
         id: String(key._id),
@@ -43,6 +44,7 @@ export default async function MailSettingsPage() {
         mail={ctx.role === "owner" ? mail : { mode: mail.mode }}
         resendReady={resendConfigured()}
         testEmail={ctx.user.email}
+        emailLimitMessage={quota.reached ? ACCOUNT_EMAIL_LIMIT_MESSAGE : ""}
       />
       <ApiKeys canManage={ctx.role === "owner"} keys={keys} />
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { api, Button, Notice, TextField } from "@/components/ui";
 import { cardClass } from "@/lib/styles";
 import { useServerSync } from "@/components/sync";
@@ -11,7 +12,8 @@ function statusCopy(mode) {
   return "Poczta nie jest skonfigurowana. Ustaw SMTP albo uzupełnij RESEND_API_KEY i MAIL_FROM.";
 }
 
-export function MailSettings({ canManage, mail, resendReady, testEmail }) {
+export function MailSettings({ canManage, mail, resendReady, testEmail, emailLimitMessage = "" }) {
+  const router = useRouter();
   const [current, setCurrent] = useState(mail);
   const [host, setHost] = useState(mail.host || "");
   const [port, setPort] = useState(String(mail.port || 587));
@@ -44,6 +46,7 @@ export function MailSettings({ canManage, mail, resendReady, testEmail }) {
       setError(err.message);
     } finally {
       setPending("");
+      router.refresh();
     }
   }
 
@@ -52,6 +55,7 @@ export function MailSettings({ canManage, mail, resendReady, testEmail }) {
   return (
     <div className="space-y-6">
       <Notice tone={tone}>{statusCopy(current.mode)}</Notice>
+      {emailLimitMessage ? <Notice tone="error">{emailLimitMessage}</Notice> : null}
       {!resendReady && current.mode !== "smtp" ? (
         <Notice tone="info">Domyślna wysyłka Resend wymaga RESEND_API_KEY i MAIL_FROM (zweryfikowany nadawca) w środowisku serwera.</Notice>
       ) : null}
