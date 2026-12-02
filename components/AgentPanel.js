@@ -149,7 +149,13 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
       const response = await fetch("/api/agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history }),
+        body: JSON.stringify({
+          messages: history,
+          screen: {
+            path: window.location.pathname,
+            search: window.location.search,
+          },
+        }),
       });
       const type = response.headers.get("content-type") || "";
       if (!response.ok || type.includes("application/json")) {

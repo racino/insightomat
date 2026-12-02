@@ -1,4 +1,5 @@
 import { runAgent } from "@/lib/account/agent";
+import { describeScreen } from "@/lib/screenContext";
 import { ACCOUNT_TOKEN_LIMIT_MESSAGE } from "@/lib/usage";
 import { guard } from "@/lib/auth";
 import { aiEnabled } from "@/lib/config";
@@ -37,6 +38,9 @@ export async function POST(request) {
   const body = await readJson(request);
   const messages = historyOf(body.messages);
   if (!messages.length || messages.at(-1).role !== "user") return fail("Napisz wiadomość");
+  const screen = body.screen && typeof body.screen === "object"
+    ? describeScreen(body.screen.path, body.screen.search)
+    : "";
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -53,7 +57,7 @@ export async function POST(request) {
         }
       };
       try {
-        const result = await runAgent(ctx, messages, send);
+        const result = await runAgent(ctx, messages, send, screen);
         send({ type: "reply", text: result.reply || "Gotowe.", changed: Boolean(result.changed) });
       } catch (error) {
         send({ type: "error", text: publicError(error) });
