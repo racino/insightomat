@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Markdown } from "@/components/Markdown";
 import { Button, Notice, TextArea } from "@/components/ui";
 
 function blankChat() {
@@ -279,7 +280,7 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
                 </ul>
               ) : null}
               {message.content ? (
-                <div className="rounded-2xl bg-paper px-3 py-2 text-sm leading-6 whitespace-pre-wrap text-ink">{message.content}</div>
+                <div className="rounded-2xl bg-paper px-3 py-2 text-ink"><Markdown text={message.content} /></div>
               ) : null}
             </div>
           )
