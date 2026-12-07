@@ -22,7 +22,7 @@ const STACK = [
 ];
 
 const SETUP = `git clone ${GITHUB_URL}.git
-cd nowa_webankieta
+cd insightomat
 cp .env.example .env.local   # MONGODB_URI, AUTH_SECRET, APP_URL
 npm install
 npm run build && npm start`;

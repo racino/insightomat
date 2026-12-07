@@ -30,7 +30,7 @@ jobs:
           ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
           ssh -o BatchMode=yes -o IdentitiesOnly=yes root@"$HOST" 'set -euo pipefail
             if [ ! -d /var/www/insightomat/.git ]; then
-              git clone git@github.com-insightomat:racino/nowa_webankieta.git /var/www/insightomat
+              git clone git@github.com-insightomat:racino/insightomat.git /var/www/insightomat
             fi
             cd /var/www/insightomat
             git fetch origin

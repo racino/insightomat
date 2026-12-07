@@ -6,7 +6,7 @@ APP="${APP:-/var/www/insightomat}"
 LOG="${LOG:-/var/log/insightomat-deploy.log}"
 LOCK=/var/lock/insightomat-deploy.lock
 ENV_FILE="$APP/.env.local"
-ORIGIN=git@github.com-insightomat:racino/nowa_webankieta.git
+ORIGIN=git@github.com-insightomat:racino/insightomat.git
 NEW_DIST=.next.new
 
 mkdir -p /var/lock
