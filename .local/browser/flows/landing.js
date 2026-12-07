@@ -21,15 +21,24 @@ async (page) => {
   }
 
   await page.context().clearCookies();
-  const pages = ["/", "/features", "/ai", "/security", "/open-source", "/deployment", "/use-cases", "/pricing", "/contact"];
+  const pages = ["/", "/features", "/ai", "/security", "/open-source", "/deployment", "/use-cases", "/pricing", "/about", "/contact"];
   for (const url of pages) {
     await open(url);
     report.pages[url] = {
       h1: (await page.getByRole("heading", { level: 1 }).first().innerText()).trim(),
       startFree: await page.getByRole("link", { name: "Start free" }).count(),
       openApp: await page.getByRole("link", { name: "Open app" }).count(),
+      customerHero: await page.getByRole("contentinfo").locator("a[href='https://www.customerhero.com']").count(),
     };
   }
+
+  await open("/");
+  await page.getByRole("navigation").getByRole("link", { name: "About us" }).first().click();
+  await page.waitForURL(/\/about$/);
+  report.aboutFromNav = new URL(page.url()).pathname;
+  const companyLink = page.getByRole("contentinfo").locator("a[href='https://www.customerhero.com']").last();
+  report.footerByline = (await page.getByRole("contentinfo").locator("p").last().innerText()).trim();
+  report.companyLinkTarget = await companyLink.getAttribute("target");
 
   await open("/pricing");
   await page.getByRole("main").getByRole("link", { name: "Start free" }).first().click();
