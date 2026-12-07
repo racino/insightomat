@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/icons";
+import { useT } from "@/components/locale";
 import { Button } from "@/components/ui";
 import { tokenHint, variableChoices } from "@/lib/pipe";
 import { fieldClass } from "@/lib/styles";
@@ -49,7 +50,8 @@ export function useTokenInsert(value, onChange) {
 }
 
 export function VariableInsert({ survey, questionId = "", pageId = "", scope = "question", attributeKeys = [], mail = false, disabled = false, compact = false, onInsert }) {
-  const groups = variableChoices(survey, { questionId, pageId, scope, attributeKeys, mail });
+  const { t, locale } = useT();
+  const groups = variableChoices(survey, { questionId, pageId, scope, attributeKeys, mail, locale });
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState(null);
   const rootRef = useRef(null);
@@ -104,8 +106,8 @@ export function VariableInsert({ survey, questionId = "", pageId = "", scope = "
 
   return (
     <div ref={rootRef} className="shrink-0">
-      <Button ref={buttonRef} variant="secondary" icon="variable" aria-expanded={open} aria-haspopup="menu" aria-controls={menuId} aria-label="Wstaw zmienną" className={compact ? "px-2" : ""} onClick={toggle}>
-        {compact ? null : "Wstaw zmienną"}
+      <Button ref={buttonRef} variant="secondary" icon="variable" aria-expanded={open} aria-haspopup="menu" aria-controls={menuId} aria-label={t("Insert variable")} className={compact ? "px-2" : ""} onClick={toggle}>
+        {compact ? null : t("Insert variable")}
       </Button>
       {open && box
         ? createPortal(

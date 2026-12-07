@@ -12,10 +12,10 @@ async (page) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   page.setDefaultTimeout(20000);
 
-  await page.goto(`${origin}/ankiety`);
-  const surveyLink = page.getByRole("link", { name: /odpowiedzi/ }).first();
+  await page.goto(`${origin}/surveys`);
+  const surveyLink = page.getByRole("link", { name: /responses/ }).first();
   await surveyLink.click();
-  await page.waitForURL(/\/ankiety\/[a-f0-9]{24}$/);
+  await page.waitForURL(/\/surveys\/[a-f0-9]{24}$/);
   const surveyId = new URL(page.url()).pathname.split("/")[2];
 
   const captured = [];
@@ -30,7 +30,7 @@ async (page) => {
   });
 
   async function openAgent() {
-    const field = page.getByLabel("Wiadomość");
+    const field = page.getByLabel("Message");
     if (await field.isVisible()) return;
     await page.getByRole("button", { name: "Agent AI" }).click();
     await field.waitFor();
@@ -39,8 +39,8 @@ async (page) => {
   async function ask(text) {
     const before = captured.length;
     await openAgent();
-    await page.getByLabel("Wiadomość").fill(text);
-    await page.getByRole("button", { name: "Wyślij" }).click();
+    await page.getByLabel("Message").fill(text);
+    await page.getByRole("button", { name: "Send" }).click();
     const deadline = Date.now() + 10000;
     while (captured.length === before) {
       if (Date.now() > deadline) throw new Error("Brak żądania agenta");
@@ -48,18 +48,18 @@ async (page) => {
     }
   }
 
-  await page.goto(`${origin}/ankiety/${surveyId}/wyniki/wykresy`);
-  await page.getByRole("link", { name: "Wykresy" }).waitFor();
+  await page.goto(`${origin}/surveys/${surveyId}/results/charts`);
+  await page.getByRole("link", { name: "Charts" }).waitFor();
   await ask("Ile mamy odpowiedzi?");
 
-  await page.goto(`${origin}/ankiety/${surveyId}/zbieranie?kampania=507f1f77bcf86cd799439013&widok=odbiorcy`);
-  await page.getByRole("link", { name: "Zbieranie" }).waitFor();
+  await page.goto(`${origin}/surveys/${surveyId}/collect?campaign=507f1f77bcf86cd799439013&widok=odbiorcy`);
+  await page.getByRole("link", { name: "Collect" }).waitFor();
   await ask("Pokaż odbiorców tej kampanii.");
 
   return {
     charts: captured[0]?.screen,
     collecting: captured[1]?.screen,
-    leaked: captured.some((item) => JSON.stringify(item.messages || []).includes("Ekran w momencie")),
-    hintOnScreen: await page.getByText("Ekran w momencie tej wiadomości").count(),
+    leaked: captured.some((item) => JSON.stringify(item.messages || []).includes("Screen at this message")),
+    hintOnScreen: await page.getByText("Screen at this message").count(),
   };
 }

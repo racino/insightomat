@@ -12,6 +12,7 @@ import { WhyPanel } from "@/components/WhyPanel";
 import { Icon } from "@/components/icons";
 import { TokenField, TokenInput } from "@/components/VariableInsert";
 import { TopicEditor } from "@/components/TopicEditor";
+import { useT } from "@/components/locale";
 import { api, Button, Notice } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { BRANCH_LABEL_PARTS, branchLabel, labelPartsOf } from "@/lib/branchList";
@@ -29,7 +30,7 @@ import { blankOption, blankPage, blankQuestion, leadParagraph, pageName } from "
 import { buttonClass, fieldClass } from "@/lib/styles";
 
 function previewTokenOf(url) {
-  const match = String(url || "").match(/\/podglad\/([^/?#]+)/);
+  const match = String(url || "").match(/\/preview\/([^/?#]+)/);
   return match ? decodeURIComponent(match[1]) : "";
 }
 
@@ -42,7 +43,15 @@ function measurePreviewMenu(button) {
   return { top: rect.bottom + 6, left, width };
 }
 
+const BRANCH_PART_LABELS = {
+  name: "Store name",
+  street: "Street",
+  postalCode: "Postal code",
+  city: "City",
+};
+
 function PreviewStart({ pages, onStart }) {
+  const { t, locale } = useT();
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState(null);
   const rootRef = useRef(null);
@@ -100,7 +109,7 @@ function PreviewStart({ pages, onStart }) {
           onStart("");
         }}
       >
-        Podgląd
+        {t("Preview")}
       </Button>
       {many ? (
         <button
@@ -109,7 +118,7 @@ function PreviewStart({ pages, onStart }) {
           aria-expanded={open}
           aria-haspopup="menu"
           aria-controls={menuId}
-          aria-label="Zacznij podgląd od strony"
+          aria-label={t("Start preview from page")}
           className={buttonClass("secondary", "rounded-l-none! border-l-0! px-2!")}
           onClick={toggle}
         >
@@ -136,7 +145,7 @@ function PreviewStart({ pages, onStart }) {
                     onStart(item.id);
                   }}
                 >
-                  {pageName(index)}
+                  {pageName(index, locale)}
                 </button>
               ))}
             </div>,
@@ -177,11 +186,12 @@ function probeSettingsOf(question) {
 
 function suggestedListName(question) {
   const title = String(question?.title || "").trim();
-  if (!title || title === "Pytanie" || title === "Nowe pytanie") return "Lista tematów";
+  if (!title || title === "Pytanie" || title === "Nowe pytanie" || title === "Question" || title === "New question") return "Topic list";
   return title.slice(0, 80);
 }
 
 function TopicFields({ question, topicsEnabled, topics, topicListId, lists, disabled, onChange, onCreated }) {
+  const { t } = useT();
   const [name, setName] = useState(suggestedListName(question));
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -206,24 +216,24 @@ function TopicFields({ question, topicsEnabled, topics, topicListId, lists, disa
     <>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-0.5" disabled={disabled} checked={Boolean(topicsEnabled)} onChange={(event) => onChange({ topicsEnabled: event.target.checked })} />
-        <span>Szukaj tematów</span>
+        <span>{t("Look for topics")}</span>
       </label>
       {topicsEnabled ? (
         <div className="space-y-3">
           {showPicker ? (
             <label className="block text-sm">
-              <span className="mb-1.5 block font-medium">Lista tematów</span>
+              <span className="mb-1.5 block font-medium">{t("Topic list")}</span>
               <select
                 className={fieldClass}
                 disabled={disabled}
                 value={topicListId || ""}
                 onChange={(event) => onChange({ topicListId: event.target.value, topics: [] })}
               >
-                <option value="">Nowa lista</option>
+                <option value="">{t("New list")}</option>
                 {(lists || []).map((list) => (
                   <option key={list.id} value={list.id}>{list.name}</option>
                 ))}
-                {missing ? <option value={topicListId}>Lista została usunięta</option> : null}
+                {missing ? <option value={topicListId}>{t("This list was deleted")}</option> : null}
               </select>
             </label>
           ) : null}
@@ -231,26 +241,26 @@ function TopicFields({ question, topicsEnabled, topics, topicListId, lists, disa
             <>
               <TopicEditor topics={linked.topics} disabled onChange={() => {}} />
               <p className="text-xs text-muted">
-                Tę listę edytujesz w{" "}
-                <Link href="/ustawienia/tematy" className="font-medium text-accent-dark underline">
-                  ustawieniach zespołu
+                {t("You edit this list in")}{" "}
+                <Link href="/settings/topics" className="font-medium text-accent-dark underline">
+                  {t("team settings")}
                 </Link>
                 .
               </p>
             </>
           ) : missing ? (
-            <p className="text-xs text-muted">Ta lista została usunięta. Wybierz inną albo zapisz nową.</p>
+            <p className="text-xs text-muted">{t("This list was deleted. Pick another or save a new one.")}</p>
           ) : (
             <>
               <label className="block text-sm">
-                <span className="mb-1.5 block font-medium">Nazwa listy</span>
+                <span className="mb-1.5 block font-medium">{t("List name")}</span>
                 <input className={fieldClass} maxLength={80} disabled={disabled || pending} value={name} onChange={(event) => setName(event.target.value)} />
               </label>
               <TopicEditor topics={topics} disabled={disabled || pending} onChange={(next) => onChange({ topics: next })} />
-              <p className="text-xs text-muted">Na wynikach pojawi się wykres sentymentu, na przykład obsługa klienta: 0,9.</p>
+              <p className="text-xs text-muted">{t("Results will show a sentiment chart, for example customer service: 0.9.")}</p>
               {disabled ? null : (
                 <Button icon="check" disabled={pending || !name.trim() || !named} onClick={saveList}>
-                  {pending ? "Zapisywanie…" : "Zapisz listę"}
+                  {pending ? t("Saving…") : t("Save list")}
                 </Button>
               )}
               <Notice>{error}</Notice>
@@ -263,6 +273,7 @@ function TopicFields({ question, topicsEnabled, topics, topicListId, lists, disa
 }
 
 function RecordingSettings({ question, lists, disabled, onChange, onCreated }) {
+  const { t } = useT();
   const settings = recordingSettingsOf(question);
   function patch(next) {
     onChange({ ...settings, ...next });
@@ -270,7 +281,7 @@ function RecordingSettings({ question, lists, disabled, onChange, onCreated }) {
   return (
     <div className="space-y-3">
       <label className="block text-sm">
-        <span className="mb-1.5 block font-medium">Maksymalny czas (sekundy)</span>
+        <span className="mb-1.5 block font-medium">{t("Maximum duration (seconds)")}</span>
         <input
           className={fieldClass}
           type="number"
@@ -281,14 +292,14 @@ function RecordingSettings({ question, lists, disabled, onChange, onCreated }) {
           onChange={(event) => patch({ maxDurationSec: Math.min(180, Math.max(15, Number(event.target.value) || 120)) })}
         />
       </label>
-      <p className="text-xs text-muted">Po wysłaniu odpowiedzi nagranie trafia do magazynu. Zaznaczone analizy uruchamiają się same.</p>
+      <p className="text-xs text-muted">{t("After submit the recording goes to storage. Selected analyses run automatically.")}</p>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-0.5" disabled={disabled} checked={settings.transcript} onChange={(event) => patch({ transcript: event.target.checked })} />
-        <span>Transkrypcja</span>
+        <span>{t("Transcription")}</span>
       </label>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-0.5" disabled={disabled} checked={settings.summary} onChange={(event) => patch({ summary: event.target.checked })} />
-        <span>Podsumowanie AI</span>
+        <span>{t("AI summary")}</span>
       </label>
       <TopicFields
         key={question.id}
@@ -306,6 +317,7 @@ function RecordingSettings({ question, lists, disabled, onChange, onCreated }) {
 }
 
 function FileSettings({ question, disabled, onChange }) {
+  const { t } = useT();
   const settings = normalizeFileSettings(question.settings);
   const [extensionsText, setExtensionsText] = useState(() => settings.extensions.join(", "));
   function patch(next) {
@@ -314,11 +326,11 @@ function FileSettings({ question, disabled, onChange }) {
   return (
     <div className="space-y-3">
       <label className="block text-sm">
-        <span className="mb-1.5 block font-medium">Rozszerzenia</span>
+        <span className="mb-1.5 block font-medium">{t("Extensions")}</span>
         <input
           className={fieldClass}
           disabled={disabled}
-          placeholder="Wszystkie, na przykład pdf, docx"
+          placeholder={t("Any, for example pdf, docx")}
           value={extensionsText}
           onChange={(event) => {
             const text = event.target.value;
@@ -327,10 +339,10 @@ function FileSettings({ question, disabled, onChange }) {
           }}
         />
       </label>
-      <p className="text-xs text-muted">Puste pole przyjmuje każdy plik. Wpisz listę, żeby ograniczyć wybór.</p>
+      <p className="text-xs text-muted">{t("Leave empty to accept any file. Enter a list to restrict choices.")}</p>
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Maksymalny rozmiar (MB)</span>
+          <span className="mb-1.5 block font-medium">{t("Maximum size (MB)")}</span>
           <input
             className={fieldClass}
             type="number"
@@ -342,7 +354,7 @@ function FileSettings({ question, disabled, onChange }) {
           />
         </label>
         <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Liczba plików</span>
+          <span className="mb-1.5 block font-medium">{t("Number of files")}</span>
           <input
             className={fieldClass}
             type="number"
@@ -354,17 +366,16 @@ function FileSettings({ question, disabled, onChange }) {
           />
         </label>
       </div>
-      <p className="text-xs text-muted">Domyślnie 5 MB i jeden plik. Górna granica to 25 MB i 10 plików.</p>
+      <p className="text-xs text-muted">{t("Default is 5 MB and one file. The limit is 25 MB and 10 files.")}</p>
     </div>
   );
 }
 
-function setsPhrase(count) {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (count === 1) return "1 zestaw";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} zestawy`;
-  return `${count} zestawów`;
+function setsPhrase(count, plural) {
+  return plural(count, {
+    en: { one: "1 set", other: "{n} sets" },
+    pl: { one: "1 zestaw", few: "{n} zestawy", many: "{n} zestawów", other: "{n} zestawów" },
+  });
 }
 
 function swap(list, index, direction) {
@@ -382,7 +393,7 @@ const nudgeClass = `${iconButtonClass} hover:bg-black/5`;
 const trashClass = `${iconButtonClass} hover:bg-rose-50 hover:text-rose-700`;
 const actionGroupClass = "flex shrink-0 items-center gap-0.5";
 
-function questionMoveState(pages, pageId, questionId) {
+function questionMoveState(pages, pageId, questionId, t) {
   const pageIndex = pages.findIndex((item) => item.id === pageId);
   const page = pages[pageIndex];
   const questionIndex = page?.questions?.findIndex((item) => item.id === questionId) ?? -1;
@@ -394,8 +405,8 @@ function questionMoveState(pages, pageId, questionId) {
   return {
     canUp: !atTop || hasPrev,
     canDown: !atBottom || hasNext,
-    upAria: atTop && hasPrev ? "Przenieś pytanie na poprzednią stronę" : "Przesuń pytanie wyżej",
-    downAria: atBottom && hasNext ? "Przenieś pytanie na następną stronę" : "Przesuń pytanie niżej",
+    upAria: atTop && hasPrev ? t("Move question to previous page") : t("Move question up"),
+    downAria: atBottom && hasNext ? t("Move question to next page") : t("Move question down"),
   };
 }
 
@@ -429,6 +440,7 @@ function dropIndex(container, clientY) {
 }
 
 function ItemEditor({ items, onChange, onRemove, addLabel, min = 2, disabled = false, menu = null }) {
+  const { t } = useT();
   function removeAt(index) {
     if (onRemove && onRemove(items[index]) === false) return;
     onChange(items.filter((_, itemIndex) => itemIndex !== index));
@@ -447,28 +459,27 @@ function ItemEditor({ items, onChange, onRemove, addLabel, min = 2, disabled = f
             menu={menu}
             onChange={(label) => onChange(items.map((entry, itemIndex) => (itemIndex === index ? { ...entry, label } : entry)))}
           />
-          <Button variant="ghost" icon="arrow-up" aria-label="Przesuń wyżej" disabled={disabled || index === 0} onClick={() => onChange(swap(items, index, -1))} />
-          <Button variant="ghost" icon="arrow-down" aria-label="Przesuń niżej" disabled={disabled || index === items.length - 1} onClick={() => onChange(swap(items, index, 1))} />
+          <Button variant="ghost" icon="arrow-up" aria-label={t("Move up")} disabled={disabled || index === 0} onClick={() => onChange(swap(items, index, -1))} />
+          <Button variant="ghost" icon="arrow-down" aria-label={t("Move down")} disabled={disabled || index === items.length - 1} onClick={() => onChange(swap(items, index, 1))} />
           <Button variant="danger" icon="trash" disabled={disabled || items.length <= min} onClick={() => removeAt(index)}>
-            Usuń
+            {t("Delete")}
           </Button>
         </div>
       ))}
       {disabled ? null : (
         <Button variant="secondary" icon="plus" onClick={() => onChange([...items, blankOption(`${addLabel} ${items.length + 1}`)])}>
-          Dodaj
+          {t("Add")}
         </Button>
       )}
     </div>
   );
 }
 
-function branchPhrase(count) {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (count === 1) return "1 oddział";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} oddziały`;
-  return `${count} oddziałów`;
+function branchPhrase(count, plural) {
+  return plural(count, {
+    en: { one: "1 branch", other: "{n} branches" },
+    pl: { one: "1 oddział", few: "{n} oddziały", many: "{n} oddziałów", other: "{n} oddziałów" },
+  });
 }
 
 function labelPartSettings(question, id, checked) {
@@ -489,6 +500,7 @@ function editorPages(survey, canWrite) {
 }
 
 export function Builder({ survey, canWrite, branches = [], attributeKeys = [], topicLists: topicListsProp = [] }) {
+  const { t, locale, plural } = useT();
   const boot = useRef(null);
   if (!boot.current) boot.current = editorPages(survey, canWrite);
   const [pages, setPages] = useState(boot.current.pages);
@@ -538,13 +550,13 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
       skipSave.current = false;
       return undefined;
     }
-    setSaveState("Zapisywanie…");
+    setSaveState("saving");
     const timer = setTimeout(async () => {
       try {
         const data = await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { pages, variables } });
         noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
         if (data.previewUrl) setPreviewUrl(data.previewUrl);
-        setSaveState("Zapisano");
+        setSaveState("saved");
       } catch (error) {
         setSaveState(error.message);
       }
@@ -559,7 +571,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
   function addChosenQuestion(type) {
     const target = pages.find((item) => item.id === addPageId);
     if (!target || !type) return;
-    const created = blankQuestion(type);
+    const created = blankQuestion(type, locale);
     updatePage(target.id, { questions: [...target.questions, created] });
     setPageId(target.id);
     setQuestionId(created.id);
@@ -582,7 +594,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
     }
     if (type === "matrix") {
       if (!next.rows?.length) next.rows = [blankOption("Wiersz 1"), blankOption("Wiersz 2")];
-      if (!next.columns || next.columns.length < 2) next.columns = [blankOption("Źle"), blankOption("Średnio"), blankOption("Dobrze")];
+      if (!next.columns || next.columns.length < 2) next.columns = [blankOption("Poor"), blankOption("Average"), blankOption("Good")];
     }
     if (type === "rating") next.settings = { max: next.settings?.max || 5 };
     if (type === "maxdiff") {
@@ -632,14 +644,14 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
   }
 
   function orderIssues(list) {
-    return validateSurvey({ ...survey, pages: list }).filter((item) => item.code === "forward" || item.code === "backward");
+    return validateSurvey({ ...survey, pages: list }, locale).filter((item) => item.code === "forward" || item.code === "backward");
   }
 
   function confirmOrder(before, after) {
     const seen = new Set(orderIssues(before).map((item) => `${item.code}:${item.ruleId}`));
     const fresh = orderIssues(after).filter((item) => !seen.has(`${item.code}:${item.ruleId}`));
     if (!fresh.length) return true;
-    return window.confirm(`${fresh.map((item) => item.message).join("\n\n")}\n\nPrzesunąć mimo to? Reguła zostanie oznaczona jako błędna.`);
+    return window.confirm(t("{messages}\n\nMove anyway? The rule will be marked as invalid.", { messages: fresh.map((item) => item.message).join("\n\n") }));
   }
 
   function openImpact(next) {
@@ -704,13 +716,13 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
     };
     const rules = rulesAffectedByQuestion({ ...survey, pages: pagesRef.current, variables: variablesRef.current }, entryId);
     if (!rules.length) {
-      if (!window.confirm("Usunąć to pytanie?")) return;
+      if (!window.confirm(t("Delete this question?"))) return;
       finish(pagesRef.current);
       return;
     }
-    const note = stripMatching(pagesRef.current, predicate).removedJumps.length ? "Skok, któremu nie zostanie żaden warunek, zostanie usunięty." : "";
+    const note = stripMatching(pagesRef.current, predicate).removedJumps.length ? t("A jump with no remaining conditions will be removed.") : "";
     openImpact({
-      title: "To pytanie jest używane w regułach",
+      title: t("This question is used in rules"),
       rules,
       note,
       apply: () => finish(stripMatching(pagesRef.current, predicate).pages),
@@ -742,16 +754,16 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
     };
     const rules = rulesAffectedByPage({ ...survey, pages: pagesRef.current, variables: variablesRef.current }, pageIdToRemove).map((rule) => ({
       ...rule,
-      sentence: rule.jump?.target?.type === "page" && rule.jump.target.id === pageIdToRemove ? `${rule.sentence} Ten skok zostanie usunięty.` : rule.sentence,
+      sentence: rule.jump?.target?.type === "page" && rule.jump.target.id === pageIdToRemove ? `${rule.sentence}${t(" This jump will be removed.")}` : rule.sentence,
     }));
     if (!rules.length) {
-      if (!window.confirm("Usunąć tę stronę razem z pytaniami?")) return;
+      if (!window.confirm(t("Delete this page and its questions?"))) return;
       finish(pagesRef.current);
       return;
     }
-    const note = stripMatching(pagesRef.current, predicate).removedJumps.length ? "Skok, któremu nie zostanie żaden warunek, zostanie usunięty." : "";
+    const note = stripMatching(pagesRef.current, predicate).removedJumps.length ? t("A jump with no remaining conditions will be removed.") : "";
     openImpact({
-      title: "Ta strona jest używana w regułach",
+      title: t("This page is used in rules"),
       rules,
       note,
       apply: () => finish(stripMatching(pagesRef.current, predicate).pages),
@@ -804,7 +816,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
   const liveSurvey = { ...survey, pages, variables };
   const questionMenu = question ? { survey: liveSurvey, questionId: question.id, pageId: page?.id || "", scope: "question", attributeKeys } : null;
   const pageMenu = page ? { survey: liveSurvey, pageId: page.id, scope: "page", attributeKeys } : null;
-  const issues = validateSurvey(liveSurvey);
+  const issues = validateSurvey(liveSurvey, locale);
   const usage = usageByQuestion(liveSurvey);
   const usedRules = question ? usage.get(question.id) || [] : [];
   const highlightIds = new Set();
@@ -883,7 +895,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
     return (
       <div className="space-y-3">
         <Button variant="secondary" icon="arrow-left" onClick={() => setPreview(false)}>
-          Wróć do edycji
+          {t("Back to editing")}
         </Button>
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <SurveyRunner key={previewKey} survey={liveSurvey} mode="preview" startPageId={previewStart} previewToken={previewTokenOf(previewUrl)} embedded branches={branches} onAnswers={setPreviewAnswers} variableValues={previewVariables} />
@@ -903,7 +915,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted" aria-live="polite">
-          {saveState === "Zapisano" ? "Wszystkie zmiany zapisane" : saveState}
+          {saveState === "saved" ? t("All changes saved") : saveState === "saving" ? t("Saving…") : saveState}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <PreviewStart
@@ -918,18 +930,18 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
             }}
           />
           <Button variant="secondary" icon="variable" onClick={() => { setPreview(false); setLogicOpen(true); }}>
-            Zmienne
+            {t("Variables")}
           </Button>
         </div>
       </div>
       {issues.length ? (
         <div className="rounded-2xl border border-line bg-card p-4 text-sm">
-          <p className="font-medium">Reguły</p>
+          <p className="font-medium">{t("Rules")}</p>
           <ul className="mt-2 space-y-1">
             {issues.map((item, index) => (
               <li key={`${item.code}:${item.ruleId}:${item.questionId}:${index}`}>
                 <button type="button" className="text-left hover:underline" onClick={() => focusIssue(item)}>
-                  <span className="font-medium">{item.severity === "error" ? "Błąd" : item.severity === "warning" ? "Uwaga" : "Informacja"}.</span> {item.message}
+                  <span className="font-medium">{item.severity === "error" ? t("Error") : item.severity === "warning" ? t("Warning") : t("Information")}.</span> {item.message}
                 </button>
               </li>
             ))}
@@ -949,31 +961,31 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
               >
                 <div className={`flex items-center gap-1 border-b border-line px-3 py-2 ${item.id === page?.id && !question ? "bg-accent-soft text-ink" : ""}`}>
                   <button type="button" className="min-w-0 flex-1 truncate rounded-lg px-1 py-1 text-left text-sm font-medium" onClick={() => { setPageId(item.id); setQuestionId(""); }}>
-                    {pageName(index)}
+                    {pageName(index, locale)}
                   </button>
                   {item.displayCondition || item.jumps?.length ? (
                     <span
                       title={[
-                        item.displayCondition ? `Pokaż tę stronę, jeśli ${describeCondition(item.displayCondition, liveSurvey, liveSurvey.variables)}` : "",
-                        ...(item.jumps || []).map((jump) => describeJump(jump, liveSurvey, liveSurvey.variables)),
+                        item.displayCondition ? t("Show this page if {condition}", { condition: describeCondition(item.displayCondition, liveSurvey, liveSurvey.variables, locale) }) : "",
+                        ...(item.jumps || []).map((jump) => describeJump(jump, liveSurvey, liveSurvey.variables, locale)),
                       ].filter(Boolean).join("\n")}
                       className={`shrink-0 rounded-full px-1.5 text-[10px] font-medium ${item.id === page?.id && !question ? "bg-card text-ink" : "bg-accent-soft"}`}
                     >
-                      {item.jumps?.length ? "Skok" : "Jeśli"}
+                      {item.jumps?.length ? t("Jump") : t("If")}
                     </span>
                   ) : null}
                   {canWrite ? (
                     <div className={actionGroupClass}>
-                      <button type="button" className={nudgeClass} aria-label="Kopiuj stronę" onClick={() => copyPage(index)}><Icon name="copy" /></button>
-                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę wyżej" disabled={index === 0} onClick={() => movePage(index, -1)}><Icon name="arrow-up" /></button>
-                      <button type="button" className={nudgeClass} aria-label="Przesuń stronę niżej" disabled={index === pages.length - 1} onClick={() => movePage(index, 1)}><Icon name="arrow-down" /></button>
-                      <button type="button" className={trashClass} aria-label="Usuń stronę" disabled={pages.length < 2} onClick={() => removePage(item.id)}><Icon name="trash" /></button>
+                      <button type="button" className={nudgeClass} aria-label={t("Copy page")} onClick={() => copyPage(index)}><Icon name="copy" /></button>
+                      <button type="button" className={nudgeClass} aria-label={t("Move page up")} disabled={index === 0} onClick={() => movePage(index, -1)}><Icon name="arrow-up" /></button>
+                      <button type="button" className={nudgeClass} aria-label={t("Move page down")} disabled={index === pages.length - 1} onClick={() => movePage(index, 1)}><Icon name="arrow-down" /></button>
+                      <button type="button" className={trashClass} aria-label={t("Delete page")} disabled={pages.length < 2} onClick={() => removePage(item.id)}><Icon name="trash" /></button>
                     </div>
                   ) : null}
                 </div>
                 <div className="space-y-1 px-3 py-2">
                   {item.questions.map((entry, questionIndex) => {
-                    const shift = questionMoveState(pages, item.id, entry.id);
+                    const shift = questionMoveState(pages, item.id, entry.id, t);
                     const selected = entry.id === question?.id;
                     const used = usage.get(entry.id) || [];
                     const markBefore = dragId && dropAt?.pageId === item.id && dropAt.index === questionIndex;
@@ -1002,12 +1014,12 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                           >
                             <span className="mt-0.5 w-5 shrink-0 text-xs tabular-nums opacity-70">{questionNumbers.get(entry.id)}</span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate">{labelTokens(entry.title, liveSurvey) || (entry.type === "text" ? "Paragraf" : "Pytanie")}</span>
-                              <span className="block truncate text-xs opacity-70">{typeLabel(entry.type)}</span>
+                              <span className="block truncate">{labelTokens(entry.title, liveSurvey) || (entry.type === "text" ? t("Paragraph") : t("Question"))}</span>
+                              <span className="block truncate text-xs opacity-70">{typeLabel(entry.type, locale)}</span>
                             </span>
                             {entry.displayCondition ? (
-                              <span title={describeCondition(entry.displayCondition, liveSurvey, liveSurvey.variables)} className="mt-0.5 shrink-0 rounded-full bg-card px-1.5 text-[10px] font-medium text-ink">
-                                Jeśli
+                              <span title={describeCondition(entry.displayCondition, liveSurvey, liveSurvey.variables, locale)} className="mt-0.5 shrink-0 rounded-full bg-card px-1.5 text-[10px] font-medium text-ink">
+                                {t("If")}
                               </span>
                             ) : null}
                           </button>
@@ -1018,15 +1030,18 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                               className="shrink-0 px-1 text-left text-xs underline"
                               onClick={() => setHighlightSource((current) => (current === entry.id ? "" : entry.id))}
                             >
-                              {used.length === 1 ? "używane w 1 regule" : `używane w ${used.length} regułach`}
+                              {plural(used.length, {
+                                en: { one: "used in 1 rule", other: "used in {n} rules" },
+                                pl: { one: "używane w 1 regule", few: "używane w {n} regułach", many: "używane w {n} regułach", other: "używane w {n} regułach" },
+                              })}
                             </button>
                           ) : null}
                           {canWrite && shift ? (
                             <div className={actionGroupClass}>
-                              <button type="button" data-nudge="" className={nudgeClass} aria-label="Kopiuj pytanie" onClick={() => copyQuestion(item.id, entry.id)}><Icon name="copy" /></button>
+                              <button type="button" data-nudge="" className={nudgeClass} aria-label={t("Copy question")} onClick={() => copyQuestion(item.id, entry.id)}><Icon name="copy" /></button>
                               <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.upAria} disabled={!shift.canUp} onClick={() => shiftQuestion(entry.id, -1)}><Icon name="arrow-up" /></button>
                               <button type="button" data-nudge="" className={nudgeClass} aria-label={shift.downAria} disabled={!shift.canDown} onClick={() => shiftQuestion(entry.id, 1)}><Icon name="arrow-down" /></button>
-                              <button type="button" data-nudge="" className={trashClass} aria-label="Usuń pytanie" disabled={item.questions.length < 2} onClick={() => removeQuestion(item, entry.id)}><Icon name="trash" /></button>
+                              <button type="button" data-nudge="" className={trashClass} aria-label={t("Delete question")} disabled={item.questions.length < 2} onClick={() => removeQuestion(item, entry.id)}><Icon name="trash" /></button>
                             </div>
                           ) : null}
                       </div>
@@ -1036,7 +1051,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                 {canWrite ? (
                   <div className="px-3 pb-3">
                     <Button variant="secondary" icon="plus" onClick={() => setAddPageId(item.id)}>
-                      Dodaj pytanie
+                      {t("Add question")}
                     </Button>
                   </div>
                 ) : null}
@@ -1049,7 +1064,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                     icon="plus"
                     className="my-1"
                     onClick={() => {
-                      const created = blankPage(index + 2);
+                      const created = blankPage(index + 2, locale);
                       const next = [...pages];
                       next.splice(index + 1, 0, created);
                       setPages(next);
@@ -1057,7 +1072,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                       setQuestionId(created.questions[0].id);
                     }}
                   >
-                    Dodaj stronę
+                    {t("Add page")}
                   </Button>
                   {index < pages.length - 1 ? <span aria-hidden="true" className="h-3 w-px bg-line" /> : null}
                 </div>
@@ -1079,20 +1094,20 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                 <HtmlSourceEditor key={question.id} settings={question.settings} disabled={!canWrite} menu={questionMenu} onChange={(settings) => updateQuestion(question.id, { settings })} />
               ) : question.type === "text" ? (
                 <>
-                  <p className="text-sm text-muted">Tytuł i opis są opcjonalne. Możesz podać tylko jeden z nich.</p>
-                  <TokenField label="Tytuł" multiline rows={2} className="text-base font-medium" value={question.title} disabled={!canWrite} maxLength={500} placeholder="Opcjonalny" menu={questionMenu} onChange={(title) => updateQuestion(question.id, { title })} />
-                  <TokenField label="Opis" multiline rows={3} value={question.description || ""} disabled={!canWrite} maxLength={4000} placeholder="Opcjonalny" menu={questionMenu} onChange={(description) => updateQuestion(question.id, { description })} />
+                  <p className="text-sm text-muted">{t("Title and description are optional. You may fill in only one.")}</p>
+                  <TokenField label={t("Title")} multiline rows={2} className="text-base font-medium" value={question.title} disabled={!canWrite} maxLength={500} placeholder={t("Optional")} menu={questionMenu} onChange={(title) => updateQuestion(question.id, { title })} />
+                  <TokenField label={t("Description")} multiline rows={3} value={question.description || ""} disabled={!canWrite} maxLength={4000} placeholder={t("Optional")} menu={questionMenu} onChange={(description) => updateQuestion(question.id, { description })} />
                 </>
               ) : (
                 <>
-              <TokenField label="Treść pytania" multiline rows={3} className="text-base font-medium" value={question.title} disabled={!canWrite} maxLength={500} menu={questionMenu} onChange={(title) => updateQuestion(question.id, { title })} />
-              <TokenField label="Dopisek" multiline rows={2} value={question.description || ""} disabled={!canWrite} maxLength={1000} menu={questionMenu} onChange={(description) => updateQuestion(question.id, { description })} />
+              <TokenField label={t("Question text")} multiline rows={3} className="text-base font-medium" value={question.title} disabled={!canWrite} maxLength={500} menu={questionMenu} onChange={(title) => updateQuestion(question.id, { title })} />
+              <TokenField label={t("Subtitle")} multiline rows={2} value={question.description || ""} disabled={!canWrite} maxLength={1000} menu={questionMenu} onChange={(description) => updateQuestion(question.id, { description })} />
               {CHOICE_TYPES.has(question.type) || question.type === "maxdiff" ? (
                 <div>
-                  <p className="mb-2 text-sm font-medium">{question.type === "maxdiff" ? "Cechy" : "Opcje"}</p>
+                  <p className="mb-2 text-sm font-medium">{question.type === "maxdiff" ? t("Traits") : t("Options")}</p>
                   <ItemEditor
                     items={question.options || []}
-                    addLabel={question.type === "maxdiff" ? "Cecha" : "Opcja"}
+                    addLabel={question.type === "maxdiff" ? t("Trait") : t("Option")}
                     min={question.type === "maxdiff" ? 3 : 2}
                     disabled={!canWrite}
                     menu={questionMenu}
@@ -1100,9 +1115,9 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                       const rules = rulesAffectedByOption({ ...survey, pages: pagesRef.current, variables: variablesRef.current }, option.id);
                       if (!rules.length) return true;
                       const predicate = (clause) => (clause.operator === "in" || clause.operator === "not_in") && Array.isArray(clause.value) && clause.value.includes(option.id);
-                      const note = stripMatching(pagesRef.current, predicate).removedJumps.length ? "Skok, któremu nie zostanie żaden warunek, zostanie usunięty." : "";
+                      const note = stripMatching(pagesRef.current, predicate).removedJumps.length ? t("A jump with no remaining conditions will be removed.") : "";
                       openImpact({
-                        title: "Ta odpowiedź jest używana w regułach",
+                        title: t("This answer is used in rules"),
                         rules,
                         note,
                         apply: () => {
@@ -1133,12 +1148,12 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
               {question.type === "matrix" ? (
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
-                    <p className="mb-2 text-sm font-medium">Wiersze</p>
-                    <ItemEditor items={question.rows || []} addLabel="Wiersz" min={1} disabled={!canWrite} menu={questionMenu} onChange={(rows) => updateQuestion(question.id, { rows })} />
+                    <p className="mb-2 text-sm font-medium">{t("Rows")}</p>
+                    <ItemEditor items={question.rows || []} addLabel={t("Row")} min={1} disabled={!canWrite} menu={questionMenu} onChange={(rows) => updateQuestion(question.id, { rows })} />
                   </div>
                   <div>
-                    <p className="mb-2 text-sm font-medium">Kolumny</p>
-                    <ItemEditor items={question.columns || []} addLabel="Kolumna" disabled={!canWrite} menu={questionMenu} onChange={(columns) => updateQuestion(question.id, { columns })} />
+                    <p className="mb-2 text-sm font-medium">{t("Columns")}</p>
+                    <ItemEditor items={question.columns || []} addLabel={t("Column")} disabled={!canWrite} menu={questionMenu} onChange={(columns) => updateQuestion(question.id, { columns })} />
                   </div>
                 </div>
               ) : null}
@@ -1151,13 +1166,13 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
             {question.type !== "html" && question.type !== "text" ? (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" disabled={!canWrite} checked={Boolean(question.required)} onChange={(event) => updateQuestion(question.id, { required: event.target.checked })} />
-                Wymagane
+                {t("Required")}
               </label>
             ) : null}
             {question.type === "probe" ? (
               <div className="space-y-3">
                 <label className="block text-sm">
-                  <span className="mb-1.5 block font-medium">Maksymalna liczba dopytań</span>
+                  <span className="mb-1.5 block font-medium">{t("Maximum follow-ups")}</span>
                   <input
                     className={fieldClass}
                     type="number"
@@ -1206,10 +1221,10 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                       })
                     }
                   >
-                    Przywróć domyślny
+                    {t("Restore default")}
                   </Button>
                 ) : null}
-                <p className="text-xs text-muted">Model dopyta tylko wtedy, gdy odpowiedź jest zbyt krótka albo ogólnikowa. Pusty prompt wraca do domyślnego.</p>
+                <p className="text-xs text-muted">{t("The model follows up only when the answer is too short or vague. An empty prompt reverts to the default.")}</p>
                 <TopicFields
                   key={question.id}
                   question={question}
@@ -1237,14 +1252,14 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
             ) : null}
             {question.type === "rating" ? (
               <label className="block text-sm">
-                <span className="mb-1.5 block font-medium">Skala do</span>
+                <span className="mb-1.5 block font-medium">{t("Scale up to")}</span>
                 <input className={fieldClass} type="number" min={3} max={10} disabled={!canWrite} value={question.settings?.max || 5} onChange={(event) => updateQuestion(question.id, { settings: { max: Number(event.target.value) } })} />
               </label>
             ) : null}
             {question.type === "maxdiff" ? (
               <div className="space-y-2">
                 <label className="block text-sm">
-                  <span className="mb-1.5 block font-medium">Cech w zestawie</span>
+                  <span className="mb-1.5 block font-medium">{t("Traits per set")}</span>
                   <input
                     className={fieldClass}
                     type="number"
@@ -1256,26 +1271,26 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                   />
                 </label>
                 <p className="text-xs text-muted">
-                  Respondent zobaczy {setsPhrase(maxDiffDesign(question).sets.length)} i w każdym wskaże najważniejszą oraz najmniej ważną cechę.
-                  {missingMaxDiffFeatures(question) ? " Zwiększ liczbę cech w zestawie albo skróć listę, żeby każda cecha pojawiła się w zestawach." : ""}
+                  {t("The respondent will see {sets} and in each pick the most and least important trait.", { sets: setsPhrase(maxDiffDesign(question).sets.length, plural) })}
+                  {missingMaxDiffFeatures(question) ? ` ${t("Increase traits per set or shorten the list so every trait appears in the sets.")}` : ""}
                 </p>
               </div>
             ) : null}
             {question.type === "branch" ? (
               <div className="space-y-3">
                 {branches.length ? (
-                  <p className="text-xs text-muted">Aktywny katalog liczy {branchPhrase(branches.length)}.</p>
+                  <p className="text-xs text-muted">{t("The active catalog has {branches}.", { branches: branchPhrase(branches.length, plural) })}</p>
                 ) : (
                   <p className="text-xs text-muted">
-                    Dodaj oddziały w{" "}
-                    <Link href="/ustawienia/oddzialy" className="font-medium text-accent-dark underline">
-                      ustawieniach firmy
+                    {t("Add branches in")}{" "}
+                    <Link href="/settings/branches" className="font-medium text-accent-dark underline">
+                      {t("company settings")}
                     </Link>
-                    , żeby respondent mógł je wybrać.
+                    {t(", so the respondent can pick one.")}
                   </p>
                 )}
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">Podpowiedź</p>
+                  <p className="text-sm font-medium">{t("Hint")}</p>
                   {BRANCH_LABEL_PARTS.map((part) => {
                     const parts = labelPartsOf(question.settings);
                     const checked = parts.includes(part.id);
@@ -1288,13 +1303,15 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                           checked={checked}
                           onChange={(event) => updateQuestion(question.id, { settings: labelPartSettings(question, part.id, event.target.checked) })}
                         />
-                        <span>{part.label}</span>
+                        <span>{t(BRANCH_PART_LABELS[part.id])}</span>
                       </label>
                     );
                   })}
                   {branches.length ? (
                     <p className="text-xs text-muted">
-                      Na przykład: {branchLabel(branches.find((branch) => branchLabel(branch, labelPartsOf(question.settings))) || branches[0], labelPartsOf(question.settings))}
+                      {t("For example: {example}", {
+                        example: branchLabel(branches.find((branch) => branchLabel(branch, labelPartsOf(question.settings))) || branches[0], labelPartsOf(question.settings)),
+                      })}
                     </p>
                   ) : null}
                 </div>
@@ -1306,9 +1323,9 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                     checked={Boolean(question.settings?.showAll)}
                     onChange={(event) => updateQuestion(question.id, { settings: { ...question.settings, showAll: event.target.checked } })}
                   />
-                  <span>Pokaż od razu wszystkie oddziały</span>
+                  <span>{t("Show all branches immediately")}</span>
                 </label>
-                <p className="text-xs text-muted">Domyślnie respondent szuka oddziału w polu z podpowiedziami.</p>
+                <p className="text-xs text-muted">{t("By default the respondent searches for a branch in the suggestion field.")}</p>
                 <label className="flex items-start gap-2 text-sm">
                   <input
                     type="checkbox"
@@ -1317,23 +1334,23 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                     checked={Boolean(question.settings?.geolocation)}
                     onChange={(event) => updateQuestion(question.id, { settings: { ...question.settings, geolocation: event.target.checked } })}
                   />
-                  <span>Pozwól użyć geolokalizacji</span>
+                  <span>{t("Allow geolocation")}</span>
                 </label>
                 <p className="text-xs text-muted">
                   {branches.some((branch) => branch.lat != null && branch.lng != null)
-                    ? "Po zgodzie lista ustawi się od najbliższego oddziału."
-                    : "Geolokalizacja włączy się, gdy aktywny plik będzie miał współrzędne."}
+                    ? t("After consent the list starts from the nearest branch.")
+                    : t("Geolocation turns on when the active file has coordinates.")}
                 </p>
               </div>
             ) : null}
             {question.type === "number" ? (
               <div className="grid grid-cols-2 gap-2">
                 <label className="block text-sm">
-                  <span className="mb-1.5 block font-medium">Minimum</span>
+                  <span className="mb-1.5 block font-medium">{t("Minimum")}</span>
                   <input className={fieldClass} type="number" disabled={!canWrite} value={question.settings?.min ?? ""} onChange={(event) => updateQuestion(question.id, { settings: { ...question.settings, min: event.target.value } })} />
                 </label>
                 <label className="block text-sm">
-                  <span className="mb-1.5 block font-medium">Maksimum</span>
+                  <span className="mb-1.5 block font-medium">{t("Maximum")}</span>
                   <input className={fieldClass} type="number" disabled={!canWrite} value={question.settings?.max ?? ""} onChange={(event) => updateQuestion(question.id, { settings: { ...question.settings, max: event.target.value } })} />
                 </label>
               </div>
@@ -1343,11 +1360,11 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
             <section className="space-y-4 rounded-2xl border border-line bg-card p-4">
               {canWrite || question.displayCondition?.clauses?.length ? (
                 <>
-                  <h2 className="text-sm font-medium">Warunek wyświetlania</h2>
+                  <h2 className="text-sm font-medium">{t("Display condition")}</h2>
                   <ConditionEditor
                     plain
-                    buttonLabel="Dodaj warunek wyświetlania"
-                    sentenceLead="Pokaż to pytanie, jeśli"
+                    buttonLabel={t("Add display condition")}
+                    sentenceLead={t("Show this question if")}
                     condition={question.displayCondition}
                     onChange={(displayCondition) => updateQuestion(question.id, { displayCondition })}
                     survey={liveSurvey}
@@ -1361,7 +1378,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
               ) : null}
               {usedRules.length ? (
                 <div className={`space-y-2 ${canWrite || question.displayCondition?.clauses?.length ? "border-t border-line pt-4" : ""}`}>
-                  <h3 className="text-sm font-medium">Używane w regułach</h3>
+                  <h3 className="text-sm font-medium">{t("Used in rules")}</h3>
                   <ul className="space-y-2 text-sm">
                     {usedRules.map((rule, index) => (
                       <li key={`${rule.ruleId}:${index}`}>
@@ -1377,7 +1394,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                             openRule(rule);
                           }}
                         >
-                          {describeUsage(rule, liveSurvey, variables)}
+                          {describeUsage(rule, liveSurvey, variables, locale)}
                         </button>
                       </li>
                     ))}

@@ -1,9 +1,10 @@
 import { runAgent } from "@/lib/account/agent";
 import { describeScreen } from "@/lib/screenContext";
-import { ACCOUNT_TOKEN_LIMIT_MESSAGE } from "@/lib/usage";
+import { ACCOUNT_TOKEN_LIMIT_MESSAGE, presentMessage } from "@/lib/usage";
 import { guard } from "@/lib/auth";
 import { aiEnabled } from "@/lib/config";
 import { fail, readJson } from "@/lib/http";
+import { normalizeLocale } from "@/lib/locale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,22 +25,27 @@ function publicError(error) {
     message.startsWith("Nie udało") ||
     message.startsWith("Brak") ||
     message.startsWith("Klucz") ||
-    message.startsWith("Wybrany")
+    message.startsWith("Wybrany") ||
+    message.startsWith("Could not") ||
+    message.startsWith("Missing") ||
+    message.startsWith("OPENAI") ||
+    message.startsWith("Selected")
   ) {
     return message;
   }
-  return "Nie udało się uzyskać odpowiedzi AI";
+  return "Could not get an AI response";
 }
 
 export async function POST(request) {
   const { ctx, response } = await guard();
   if (response) return response;
-  if (!aiEnabled()) return fail("Brak klucza OPENAI_API_KEY");
+  const locale = normalizeLocale(ctx.user?.locale);
+  if (!aiEnabled()) return fail(presentMessage(locale, "OPENAI_API_KEY is not set"));
   const body = await readJson(request);
   const messages = historyOf(body.messages);
-  if (!messages.length || messages.at(-1).role !== "user") return fail("Napisz wiadomość");
+  if (!messages.length || messages.at(-1).role !== "user") return fail(presentMessage(locale, "Write a message"));
   const screen = body.screen && typeof body.screen === "object"
-    ? describeScreen(body.screen.path, body.screen.search)
+    ? describeScreen(body.screen.path, body.screen.search, locale)
     : "";
 
   const encoder = new TextEncoder();
@@ -57,10 +63,10 @@ export async function POST(request) {
         }
       };
       try {
-        const result = await runAgent(ctx, messages, send, screen);
-        send({ type: "reply", text: result.reply || "Gotowe.", changed: Boolean(result.changed) });
+        const result = await runAgent(ctx, messages, send, screen, locale);
+        send({ type: "reply", text: result.reply || presentMessage(locale, "Done."), changed: Boolean(result.changed) });
       } catch (error) {
-        send({ type: "error", text: publicError(error) });
+        send({ type: "error", text: presentMessage(locale, publicError(error)) });
       } finally {
         closed = true;
         try {

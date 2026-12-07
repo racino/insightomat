@@ -27,6 +27,6 @@ export async function POST(request, { params }) {
   } catch (error) {
     const message = error?.message || "";
     if (message.includes("MONGODB_URI") || message.includes("AUTH_SECRET")) return fail(message, 500);
-    return fail("Nie udało się zapisać odpowiedzi", 500);
+    return fail("Could not save the response", 500);
   }
 }

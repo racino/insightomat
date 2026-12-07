@@ -1,14 +1,20 @@
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
+import { AuthLanguageSwitch } from "@/components/AuthLanguageSwitch";
 import { AuthFrame } from "@/components/brand";
 import { getSession } from "@/lib/auth";
 import { connectDb } from "@/lib/db";
+import { translator } from "@/lib/locale/server";
 import { Invite, Team } from "@/models";
 
-export const metadata = { title: "Rejestracja" };
+export async function generateMetadata() {
+  const { t } = await translator();
+  return { title: t("Registration") };
+}
 
 export default async function RegisterPage({ searchParams }) {
   const params = await searchParams;
+  const { t } = await translator();
   const inviteToken = typeof params.invite === "string" ? params.invite : "";
   let ctx = null;
   try {
@@ -16,7 +22,7 @@ export default async function RegisterPage({ searchParams }) {
   } catch {
     ctx = null;
   }
-  if (ctx) redirect(inviteToken ? `/zaproszenie/${inviteToken}` : "/");
+  if (ctx) redirect(inviteToken ? `/invite/${inviteToken}` : "/");
   let email = "";
   let invitedTeam = "";
   if (inviteToken) {
@@ -36,7 +42,8 @@ export default async function RegisterPage({ searchParams }) {
     }
   }
   return (
-    <AuthFrame title="Załóż konto">
+    <AuthFrame title={t("Create account")}>
+      <AuthLanguageSwitch />
       <AuthForm mode="register" inviteToken={email ? inviteToken : ""} email={email} teamName={invitedTeam} />
     </AuthFrame>
   );

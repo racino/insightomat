@@ -1,33 +1,46 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/components/locale";
 import { api, Button, CopyButton, Notice, SelectField, TextField } from "@/components/ui";
 import { formatDate, roleLabel } from "@/lib/labels";
 import { cardClass } from "@/lib/styles";
 import { useServerSync } from "@/components/sync";
 
-const numberFormat = new Intl.NumberFormat("pl-PL");
-
-const USAGE_FIELDS = [
-  ["apiOperations", "Operacje API"],
-  ["tokens", "Tokeny"],
-  ["surveysSent", "Wysłane ankiety"],
-  ["emailsSent", "Wysłane e-maile"],
-];
-
-const TYPE_LABEL = { folder: "Folder", survey: "Ankieta", dashboard: "Dashboard" };
-const MODE_LABEL = { edit: "edycja", view: "podgląd" };
-const REASON_LABEL = {
-  owner: "właściciel",
-  author: "autor",
-  user: "udostępnione tej osobie",
-  team: "cały zespół",
-  viewer: "rola obserwatora",
-};
-
 function MemberAccess({ userId }) {
+  const { t, locale } = useT();
+  const numberFormat = new Intl.NumberFormat(locale === "pl" ? "pl-PL" : "en-GB");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+
+  const usageFields = [
+    ["apiOperations", t("API operations")],
+    ["tokens", t("Tokens")],
+    ["surveysSent", t("Surveys sent")],
+    ["emailsSent", t("Emails sent")],
+  ];
+
+  const typeLabel = (type) => {
+    if (type === "folder") return t("Folder");
+    if (type === "survey") return t("Survey");
+    if (type === "dashboard") return t("Dashboard");
+    return type;
+  };
+
+  const reasonLabel = (reason) => {
+    if (reason === "owner") return t("team owner");
+    if (reason === "author") return t("author");
+    if (reason === "user") return t("shared with this person");
+    if (reason === "team") return t("whole team");
+    if (reason === "viewer") return t("viewer role");
+    return "";
+  };
+
+  const modeLabel = (mode) => {
+    if (mode === "edit") return t("Edit access");
+    if (mode === "view") return t("View access");
+    return t("No access mode");
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -46,39 +59,39 @@ function MemberAccess({ userId }) {
   return (
     <div className="mt-3 space-y-4 rounded-xl border border-line bg-paper p-4" aria-live="polite">
       <Notice>{error}</Notice>
-      {!data && !error ? <p className="text-sm text-muted">Wczytywanie…</p> : null}
+      {!data && !error ? <p className="text-sm text-muted">{t("Loading…")}</p> : null}
       {data ? (
         <>
           <div>
-            <h3 className="font-medium">Aktywność</h3>
-            <p className="mt-1 text-sm text-muted">{roleLabel(data.member.role)}</p>
+            <h3 className="font-medium">{t("Activity")}</h3>
+            <p className="mt-1 text-sm text-muted">{roleLabel(data.member.role, locale)}</p>
             <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-muted">Ostatnio w panelu</dt>
-                <dd>{data.activity.lastSeenAt ? formatDate(data.activity.lastSeenAt) : "Brak odnotowanego wejścia"}</dd>
+                <dt className="text-muted">{t("Last edit in panel")}</dt>
+                <dd>{data.activity.lastSeenAt ? formatDate(data.activity.lastSeenAt, locale) : t("No logged visit")}</dd>
               </div>
               <div>
-                <dt className="text-muted">Ostatnia wersja ankiety</dt>
+                <dt className="text-muted">{t("Last survey version")}</dt>
                 <dd>
                   {data.activity.lastEdit
-                    ? `${data.activity.lastEdit.title} · ${formatDate(data.activity.lastEdit.at)}`
-                    : "Brak zapisanej wersji"}
+                    ? `${data.activity.lastEdit.title} · ${formatDate(data.activity.lastEdit.at, locale)}`
+                    : t("No saved version")}
                 </dd>
               </div>
             </dl>
-            <p className="mt-4 text-sm font-medium">Zużycie, ostatnie 30 dni</p>
+            <p className="mt-4 text-sm font-medium">{t("Usage, last 30 days")}</p>
             <p className="mt-1 text-sm text-muted">
-              Liczniki osobowe liczą się od wdrożenia tego widoku. Wcześniejsze dni są tylko w zużyciu zespołu.
+              {t("Personal counters start from when this view shipped. Earlier days appear only in team usage.")}
             </p>
             <dl className="mt-3 grid gap-3 sm:grid-cols-4">
-              {USAGE_FIELDS.map(([key, label]) => (
+              {usageFields.map(([key, label]) => (
                 <div key={key}>
                   <dt className="text-sm text-muted">{label}</dt>
                   <dd className="text-lg font-semibold tabular-nums">{numberFormat.format(data.activity.usage[key] || 0)}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-4 text-sm font-medium">Klucze API</p>
+            <p className="mt-4 text-sm font-medium">{t("API keys")}</p>
             {data.activity.apiKeys.length ? (
               <ul className="mt-2 divide-y divide-line text-sm">
                 {data.activity.apiKeys.map((key) => (
@@ -87,17 +100,17 @@ function MemberAccess({ userId }) {
                     <span className="text-muted">
                       {" "}
                       · {key.prefix}
-                      {key.lastUsedAt ? ` · użyty ${formatDate(key.lastUsedAt)}` : " · nieużyty"}
+                      {key.lastUsedAt ? ` · ${t("used {date}", { date: formatDate(key.lastUsedAt, locale) })}` : ` · ${t("unused")}`}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-1 text-sm text-muted">Brak kluczy API.</p>
+              <p className="mt-1 text-sm text-muted">{t("No API keys.")}</p>
             )}
           </div>
           <div>
-            <h3 className="font-medium">Dostęp</h3>
+            <h3 className="font-medium">{t("Access")}</h3>
             {data.access.length ? (
               <ul className="mt-2 max-h-96 divide-y divide-line overflow-y-auto">
                 {data.access.map((item) => (
@@ -109,16 +122,16 @@ function MemberAccess({ userId }) {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{item.name}</p>
                       <p className="text-xs text-muted">
-                        {TYPE_LABEL[item.type] || item.type}
-                        {REASON_LABEL[item.reason] ? ` · ${REASON_LABEL[item.reason]}` : ""}
+                        {typeLabel(item.type)}
+                        {reasonLabel(item.reason) ? ` · ${reasonLabel(item.reason)}` : ""}
                       </p>
                     </div>
-                    <span className="shrink-0 text-sm text-muted">{MODE_LABEL[item.mode] || item.mode}</span>
+                    <span className="shrink-0 text-sm text-muted">{modeLabel(item.mode) || item.mode}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-1 text-sm text-muted">Ta osoba nie ma dostępu do żadnego elementu.</p>
+              <p className="mt-1 text-sm text-muted">{t("This person has no access to any item.")}</p>
             )}
           </div>
         </>
@@ -128,6 +141,7 @@ function MemberAccess({ userId }) {
 }
 
 export function AcceptInvite({ token }) {
+  const { t } = useT();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -147,13 +161,14 @@ export function AcceptInvite({ token }) {
     <div className="space-y-3">
       <Notice>{error}</Notice>
       <Button icon="check" onClick={accept} disabled={pending}>
-        {pending ? "Dołączanie…" : "Dołącz do zespołu"}
+        {pending ? t("Joining…") : t("Join the team")}
       </Button>
     </div>
   );
 }
 
 export function TeamPanel({ team, members, invites, canManage, currentUserId }) {
+  const { t, locale } = useT();
   const [name, setName] = useState(team.name);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("editor");
@@ -188,7 +203,7 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
   return (
     <div className="space-y-6">
       <section className={cardClass}>
-        <h2 className="text-lg font-semibold">Zespół</h2>
+        <h2 className="text-lg font-semibold">{t("Team")}</h2>
         {canManage ? (
           <form
             className="mt-4 flex flex-wrap items-end gap-3"
@@ -198,10 +213,10 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
             }}
           >
             <div className="min-w-64 flex-1">
-              <TextField label="Nazwa" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} required />
+              <TextField label={t("Name")} value={name} onChange={(event) => setName(event.target.value)} maxLength={80} required />
             </div>
             <Button type="submit" icon="check" disabled={pending}>
-              Zapisz nazwę
+              {t("Save team name")}
             </Button>
           </form>
         ) : (
@@ -210,7 +225,7 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
       </section>
 
       <section className={cardClass}>
-        <h2 className="text-lg font-semibold">Osoby</h2>
+        <h2 className="text-lg font-semibold">{t("Members")}</h2>
         <ul className="mt-4 divide-y divide-line">
           {members.map((member) => (
             <li key={member.id} className="py-3">
@@ -227,7 +242,7 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
                       aria-expanded={openId === member.id}
                       onClick={() => setOpenId((current) => (current === member.id ? "" : member.id))}
                     >
-                      Dostęp
+                      {t("Access")}
                     </Button>
                   ) : null}
                   {canManage && member.role !== "owner" ? (
@@ -237,23 +252,25 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
                         value={member.role}
                         onChange={(event) => run({ action: "role", userId: member.id, role: event.target.value })}
                       >
-                        <option value="editor">Edytor</option>
-                        <option value="viewer">Obserwator</option>
+                        <option value="editor">{t("Editor")}</option>
+                        <option value="viewer">{t("Viewer")}</option>
                       </select>
                       <Button
                         variant="danger"
                         icon="trash"
                         onClick={() => {
-                          if (window.confirm(`Usunąć ${member.name} z zespołu?`)) run({ action: "remove", userId: member.id });
+                          if (window.confirm(t("Remove {name} from the team?", { name: member.name }))) {
+                            run({ action: "remove", userId: member.id });
+                          }
                         }}
                       >
-                        Usuń
+                        {t("Delete")}
                       </Button>
                     </>
                   ) : (
                     <span className="text-sm text-muted">
-                      {roleLabel(member.role)}
-                      {member.id === currentUserId ? " · to Ty" : ""}
+                      {roleLabel(member.role, locale)}
+                      {member.id === currentUserId ? t("· that's you") : ""}
                     </span>
                   )}
                 </div>
@@ -266,7 +283,7 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
 
       {canManage ? (
         <section className={cardClass}>
-          <h2 className="text-lg font-semibold">Zaproszenia</h2>
+          <h2 className="text-lg font-semibold">{t("Invitations")}</h2>
           <form
             className="mt-4 grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end"
             onSubmit={(event) => {
@@ -274,13 +291,13 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
               run({ action: "invite", email, role });
             }}
           >
-            <TextField label="E-mail" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
-            <SelectField label="Rola" value={role} onChange={(event) => setRole(event.target.value)}>
-              <option value="editor">Edytor</option>
-              <option value="viewer">Obserwator</option>
+            <TextField label={t("Email")} type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+            <SelectField label={t("Role")} value={role} onChange={(event) => setRole(event.target.value)}>
+              <option value="editor">{t("Editor")}</option>
+              <option value="viewer">{t("Viewer")}</option>
             </SelectField>
             <Button type="submit" icon="send" disabled={pending}>
-              Zaproś
+              {t("Invite")}
             </Button>
           </form>
           <div className="mt-3 space-y-2">
@@ -299,7 +316,7 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
                 <li key={invite.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div>
                     <p className="font-medium">{invite.email}</p>
-                    <p className="text-sm text-muted">{roleLabel(invite.role)} · oczekuje</p>
+                    <p className="text-sm text-muted">{roleLabel(invite.role, locale)} · {t("Pending")}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {invite.activated ? null : (
@@ -309,18 +326,18 @@ export function TeamPanel({ team, members, invites, canManage, currentUserId }) 
                         disabled={pending}
                         onClick={() => run({ action: "invite", email: invite.email, role: invite.role })}
                       >
-                        Zaproś ponownie
+                        {t("Invite again")}
                       </Button>
                     )}
-                    <CopyButton value={invite.url} label="Kopiuj link" />
+                    <CopyButton value={invite.url} label={t("Copy link")} />
                     <Button variant="danger" icon="undo" disabled={pending} onClick={() => run({ action: "revoke", inviteId: invite.id })}>
-                      Cofnij
+                      {t("Revoke")}
                     </Button>
                   </div>
                 </li>
               ))
             ) : (
-              <li className="py-3 text-sm text-muted">Nie ma oczekujących zaproszeń.</li>
+              <li className="py-3 text-sm text-muted">{t("No pending invitations.")}</li>
             )}
           </ul>
         </section>

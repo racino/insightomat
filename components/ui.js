@@ -2,7 +2,14 @@
 
 import { forwardRef, useState } from "react";
 import { Icon } from "@/components/icons";
+import { useT } from "@/components/locale";
+import { translate } from "@/lib/locale";
 import { buttonClass, fieldClass, noticeClass } from "@/lib/styles";
+
+function clientLocale() {
+  if (typeof document === "undefined") return "en";
+  return document.documentElement.lang === "pl" ? "pl" : "en";
+}
 
 export const Button = forwardRef(function Button({ variant = "primary", className = "", type = "button", icon, children, ...props }, ref) {
   return (
@@ -22,9 +29,8 @@ function noticeText(node) {
 }
 
 function limitKind(text) {
-  const hit = text.includes("Osiągnięto limit");
-  const email = hit && text.includes("e-maili na konto");
-  const tokens = hit && text.includes("tokenów na konto");
+  const email = /emails per account|e-maili na konto/.test(text);
+  const tokens = /tokens per account|tokenów na konto/.test(text);
   if (email && tokens) return "both";
   if (email) return "email";
   if (tokens) return "tokens";
@@ -32,6 +38,7 @@ function limitKind(text) {
 }
 
 function LimitUnlock({ kind }) {
+  const { t } = useT();
   const [state, setState] = useState("idle");
   const [note, setNote] = useState("");
 
@@ -41,10 +48,10 @@ function LimitUnlock({ kind }) {
     try {
       const data = await api("/api/settings/limit-request", { method: "POST", body: { kind } });
       setState("sent");
-      setNote(data.message || "Daliśmy znać. Odezwiemy się w sprawie limitu.");
+      setNote(data.message || t("We passed it on. We'll be in touch about the limit."));
     } catch (error) {
       setState("idle");
-      setNote(error.message || "Nie udało się wysłać prośby.");
+      setNote(error.message || t("Could not send the request."));
     }
   }
 
@@ -53,7 +60,7 @@ function LimitUnlock({ kind }) {
   return (
     <div className="mt-2">
       <Button variant="secondary" icon="send" className="h-auto whitespace-normal text-left" disabled={state === "pending"} onClick={ask}>
-        {state === "pending" ? "Wysyłanie…" : "Daj nam znać, by odblokować Twój limit"}
+        {state === "pending" ? t("Sending…") : t("Tell us to unlock your limit")}
       </Button>
       {note ? <p className="mt-2">{note}</p> : null}
     </div>
@@ -101,7 +108,8 @@ export function SelectField({ label, children, ...props }) {
   );
 }
 
-export function CopyButton({ value, label = "Kopiuj" }) {
+export function CopyButton({ value, label }) {
+  const { t } = useT();
   const [done, setDone] = useState("");
   return (
     <Button
@@ -110,14 +118,14 @@ export function CopyButton({ value, label = "Kopiuj" }) {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);
-          setDone("Skopiowano");
+          setDone(t("Copied"));
         } catch {
-          setDone("Nie udało się skopiować");
+          setDone(t("Could not copy"));
         }
         setTimeout(() => setDone(""), 1600);
       }}
     >
-      {done || label}
+      {done || label || t("Copy")}
     </Button>
   );
 }
@@ -129,6 +137,6 @@ export async function api(path, { method = "GET", body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Nie udało się wykonać operacji");
+  if (!response.ok) throw new Error(data.error || translate(clientLocale(), "Could not perform this operation"));
   return data;
 }

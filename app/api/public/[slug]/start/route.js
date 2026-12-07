@@ -1,11 +1,12 @@
 import { cookies } from "next/headers";
 import { markStarted } from "@/lib/access";
 import { fail, ok, readJson } from "@/lib/http";
+import { chromeText } from "@/lib/i18n";
 import { captchaCookieName, inviteCookieName } from "@/lib/inviteGate";
 
 const CLOSED = {
-  closed_code: "Ten kod został już użyty.",
-  closed_done: "Ta ankieta została już wypełniona.",
+  closed_code: chromeText("chrome.closed_code", "en"),
+  closed_done: chromeText("chrome.closed_done", "en"),
 };
 
 export async function POST(request, { params }) {
@@ -33,6 +34,6 @@ export async function POST(request, { params }) {
   } catch (error) {
     const message = error?.message || "";
     if (message.includes("MONGODB_URI") || message.includes("AUTH_SECRET")) return fail(message, 500);
-    return fail("Nie udało się zapisać rozpoczęcia", 500);
+    return fail("Could not save the start", 500);
   }
 }

@@ -11,11 +11,11 @@ export async function POST(request, { params }) {
   try {
     form = await request.formData();
   } catch {
-    return fail("Nie udało się odczytać nagrania", 400);
+    return fail("Could not read the recording", 400);
   }
   const file = form.get("file");
-  if (!file || typeof file.arrayBuffer !== "function") return fail("Brak nagrania", 400);
-  if (file.size > MEDIA_MAX_BYTES) return fail("Nagranie jest za duże", 400);
+  if (!file || typeof file.arrayBuffer !== "function") return fail("Recording missing", 400);
+  if (file.size > MEDIA_MAX_BYTES) return fail("Recording is too large", 400);
   const jar = await cookies();
   try {
     const result = await preparePublicMedia({
@@ -35,6 +35,6 @@ export async function POST(request, { params }) {
   } catch (error) {
     const message = error?.message || "";
     if (message.includes("MONGODB_URI") || message.includes("AUTH_SECRET")) return fail(message, 500);
-    return fail("Nie udało się zapisać nagrania", 500);
+    return fail("Could not save the recording", 500);
   }
 }

@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { StatusBadge } from "@/components/brand";
 import { Icon } from "@/components/icons";
+import { useT } from "@/components/locale";
 import { switchSurveyHref } from "@/lib/surveyReturn";
 
 function measureMenu(button) {
@@ -20,13 +21,14 @@ function measureMenu(button) {
 
 export function SurveySwitcher({ surveyId, title, surveys }) {
   const pathname = usePathname();
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState(null);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
   const menuId = useId();
-  const label = title || "Ankieta";
+  const label = title || t("Survey");
   const items = surveys.map((item) => (item.id === surveyId ? { ...item, title: label } : item));
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export function SurveySwitcher({ surveyId, title, surveys }) {
           aria-expanded={open}
           aria-haspopup="menu"
           aria-controls={menuId}
-          aria-label={`Ankieta ${label}`}
+          aria-label={t("Survey {label}", { label })}
           className="inline-flex max-w-full items-center gap-2 rounded-lg py-1 pr-2 text-left text-2xl font-semibold tracking-tight text-ink hover:bg-paper"
           onClick={toggle}
         >
@@ -93,7 +95,7 @@ export function SurveySwitcher({ surveyId, title, surveys }) {
               ref={menuRef}
               id={menuId}
               role="menu"
-              aria-label="Ankiety"
+              aria-label={t("Surveys")}
               style={{ position: "fixed", zIndex: 40, top: box.top, left: box.left, width: box.width, maxHeight: box.room }}
               className="flex flex-col overflow-hidden rounded-xl border border-line bg-card shadow-[0_16px_40px_rgba(20,33,43,0.12)]"
             >
@@ -138,13 +140,13 @@ export function SurveySwitcher({ surveyId, title, surveys }) {
               </div>
               <div className="border-t border-line p-1">
                 <Link
-                  href="/ankiety"
+                  href="/surveys"
                   role="menuitem"
                   className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-paper"
                   onClick={() => setOpen(false)}
                 >
                   <Icon name="surveys" />
-                  Wszystkie ankiety
+                  {t("All surveys")}
                 </Link>
               </div>
             </div>,

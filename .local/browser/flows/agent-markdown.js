@@ -11,7 +11,7 @@ async (page) => {
   }]);
   await page.setViewportSize({ width: 1280, height: 800 });
   page.setDefaultTimeout(20000);
-  await page.goto(`${origin}/ankiety`);
+  await page.goto(`${origin}/surveys`);
 
   const me = await page.evaluate(async () => {
     const response = await fetch("/api/me");
@@ -25,7 +25,7 @@ async (page) => {
     "- pierwsza",
     "- [x] gotowe",
     "",
-    "Szczegóły w [analizie](/ankiety/507f1f77bcf86cd799439011/wyniki) i https://example.com/wynik.",
+    "Szczegóły w [analizie](/surveys/507f1f77bcf86cd799439011/results) i https://example.com/wynik.",
     "",
     "Kod `status`.",
     "",

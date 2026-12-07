@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/brand";
+import { useT } from "@/components/locale";
 import { useServerSync } from "@/components/sync";
 import { api, Button, Notice, TextField } from "@/components/ui";
 import { cardClass } from "@/lib/styles";
 
-function sortFilters(filters) {
-  return [...filters].sort((left, right) => left.name.localeCompare(right.name, "pl") || left.surveyTitle.localeCompare(right.surveyTitle, "pl"));
+function sortFilters(filters, locale) {
+  return [...filters].sort((left, right) => left.name.localeCompare(right.name, locale) || left.surveyTitle.localeCompare(right.surveyTitle, locale));
 }
 
-function groupsOf(filters) {
+function groupsOf(filters, locale) {
   const map = new Map();
   for (const filter of filters) {
     if (!map.has(filter.surveyId)) {
@@ -19,15 +20,15 @@ function groupsOf(filters) {
     }
     map.get(filter.surveyId).filters.push(filter);
   }
-  return [...map.values()].sort((left, right) => left.surveyTitle.localeCompare(right.surveyTitle, "pl") || left.surveyId.localeCompare(right.surveyId));
+  return [...map.values()].sort((left, right) => left.surveyTitle.localeCompare(right.surveyTitle, locale) || left.surveyId.localeCompare(right.surveyId));
 }
 
-function rangeText(filter) {
-  const source = filter.collector ? filter.collectorName || "Usunięty kolektor" : "Wszystkie";
-  return `Kolektor: ${source}. Od ${filter.from || "—"} do ${filter.to || "—"}.`;
+function rangeText(filter, t) {
+  const source = filter.collector ? filter.collectorName || t("Deleted collector") : t("All");
+  return t("Collector: {source}. From {from} to {to}.", { source, from: filter.from || "—", to: filter.to || "—" });
 }
 
-function FilterCard({ filter, canManage, pending, onSave, onDelete }) {
+function FilterCard({ filter, canManage, pending, onSave, onDelete, t }) {
   const [name, setName] = useState(filter.name);
   useServerSync(filter.name, () => setName(filter.name));
   const busy = pending === filter.id;
@@ -39,13 +40,13 @@ function FilterCard({ filter, canManage, pending, onSave, onDelete }) {
         onSave(filter.id, name);
       }}
     >
-      <TextField label="Nazwa" maxLength={80} disabled={!canManage || busy} value={name} onChange={(event) => setName(event.target.value)} />
-      <p className="text-sm">{filter.description || "Bez warunków pytań."}</p>
-      <p className="text-xs text-muted">{rangeText(filter)}</p>
+      <TextField label={t("Name")} maxLength={80} disabled={!canManage || busy} value={name} onChange={(event) => setName(event.target.value)} />
+      <p className="text-sm">{filter.description || t("No question conditions.")}</p>
+      <p className="text-xs text-muted">{rangeText(filter, t)}</p>
       {canManage ? (
         <div className="flex flex-wrap gap-2">
           <Button icon="check" type="submit" disabled={busy || pending !== "" || !name.trim()}>
-            {busy ? "Zapisywanie…" : "Zapisz"}
+            {busy ? t("Saving…") : t("Save")}
           </Button>
           <Button
             variant="danger"
@@ -53,10 +54,10 @@ function FilterCard({ filter, canManage, pending, onSave, onDelete }) {
             type="button"
             disabled={pending !== ""}
             onClick={() => {
-              if (window.confirm(`Usunąć filtr „${filter.name}”?`)) onDelete(filter.id);
+              if (window.confirm(t("Remove filter “{name}”?", { name: filter.name }))) onDelete(filter.id);
             }}
           >
-            Usuń
+            {t("Remove")}
           </Button>
         </div>
       ) : null}
@@ -65,18 +66,19 @@ function FilterCard({ filter, canManage, pending, onSave, onDelete }) {
 }
 
 export function ResultFiltersPanel({ canManage, filters }) {
+  const { t, locale } = useT();
   const [items, setItems] = useState(filters);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
   useServerSync(JSON.stringify(filters), () => setItems(filters));
-  const groups = groupsOf(sortFilters(items));
+  const groups = groupsOf(sortFilters(items, locale), locale);
 
   async function save(id, name) {
     setPending(id);
     setError("");
     try {
       const data = await api(`/api/settings/result-filters/${id}`, { method: "PATCH", body: { name } });
-      setItems((current) => sortFilters(current.map((item) => (item.id === id ? data.filter : item))));
+      setItems((current) => sortFilters(current.map((item) => (item.id === id ? data.filter : item)), locale));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -98,7 +100,12 @@ export function ResultFiltersPanel({ canManage, filters }) {
   }
 
   if (!items.length) {
-    return <EmptyState title="Brak zapisanych filtrów" text="Filtr układasz na wynikach ankiety i zapisujesz go pod nazwą. Tutaj później zmienisz nazwę albo usuniesz zestaw." />;
+    return (
+      <EmptyState
+        title={t("No saved filters")}
+        text={t("Set up filter on survey results and save it by name. Here you can rename or delete a set later.")}
+      />
+    );
   }
 
   return (
@@ -110,13 +117,13 @@ export function ResultFiltersPanel({ canManage, filters }) {
             {group.surveyMissing ? (
               group.surveyTitle
             ) : (
-              <Link className="text-accent-dark hover:underline" href={`/ankiety/${group.surveyId}/wyniki`}>
+              <Link className="text-accent-dark hover:underline" href={`/surveys/${group.surveyId}/results`}>
                 {group.surveyTitle}
               </Link>
             )}
           </h2>
           {group.filters.map((filter) => (
-            <FilterCard key={filter.id} filter={filter} canManage={canManage} pending={pending} onSave={save} onDelete={remove} />
+            <FilterCard key={filter.id} filter={filter} canManage={canManage} pending={pending} onSave={save} onDelete={remove} t={t} />
           ))}
         </section>
       ))}

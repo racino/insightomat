@@ -173,7 +173,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
 
   if (!pages.length || !page) {
     return (
-      <ThemedFrame theme={theme} embedded={embedded}>
+      <ThemedFrame theme={theme} embedded={embedded} footerLead={t("chrome.footer_tagline")}>
         {switcher}
         {logo}
         <p>{t("chrome.empty")}</p>
@@ -277,7 +277,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
       if (embedded) thanks.set("embed", "1");
       const host = window.location.hostname;
       const onSubdomain = host.endsWith(".insightomat.com") && host !== "www.insightomat.com";
-      const path = onSubdomain ? "/dziekujemy" : `/a/${slug}/dziekujemy`;
+      const path = onSubdomain ? "/thank-you" : `/a/${slug}/thank-you`;
       window.location.href = `${path}?${thanks.toString()}`;
     } catch (error) {
       setFormError(error.message);
@@ -300,7 +300,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
   }
 
   async function requestProbe(question, turns, baseAnswers) {
-    const endpoint = mode === "preview" ? (previewToken ? `/api/podglad/${previewToken}/probe` : "") : `/api/public/${slug}/probe`;
+    const endpoint = mode === "preview" ? (previewToken ? `/api/preview/${previewToken}/probe` : "") : `/api/public/${slug}/probe`;
     if (!endpoint) {
       setProbeId(question.id);
       setProbeError(t("chrome.probe_failed"));
@@ -429,11 +429,11 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
 
   if (!captchaPassed) {
     return (
-      <ThemedFrame theme={theme} embedded={embedded}>
+      <ThemedFrame theme={theme} embedded={embedded} footerLead={t("chrome.footer_tagline")}>
         {switcher}
         {logo}
         <h1 className="text-2xl font-semibold tracking-tight">{display.title}</h1>
-        <p className="mt-3 text-sm leading-6 opacity-80">Potwierdź, że wypełniasz ankietę samodzielnie.</p>
+        <p className="mt-3 text-sm leading-6 opacity-80">{t("chrome.self_fill")}</p>
         <div ref={captchaBox} className="mt-6" />
         {formError ? <p className="mt-4 text-sm text-rose-600">{showError(formError)}</p> : null}
       </ThemedFrame>
@@ -442,7 +442,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
 
   if (done) {
     return (
-      <ThemedFrame theme={theme} embedded={embedded}>
+      <ThemedFrame theme={theme} embedded={embedded} footerLead={t("chrome.footer_tagline")}>
         {switcher}
         {logo}
         <h2 className="text-2xl font-semibold">{endId === "screenout" ? display.theme.screenOutTitle : display.theme.thankYouTitle}</h2>
@@ -467,7 +467,7 @@ export function SurveyRunner({ survey, mode = "live", slug = "", previewToken = 
   }
 
   return (
-    <ThemedFrame theme={theme} embedded={embedded}>
+    <ThemedFrame theme={theme} embedded={embedded} footerLead={t("chrome.footer_tagline")}>
       {switcher}
       {mode === "preview" ? <p className="mb-4 text-xs font-medium uppercase tracking-wide opacity-60">{t("chrome.preview")}</p> : null}
       {logo}

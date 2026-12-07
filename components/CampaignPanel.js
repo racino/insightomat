@@ -4,20 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MailingEditor } from "@/components/MailingEditor";
 import { RecipientList } from "@/components/RecipientList";
+import { useT } from "@/components/locale";
 import { api, Button, Notice, SelectField, TextField } from "@/components/ui";
-import { CAMPAIGN_PHASES } from "@/lib/labels";
+import { campaignPhaseLabel } from "@/lib/labels";
 import { followupHtml, isPlainFollowup } from "@/lib/invitationHtml";
 import { embeddedQuestionHtml, ensureSurveyLink, firstAnswerQuestion, hasSurveyLink, questionSupportsEmbed } from "@/lib/mailQuestion";
 import { cardClass } from "@/lib/styles";
 
-const STEPS = ["Odbiorcy", "Termin i kod", "Treść", "Follow-up", "Podsumowanie"];
-const LINK_NOTE = "W treści nie było linku do ankiety. Dodałem przycisk „Wypełnij ankietę”.";
-
-function blankFollowup(index, title, invitationHtml, theme) {
+function blankFollowup(index, title, invitationHtml, theme, t) {
   return {
     id: crypto.randomUUID(),
     delayDays: 3,
-    subject: `Przypomnienie ${index}: ${title}`.slice(0, 200),
+    subject: t("Reminder {index}: {title}", { index, title }).slice(0, 200),
     html: followupHtml(invitationHtml, theme),
     design: null,
     generated: true,
@@ -35,7 +33,7 @@ function readDesign(value) {
   }
 }
 
-function formOf(collector, title, theme) {
+function formOf(collector, title, theme, t) {
   const invitation = collector.emailHtmlDraft || "";
   const followups = (collector.followups || []).map((item) => {
     const html = item.html || "";
@@ -59,11 +57,14 @@ function formOf(collector, title, theme) {
     sendAt: collector.sendAtLocal || "",
     embeddedQuestion: Boolean(collector.embeddedQuestion),
     followupsEnabled: Boolean(collector.followupsEnabled),
-    followups: followups.length ? followups : [blankFollowup(1, title, invitation, theme)],
+    followups: followups.length ? followups : [blankFollowup(1, title, invitation, theme, t)],
   };
 }
 
 export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mailReady, attributeKeys = [], accountEmail = "", pages = [], theme = null, captchaReady = false, initialCampaign = "", initialView = "", emailLimitMessage = "" }) {
+  const { t, locale } = useT();
+  const steps = [t("Recipients"), t("Deadline and code"), t("Content"), "Follow-up", t("Summary")];
+  const linkNote = t("There was no survey link in the content. A “Fill in the survey” button was added.");
   const router = useRouter();
   const selected = collectors.find((item) => item.id === initialCampaign) || null;
   const [step, setStep] = useState(1);
@@ -84,12 +85,12 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
   const campaignId = selected?.id || "";
   useEffect(() => {
     invitationHtmlRef.current = selected?.emailHtmlDraft || "";
-    setForm(selected ? formOf(selected, surveyTitle, theme) : null);
+    setForm(selected ? formOf(selected, surveyTitle, theme, t) : null);
     setStep(1);
     setEditingFollowup("");
     setMessage("");
     setError("");
-  }, [campaignId, surveyTitle]);
+  }, [campaignId, surveyTitle, t]);
 
   useEffect(() => {
     if (!selected) return undefined;
@@ -108,10 +109,10 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
 
   function open(id, view) {
     const params = new URLSearchParams();
-    if (id) params.set("kampania", id);
+    if (id) params.set("campaign", id);
     if (view) params.set("widok", view);
     const query = params.toString();
-    router.push(`/ankiety/${surveyId}/zbieranie${query ? `?${query}` : ""}`);
+    router.push(`/surveys/${surveyId}/collect${query ? `?${query}` : ""}`);
   }
 
   function patch(next) {
@@ -183,7 +184,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
     if (!canWrite) return { ok: true, addedLink: false };
     const content = mailingRef.current?.collect?.();
     if (!content?.subject?.trim() || !String(content.html || "").trim()) {
-      setError("Podaj temat i treść mailingu.");
+      setError(t("Please enter mailing subject and body."));
       return { ok: false, addedLink: false };
     }
     const html = ensureSurveyLink(content.html);
@@ -202,7 +203,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
     if (step === 4 && form.followupsEnabled) {
       const incomplete = form.followups.some((item) => !item.subject.trim() || !String(item.html || "").trim());
       if (incomplete) {
-        setError("Każdy follow-up potrzebuje tematu i treści.");
+        setError(t("Each follow-up needs a subject and body."));
         return;
       }
       const linked = linkedFollowups();
@@ -218,11 +219,11 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
     if (step === 2 || step === 3 || step === 4) {
       const saved = await saveCampaign(step === 4, followups);
       if (!saved) {
-        if (addedLink) setMessage(LINK_NOTE);
+        if (addedLink) setMessage(linkNote);
         return;
       }
     }
-    if (addedLink) setMessage(LINK_NOTE);
+    if (addedLink) setMessage(linkNote);
     openStep(Math.min(5, step + 1));
   }
 
@@ -232,7 +233,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
 
   function styledFollowups(items) {
     const invitation = currentInvitation();
-    const source = items?.length ? items : [blankFollowup(1, surveyTitle, invitation, theme)];
+    const source = items?.length ? items : [blankFollowup(1, surveyTitle, invitation, theme, t)];
     return source.map((item) => {
       const html = String(item.html || "");
       const refresh = item.generated !== false && (item.generated || !html.trim() || isPlainFollowup(html) || html.trim() === followupHtml(invitation, theme).trim());
@@ -247,16 +248,16 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
   }
 
   async function goTo(next) {
-    if (next === step || next < 1 || next > STEPS.length) return;
+    if (next === step || next < 1 || next > steps.length) return;
     if (step === 3 && next !== 3) {
       const mailed = await persistMailing();
       if (!mailed.ok) return;
       const saved = await saveCampaign(false);
       if (!saved) {
-        if (mailed.addedLink) setMessage(LINK_NOTE);
+        if (mailed.addedLink) setMessage(linkNote);
         return;
       }
-      if (mailed.addedLink) setMessage(LINK_NOTE);
+      if (mailed.addedLink) setMessage(linkNote);
     }
     openStep(next);
   }
@@ -265,7 +266,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
     const saved = await saveCampaign(true);
     if (!saved) return;
     const armed = await run("arm", () => api(`/api/surveys/${surveyId}/collectors/${selected.id}/campaign/arm`, { method: "POST" }));
-    if (armed) setMessage(armed.message || "Kampania została uzbrojona.");
+    if (armed) setMessage(armed.message || t("Campaign armed."));
   }
 
   if (!selected) {
@@ -274,11 +275,11 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
         <Notice tone="error">{error}</Notice>
         {message ? <Notice tone="ok">{message}</Notice> : null}
         {emailLimitMessage ? <Notice tone="error">{emailLimitMessage}</Notice> : null}
-        {!mailReady ? <Notice tone="info">Poczta nie jest skonfigurowana. Kampanię można ułożyć, a wysyłka pokaże błąd konfiguracji.</Notice> : null}
-        {!captchaReady ? <Notice tone="info">Captcha jest wyłączona, bo w środowisku nie ma kluczy Turnstile.</Notice> : null}
+        {!mailReady ? <Notice tone="info">{t("Mail is not configured. You can set up the campaign; sending will show a configuration error.")}</Notice> : null}
+        {!captchaReady ? <Notice tone="info">{t("Captcha is off because Turnstile keys are missing in this environment.")}</Notice> : null}
         {canWrite ? (
           <Button icon="plus" disabled={Boolean(busy)} onClick={createCampaign}>
-            {busy === "create" ? "Tworzenie…" : "Dodaj kampanię"}
+            {busy === "create" ? t("Creating…") : t("Add campaign")}
           </Button>
         ) : null}
         {collectors.length ? (
@@ -289,22 +290,28 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
                   <div>
                     <p className="font-medium">{campaign.name}</p>
                     <p className="mt-1 text-sm text-muted">
-                      {CAMPAIGN_PHASES[campaign.phase] || campaign.phase}
-                      {campaign.sendAtLocal ? ` · ${campaign.sendAtLocal.replace("T", " ")}` : " · od razu"}
+                      {campaignPhaseLabel(campaign.phase, locale)}
+                      {campaign.sendAtLocal ? ` · ${campaign.sendAtLocal.replace("T", " ")}` : ` · ${t("Immediately")}`}
                     </p>
                     <p className="mt-1 text-xs text-muted">
-                      {`Odbiorcy ${campaign.recipientCount || 0} · wysłane ${campaign.sentCount || 0} · odrzucone ${campaign.rejectedCount || 0} · rozpoczęte ${campaign.startedCount || 0} · ukończone ${campaign.completedCount || 0}`}
+                      {t("Recipients {recipients} · sent {sent} · rejected {rejected} · started {started} · completed {completed}", {
+                        recipients: campaign.recipientCount || 0,
+                        sent: campaign.sentCount || 0,
+                        rejected: campaign.rejectedCount || 0,
+                        started: campaign.startedCount || 0,
+                        completed: campaign.completedCount || 0,
+                      })}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="secondary" icon="pencil" onClick={() => open(campaign.id)}>Edytuj</Button>
-                    <Button variant="secondary" icon="inbox" onClick={() => open(campaign.id, "odbiorcy")}>Odbiorcy</Button>
+                    <Button variant="secondary" icon="pencil" onClick={() => open(campaign.id)}>{t("Edit")}</Button>
+                    <Button variant="secondary" icon="inbox" onClick={() => open(campaign.id, "odbiorcy")}>{t("Recipients")}</Button>
                   </div>
                 </div>
               </article>
             ))}
           </div>
-        ) : <p className="text-sm text-muted">Brak kampanii e-mail.</p>}
+        ) : <p className="text-sm text-muted">{t("No email campaigns.")}</p>}
       </div>
     );
   }
@@ -320,11 +327,11 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="font-medium">{selected.name}</p>
-            <p className="text-sm text-muted">{CAMPAIGN_PHASES[selected.phase] || selected.phase}</p>
+            <p className="text-sm text-muted">{campaignPhaseLabel(selected.phase, locale)}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" icon="arrow-left" onClick={() => open("")}>Lista kampanii</Button>
-            <Button variant="secondary" icon="pencil" onClick={() => open(selected.id)}>Edytuj</Button>
+            <Button variant="secondary" icon="arrow-left" onClick={() => open("")}>{t("Campaign list")}</Button>
+            <Button variant="secondary" icon="pencil" onClick={() => open(selected.id)}>{t("Edit")}</Button>
           </div>
         </div>
         <Notice tone="error">{error}</Notice>
@@ -333,8 +340,8 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
         {canWrite && sources.length ? (
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-64 flex-1">
-              <SelectField label="Kopiuj odbiorców z innej kampanii" value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
-                <option value="">Wybierz listę</option>
+              <SelectField label={t("Copy recipients from another campaign")} value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
+                <option value="">{t("Choose a list")}</option>
                 {sources.map((source) => (
                   <option key={source.id} value={source.id}>{`${source.surveyTitle} · ${source.name} (${source.recipients})`}</option>
                 ))}
@@ -346,7 +353,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
               disabled={!sourceId || Boolean(busy)}
               onClick={() => run("copy", () => api(`/api/surveys/${surveyId}/collectors/${selected.id}/recipients/copy`, { method: "POST", body: { sourceCollectorId: sourceId } }))}
             >
-              {busy === "copy" ? "Kopiowanie…" : "Kopiuj listę"}
+              {busy === "copy" ? t("Copying…") : t("Copy list")}
             </Button>
           </div>
         ) : null}
@@ -367,16 +374,16 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-medium">{form.name || selected.name}</p>
-          <p className="text-sm text-muted">{CAMPAIGN_PHASES[selected.phase] || selected.phase}</p>
+          <p className="text-sm text-muted">{campaignPhaseLabel(selected.phase, locale)}</p>
         </div>
-        <Button variant="secondary" icon="arrow-left" onClick={() => open("")}>Lista kampanii</Button>
+        <Button variant="secondary" icon="arrow-left" onClick={() => open("")}>{t("Campaign list")}</Button>
       </div>
       <Notice tone="error">{error}</Notice>
       {message ? <Notice tone="ok">{message}</Notice> : null}
       {emailLimitMessage ? <Notice tone="error">{emailLimitMessage}</Notice> : null}
-      {!captchaReady ? <Notice tone="info">Captcha jest wyłączona, bo w środowisku nie ma kluczy Turnstile.</Notice> : null}
+      {!captchaReady ? <Notice tone="info">{t("Captcha is off because Turnstile keys are missing in this environment.")}</Notice> : null}
       <nav className="flex gap-1 overflow-auto border-b border-line">
-        {STEPS.map((label, index) => (
+        {steps.map((label, index) => (
           <button
             key={label}
             type="button"
@@ -393,8 +400,8 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
           {canWrite && sources.length ? (
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-64 flex-1">
-                <SelectField label="Kopiuj odbiorców z innej kampanii" value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
-                  <option value="">Wybierz listę</option>
+                <SelectField label={t("Copy recipients from another campaign")} value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
+                  <option value="">{t("Choose a list")}</option>
                   {sources.map((source) => (
                     <option key={source.id} value={source.id}>{`${source.surveyTitle} · ${source.name} (${source.recipients})`}</option>
                   ))}
@@ -406,7 +413,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
                 disabled={!sourceId || Boolean(busy)}
                 onClick={() => run("copy", () => api(`/api/surveys/${surveyId}/collectors/${selected.id}/recipients/copy`, { method: "POST", body: { sourceCollectorId: sourceId } }))}
               >
-                {busy === "copy" ? "Kopiowanie…" : "Kopiuj listę"}
+                {busy === "copy" ? t("Copying…") : t("Copy list")}
               </Button>
             </div>
           ) : null}
@@ -423,25 +430,25 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
       ) : null}
       {step === 2 ? (
         <div className="grid gap-3 md:grid-cols-2">
-          <TextField label="Nazwa kampanii" maxLength={80} disabled={!canWrite} value={form.name} onChange={(event) => patch({ name: event.target.value })} />
-          <SelectField label="Stan zbierania" disabled={!canWrite} value={form.status} onChange={(event) => patch({ status: event.target.value })}>
-            <option value="active">Włączone</option>
-            <option value="closed">Wstrzymane</option>
+          <TextField label={t("Campaign name")} maxLength={80} disabled={!canWrite} value={form.name} onChange={(event) => patch({ name: event.target.value })} />
+          <SelectField label={t("Collect status")} disabled={!canWrite} value={form.status} onChange={(event) => patch({ status: event.target.value })}>
+            <option value="active">{t("On")}</option>
+            <option value="closed">{t("Collect paused")}</option>
           </SelectField>
-          <SelectField label="Kod zaproszenia" disabled={!canWrite || locked} value={form.accessMode} onChange={(event) => patch({ accessMode: event.target.value })}>
-            <option value="resume">Wielorazowy, powrót do szkicu</option>
-            <option value="once">Jednorazowy, przy pierwszym kliknięciu pola</option>
+          <SelectField label={t("Invitation code")} disabled={!canWrite || locked} value={form.accessMode} onChange={(event) => patch({ accessMode: event.target.value })}>
+            <option value="resume">{t("Invite code stays reusable")}</option>
+            <option value="once">{t("Invite code single-use on first field click")}</option>
           </SelectField>
-          <SelectField label="Termin wysyłki" disabled={!canWrite || locked} value={form.schedule} onChange={(event) => patch({ schedule: event.target.value })}>
-            <option value="now">Od razu po zakończeniu kreatora</option>
-            <option value="at">Konkretna data i godzina</option>
+          <SelectField label={t("Schedule send")} disabled={!canWrite || locked} value={form.schedule} onChange={(event) => patch({ schedule: event.target.value })}>
+            <option value="now">{t("Immediately after finishing the wizard")}</option>
+            <option value="at">{t("Specific date and time")}</option>
           </SelectField>
           {form.schedule === "at" ? (
-            <TextField label="Data i godzina, czas polski" type="datetime-local" disabled={!canWrite || locked} value={form.sendAt} onChange={(event) => patch({ sendAt: event.target.value })} />
+            <TextField label={t("Date and time, Poland time")} type="datetime-local" disabled={!canWrite || locked} value={form.sendAt} onChange={(event) => patch({ sendAt: event.target.value })} />
           ) : null}
-          <TextField label="Limit odpowiedzi" type="number" min="1" disabled={!canWrite} value={form.responseLimit} placeholder="Bez limitu" onChange={(event) => patch({ responseLimit: event.target.value })} />
-          <TextField label="Zamknij dnia" type="datetime-local" disabled={!canWrite} value={form.closeAt} onChange={(event) => patch({ closeAt: event.target.value })} />
-          {locked ? <p className="text-sm text-muted md:col-span-2">Po pierwszej wysyłce termin i rodzaj kodu zostają bez zmian.</p> : null}
+          <TextField label={t("Limit responses")} type="number" min="1" disabled={!canWrite} value={form.responseLimit} placeholder={t("No limit")} onChange={(event) => patch({ responseLimit: event.target.value })} />
+          <TextField label={t("Close on")} type="datetime-local" disabled={!canWrite} value={form.closeAt} onChange={(event) => patch({ closeAt: event.target.value })} />
+          {locked ? <p className="text-sm text-muted md:col-span-2">{t("After first send, schedule and code type stay locked.")}</p> : null}
         </div>
       ) : null}
       {step === 3 ? (
@@ -454,7 +461,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
               checked={Boolean(form.embeddedQuestion && embeddable)}
               onChange={(event) => patch({ embeddedQuestion: event.target.checked })}
             />
-            <span>Pierwsze pytanie w mailu. Pomija paragraf z tytułem ankiety i wstawia kolejny element, gdy to wybór, lista, NPS albo ocena.</span>
+            <span>{t("First question in email. Skips the survey title paragraph and embeds the next element when it is a choice, list, NPS, or rating.")}</span>
           </label>
           <MailingEditor
             surveyId={surveyId}
@@ -471,7 +478,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-64 flex-1">
                   <TextField
-                    label="Test na adres"
+                    label={t("Test address")}
                     type="email"
                     value={testEmail}
                     disabled={Boolean(busy)}
@@ -490,10 +497,10 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
                     }));
                   }}
                 >
-                  {busy === "test" ? "Wysyłanie…" : "Wyślij test"}
+                  {busy === "test" ? t("Sending…") : t("Send test")}
                 </Button>
               </div>
-              <p className="text-xs text-muted">Domyślnie adres tego konta. Test wysyła treść z edytora i nie zapisuje jej w kampanii.</p>
+              <p className="text-xs text-muted">{t("Test sends editor content and does not save it to the campaign. Defaults to this account address.")}</p>
             </div>
           ) : null}
         </div>
@@ -502,18 +509,18 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
         <div className="space-y-4">
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-0.5" disabled={!canWrite} checked={form.followupsEnabled} onChange={(event) => patch({ followupsEnabled: event.target.checked })} />
-            <span>Wysyłaj follow-upy automatycznie do osób, które dostały poprzednią wiadomość i nie ukończyły ankiety.</span>
+            <span>{t("Send follow-ups automatically to people who got the previous message and did not complete the survey.")}</span>
           </label>
           {form.followupsEnabled ? (
             <>
               <SelectField
-                label="Liczba follow-upów"
+                label={t("Follow-up count")}
                 disabled={!canWrite}
                 value={String(form.followups.length)}
                 onChange={(event) => {
                   const count = Number(event.target.value);
                   patch({
-                    followups: Array.from({ length: count }, (_, index) => form.followups[index] || blankFollowup(index + 1, surveyTitle, currentInvitation(), theme)),
+                    followups: Array.from({ length: count }, (_, index) => form.followups[index] || blankFollowup(index + 1, surveyTitle, currentInvitation(), theme, t)),
                   });
                 }}
               >
@@ -523,14 +530,14 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
                 <div key={item.id} className="space-y-3 rounded-xl border border-line p-3">
                   <div className="grid gap-3 md:grid-cols-2">
                     <TextField
-                      label={`Temat ${index + 1}`}
+                      label={t("Subject {index}", { index: index + 1 })}
                       maxLength={200}
                       disabled={!canWrite}
                       value={item.subject}
                       onChange={(event) => patch({ followups: form.followups.map((row) => (row.id === item.id ? { ...row, subject: event.target.value } : row)) })}
                     />
                     <TextField
-                      label="Dni po poprzedniej wiadomości"
+                      label={t("Days after previous message")}
                       type="number"
                       min="1"
                       max="90"
@@ -540,7 +547,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
                     />
                   </div>
                   <Button variant="secondary" icon="pencil" onClick={() => setEditingFollowup(editingFollowup === item.id ? "" : item.id)}>
-                    {editingFollowup === item.id ? "Zwiń treść" : "Edytuj treść"}
+                    {editingFollowup === item.id ? t("Collapse content") : t("Edit content")}
                   </Button>
                   {editing?.id === item.id ? (
                     <MailingEditor
@@ -555,7 +562,7 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
                         patch({
                           followups: form.followups.map((row) => (row.id === item.id ? { ...row, subject: next.subject, html: next.html, design: next.design, generated: false } : row)),
                         });
-                        setMessage("Treść follow-upu jest w kreatorze. Przycisk Dalej zapisuje kampanię.");
+                        setMessage(t("Follow-up content is in the wizard. Next saves the campaign."));
                       }}
                     />
                   ) : null}
@@ -567,23 +574,39 @@ export function CampaignPanel({ surveyId, surveyTitle, collectors, canWrite, mai
       ) : null}
       {step === 5 ? (
         <div className="space-y-3">
-          <p className="text-sm">Odbiorcy oczekujący: {selected.pendingCount}. Wysłane: {selected.sentCount}. Odrzucone: {selected.rejectedCount}. Rozpoczęte: {selected.startedCount}. Ukończone: {selected.completedCount || 0}.</p>
-          <p className="text-sm">Termin: {form.schedule === "at" && form.sendAt ? form.sendAt.replace("T", " ") : "od razu po uzbrojeniu"}.</p>
-          <p className="text-sm">Kod: {form.accessMode === "once" ? "jednorazowy" : "wielorazowy"}.</p>
-          <p className="text-sm">Follow-upy: {form.followupsEnabled ? form.followups.length : "wyłączone"}.</p>
-          <p className="text-sm text-muted">Szkic bez zakończenia nic nie wysyła. Nowa paczka dostaje zaproszenie tylko na adresy ze statusem „nie wysłano”.</p>
+          <p className="text-sm">
+            {t("Sent: {sent}. Rejected: {rejected}. Started: {started}. Completed: {completed}. Pending: {pending}.", {
+              pending: selected.pendingCount,
+              sent: selected.sentCount,
+              rejected: selected.rejectedCount,
+              started: selected.startedCount,
+              completed: selected.completedCount || 0,
+            })}
+          </p>
+          <p className="text-sm">
+            {t("Schedule: {when}.", {
+              when: form.schedule === "at" && form.sendAt ? form.sendAt.replace("T", " ") : t("Immediately after arming"),
+            })}
+          </p>
+          <p className="text-sm">{t("Code: {mode}.", { mode: form.accessMode === "once" ? t("One-time") : t("Reusable") })}</p>
+          <p className="text-sm">
+            {form.followupsEnabled
+              ? t("Follow-ups: {count}.", { count: form.followups.length })
+              : t("Follow-ups: disabled.")}
+          </p>
+          <p className="text-sm text-muted">{t("If you leave the draft unfinished, nothing is sent. A new batch invites only addresses with status “not sent”.")}</p>
           {canWrite ? (
             <Button icon="send" disabled={Boolean(busy)} onClick={arm}>
-              {busy === "arm" || busy === "save" ? "Zapisywanie…" : "Zakończ i uzbrój"}
+              {busy === "arm" || busy === "save" ? t("Saving…") : t("End and arm")}
             </Button>
           ) : null}
         </div>
       ) : null}
       {step < 5 ? (
         <div className="flex flex-wrap gap-2">
-          {step > 1 ? <Button variant="secondary" icon="arrow-left" disabled={Boolean(busy)} onClick={() => goTo(step - 1)}>Wstecz</Button> : null}
+          {step > 1 ? <Button variant="secondary" icon="arrow-left" disabled={Boolean(busy)} onClick={() => goTo(step - 1)}>{t("Back")}</Button> : null}
           <Button icon="arrow-right" disabled={Boolean(busy) || !canWrite && step !== 1} onClick={goNext}>
-            {busy === "save" ? "Zapisywanie…" : "Dalej"}
+            {busy === "save" ? t("Saving…") : t("Continue")}
           </Button>
         </div>
       ) : null}

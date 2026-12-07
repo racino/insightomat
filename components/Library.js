@@ -8,42 +8,27 @@ import { EmptyState, PageIntro, StatusBadge } from "@/components/brand";
 import { DashboardCreate } from "@/components/DashboardCreate";
 import { Icon } from "@/components/icons";
 import { NewSurvey } from "@/components/NewSurvey";
+import { useT } from "@/components/locale";
 import { Button, Notice, SelectField, TextField, api } from "@/components/ui";
 import { formatDate } from "@/lib/labels";
 import { cardClass, fieldClass } from "@/lib/styles";
 
 const FILTERS = [
-  { id: "all", label: "Wszystko" },
-  { id: "survey", label: "Ankiety" },
-  { id: "dashboard", label: "Dashboardy" },
+  { id: "all", label: "All" },
+  { id: "survey", label: "Surveys" },
+  { id: "dashboard", label: "Dashboards" },
 ];
 
-function tileCount(count) {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (count === 1) return "1 kafelek";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} kafelki`;
-  return `${count} kafelków`;
+function foldName(value, locale) {
+  const tag = locale === "pl" ? "pl" : "en";
+  return String(value || "").toLocaleLowerCase(tag);
 }
 
-function modeLabel(mode) {
-  if (mode === "edit") return "edycja";
-  if (mode === "view") return "podgląd";
-  return "brak";
-}
-
-function personName(person) {
-  return person.self ? "Ty" : person.name;
-}
-
-function foldName(value) {
-  return String(value || "").toLocaleLowerCase("pl");
-}
-
-function compareItems(sort) {
+function compareItems(sort, locale) {
+  const tag = locale === "pl" ? "pl" : "en";
   return (left, right) => {
     if (sort === "name") {
-      const byName = left.name.localeCompare(right.name, "pl", { sensitivity: "base" });
+      const byName = left.name.localeCompare(right.name, tag, { sensitivity: "base" });
       if (byName) return byName;
     } else if (sort === "order") {
       const byPosition = (left.position || 0) - (right.position || 0);
@@ -52,14 +37,14 @@ function compareItems(sort) {
       const byDate = Date.parse(right.createdAt || 0) - Date.parse(left.createdAt || 0);
       if (byDate) return byDate;
     }
-    return left.name.localeCompare(right.name, "pl", { sensitivity: "base" }) || left.id.localeCompare(right.id);
+    return left.name.localeCompare(right.name, tag, { sensitivity: "base" }) || left.id.localeCompare(right.id);
   };
 }
 
 function hrefFor(item) {
-  if (item.type === "folder") return `/ankiety?folder=${item.id}`;
-  if (item.type === "dashboard") return `/dashboardy/${item.id}`;
-  return `/ankiety/${item.id}`;
+  if (item.type === "folder") return `/surveys?folder=${item.id}`;
+  if (item.type === "dashboard") return `/dashboards/${item.id}`;
+  return `/surveys/${item.id}`;
 }
 
 function rowWhere(event, item) {
@@ -70,6 +55,7 @@ function rowWhere(event, item) {
 }
 
 function Dialog({ title, text, onClose, wide = false, children }) {
+  const { t } = useT();
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" role="presentation" onClick={onClose}>
@@ -85,8 +71,8 @@ function Dialog({ title, text, onClose, wide = false, children }) {
             <h2 className="text-base font-semibold">{title}</h2>
             {text ? <p className="mt-1 text-sm text-muted">{text}</p> : null}
           </div>
-          <Button variant="ghost" icon="x" aria-label="Zamknij" onClick={onClose}>
-            Zamknij
+          <Button variant="ghost" icon="x" aria-label={t("Close")} onClick={onClose}>
+            {t("Close")}
           </Button>
         </div>
         <div className="mt-4">{children}</div>
@@ -98,6 +84,7 @@ function Dialog({ title, text, onClose, wide = false, children }) {
 
 export function Library({ library, aiEnabled, startSurvey = false }) {
   const router = useRouter();
+  const { t, locale, plural } = useT();
   const folderId = library.folder?.id || "";
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -117,11 +104,11 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
   useEffect(() => {
     setQuery("");
   }, [folderId]);
-  const needle = foldName(query.trim());
+  const needle = foldName(query.trim(), locale);
   const items = library.items
     .filter((item) => item.type === "folder" || filter === "all" || item.type === filter)
-    .filter((item) => !needle || foldName(item.name).includes(needle))
-    .sort(compareItems(sort));
+    .filter((item) => !needle || foldName(item.name, locale).includes(needle))
+    .sort(compareItems(sort, locale));
   const current = library.breadcrumbs[library.breadcrumbs.length - 1];
 
   async function run(action) {
@@ -159,7 +146,7 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
   }
 
   async function removeFolder(item) {
-    if (!window.confirm(`Usunąć pusty folder „${item.name}”?`)) return;
+    if (!window.confirm(t('Delete empty folder "{name}"?', { name: item.name }))) return;
     await run(() => api(`/api/folders/${item.id}`, { method: "DELETE" }));
   }
 
@@ -210,7 +197,7 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
     if (where !== "inside" && sort !== "order") return;
     if (where === "inside") {
       if (item.access !== "edit") {
-        setError("Do tego folderu możesz tylko zaglądać.");
+        setError(t("You only have view access to this folder."));
         return;
       }
       if (source.type === "folder" && source.id === item.id) return;
@@ -233,7 +220,7 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
 
   return (
     <div className="space-y-6">
-      <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label="Ścieżka folderu">
+      <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={t("Folder path")}>
         {library.breadcrumbs.map((crumb, index) => {
           const last = index === library.breadcrumbs.length - 1;
           const active = over === `crumb:${crumb.id}`;
@@ -244,7 +231,7 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
                 <span className="font-medium">{crumb.name}</span>
               ) : (
                 <Link
-                  href={crumb.id ? `/ankiety?folder=${crumb.id}` : "/ankiety"}
+                  href={crumb.id ? `/surveys?folder=${crumb.id}` : "/surveys"}
                   className={`rounded-lg px-2 py-1 hover:bg-paper ${active ? "bg-accent-soft text-accent-dark" : ""}`}
                   onDragOver={(event) => {
                     event.preventDefault();
@@ -260,16 +247,19 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
           );
         })}
       </nav>
-      <PageIntro title={current?.name || "Pulpit"} text={library.folder ? "Ankiety i dashboardy w tym folderze dziedziczą jego dostęp." : "Na wierzchu każda rzecz ma własne udziały."}>
+      <PageIntro
+        title={current?.name || t("Home")}
+        text={library.folder ? t("Surveys and dashboards in this folder inherit its access.") : t("On the top level each item has its own shares.")}
+      >
         {library.canEdit ? (
           <>
-            <Button icon="plus" onClick={() => { setError(""); setComposer("survey"); }}>Nowa ankieta</Button>
-            <Button icon="plus" variant="secondary" onClick={() => { setError(""); setComposer("dashboard"); }}>Nowy dashboard</Button>
+            <Button icon="plus" onClick={() => { setError(""); setComposer("survey"); }}>{t("New survey")}</Button>
+            <Button icon="plus" variant="secondary" onClick={() => { setError(""); setComposer("dashboard"); }}>{t("New dashboard")}</Button>
           </>
         ) : null}
         {library.folder && library.access !== "none" ? (
           <Button variant="secondary" icon="share" onClick={() => setShareId({ type: "folder", id: library.folder.id, name: library.folder.name })}>
-            Udostępnij
+            {t("Share")}
           </Button>
         ) : null}
       </PageIntro>
@@ -283,29 +273,29 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
               variant={filter === item.id ? "primary" : "secondary"}
               onClick={() => setFilter(item.id)}
             >
-              {item.label}
+              {t(item.label)}
             </Button>
           ))}
           <div className="w-full min-w-48 max-w-xs sm:w-64">
             <input
               type="search"
               value={query}
-              placeholder="Szukaj po nazwie"
-              aria-label="Szukaj po nazwie"
+              placeholder={t("Search by name")}
+              aria-label={t("Search by name")}
               className={fieldClass}
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
           <div className="w-44">
-            <select aria-label="Sortowanie" className={fieldClass} value={sort} onChange={(event) => setSort(event.target.value)}>
-              <option value="added">Data dodania</option>
-              <option value="name">Nazwa</option>
-              <option value="order">Kolejność</option>
+            <select aria-label={t("Sort")} className={fieldClass} value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option value="added">{t("Data added")}</option>
+              <option value="name">{t("Name order")}</option>
+              <option value="order">{t("Order")}</option>
             </select>
           </div>
         </div>
         {library.canEdit ? (
-          <Button icon="folder" variant="secondary" onClick={() => { setError(""); setComposer("folder"); }}>Nowy folder</Button>
+          <Button icon="folder" variant="secondary" onClick={() => { setError(""); setComposer("folder"); }}>{t("New folder")}</Button>
         ) : null}
       </div>
       {items.length ? (
@@ -325,7 +315,7 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
                   <button
                     type="button"
                     className="cursor-grab text-muted active:cursor-grabbing"
-                    aria-label="Przenieś"
+                    aria-label={t("Move item")}
                     draggable
                     onDragStart={(event) => beginDrag(event, item)}
                     onDragEnd={finishDrag}
@@ -343,29 +333,33 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
                         className="min-w-40 flex-1 rounded-lg border border-line bg-card px-3 py-2 text-sm"
                         value={renaming.name}
                         maxLength={80}
-                        aria-label="Nazwa folderu"
+                        aria-label={t("Rename folder")}
                         onChange={(event) => setRenaming({ ...renaming, name: event.target.value })}
                       />
-                      <Button icon="check" type="submit" disabled={pending || !renaming.name.trim()}>Zapisz</Button>
-                      <Button variant="ghost" icon="x" type="button" onClick={() => setRenaming(null)}>Anuluj</Button>
+                      <Button icon="check" type="submit" disabled={pending || !renaming.name.trim()}>{t("Save")}</Button>
+                      <Button variant="ghost" icon="x" type="button" onClick={() => setRenaming(null)}>{t("Cancel")}</Button>
                     </form>
                   ) : (
                     <Link href={hrefFor(item)} className="block min-w-0 hover:text-accent-dark">
                       <span className="block truncate font-medium">{item.name}</span>
                       <span className="mt-1 block truncate text-sm text-muted">
-                        {item.type === "folder" ? `Folder · ${formatDate(item.createdAt)}` : null}
-                        {item.type === "survey" ? `${item.responses} odpowiedzi · ${formatDate(item.createdAt)}` : null}
-                        {item.type === "dashboard" ? `${tileCount(item.widgets)}${item.description ? ` · ${item.description}` : ""} · ${formatDate(item.createdAt)}` : null}
+                        {item.type === "folder" ? `${t("Folder")} · ${formatDate(item.createdAt, locale)}` : null}
+                        {item.type === "survey"
+                          ? `${plural(item.responses, { en: { one: "1 response", other: "{n} responses" }, pl: { one: "1 odpowiedź", few: "{n} odpowiedzi", many: "{n} odpowiedzi" } })} · ${formatDate(item.createdAt, locale)}`
+                          : null}
+                        {item.type === "dashboard"
+                          ? `${plural(item.widgets, { en: { one: "1 tile", other: "{n} tiles" }, pl: { one: "1 kafelek", few: "{n} kafelki", many: "{n} kafelków" } })}${item.description ? ` · ${item.description}` : ""} · ${formatDate(item.createdAt, locale)}`
+                          : null}
                       </span>
                     </Link>
                   )}
                 </div>
                 {item.type === "survey" ? <StatusBadge status={item.status} /> : null}
-                <Button variant="ghost" icon="share" aria-label={`Udostępnij ${item.name}`} onClick={() => setShareId({ type: item.type, id: item.id, name: item.name })} />
+                <Button variant="ghost" icon="share" aria-label={t('Share "{name}"', { name: item.name })} onClick={() => setShareId({ type: item.type, id: item.id, name: item.name })} />
                 {item.type === "folder" && item.access === "edit" ? (
                   <>
-                    <Button variant="ghost" icon="pencil" aria-label="Zmień nazwę" onClick={() => setRenaming({ id: item.id, name: item.name })} />
-                    <Button variant="ghost" icon="trash" aria-label="Usuń folder" onClick={() => removeFolder(item)} />
+                    <Button variant="ghost" icon="pencil" aria-label={t("Rename")} onClick={() => setRenaming({ id: item.id, name: item.name })} />
+                    <Button variant="ghost" icon="trash" aria-label={t("Delete")} onClick={() => removeFolder(item)} />
                   </>
                 ) : null}
               </div>
@@ -374,37 +368,43 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
         </div>
       ) : (
         <EmptyState
-          title={library.items.length ? "Nic nie pasuje" : "Nic tu nie ma"}
-          text={library.items.length ? "Zmień szukaną nazwę albo filtr." : "Folder, ankieta albo dashboard pojawi się w tym miejscu."}
+          title={library.items.length ? t("No match") : t("Nothing here")}
+          text={library.items.length ? t("Change the filter or search phrase.") : t("Nothing here yet. A folder, survey, or dashboard will show up in this place.")}
         />
       )}
       {composer === "survey" ? (
-        <Dialog wide title="Nowa ankieta" onClose={() => setComposer("")}>
+        <Dialog wide title={t("New survey")} onClose={() => setComposer("")}>
           <NewSurvey embedded aiEnabled={aiEnabled} folderId={folderId} />
         </Dialog>
       ) : null}
       {composer === "dashboard" ? (
-        <Dialog title="Nowy dashboard" onClose={() => setComposer("")}>
+        <Dialog title={t("New dashboard")} onClose={() => setComposer("")}>
           <DashboardCreate folderId={folderId} />
         </Dialog>
       ) : null}
       {composer === "folder" ? (
-        <Dialog title="Nowy folder" onClose={() => { setComposer(""); setFolderName(""); }}>
+        <Dialog title={t("New folder")} onClose={() => { setComposer(""); setFolderName(""); }}>
           <form className="space-y-4" onSubmit={createFolderNow}>
             {error ? <Notice>{error}</Notice> : null}
-            <TextField label="Nazwa" value={folderName} maxLength={80} placeholder="Nazwa folderu" onChange={(event) => setFolderName(event.target.value)} />
-            <Button icon="folder" type="submit" disabled={pending || !folderName.trim()}>{pending ? "Zapisywanie…" : "Utwórz folder"}</Button>
+            <TextField label={t("Name")} value={folderName} maxLength={80} placeholder={t("Folder name")} onChange={(event) => setFolderName(event.target.value)} />
+            <Button icon="folder" type="submit" disabled={pending || !folderName.trim()}>{pending ? t("Saving…") : t("Create folder")}</Button>
           </form>
         </Dialog>
       ) : null}
       {confirm ? (
-        <Dialog title="Zmienią się prawa" text={confirm.effect === "folder" ? `Po przeniesieniu obowiązują prawa folderu „${confirm.sourceName}”.` : "Po przeniesieniu wracają własne udziały tego elementu."} onClose={() => setConfirm(null)}>
-          <ConfirmList title="Stracą dostęp" people={confirm.lost} />
-          <ConfirmList title="Zyskają dostęp" people={confirm.gained} withMode />
-          <ConfirmList title="Zmieni się tryb" people={confirm.changed} changed />
+        <Dialog
+          title={t("Permissions will change")}
+          text={confirm.effect === "folder"
+            ? t('After the move, folder "{name}" permissions apply.', { name: confirm.sourceName })
+            : t("After the move, this item's own shares apply again.")}
+          onClose={() => setConfirm(null)}
+        >
+          <ConfirmList title={t("Will lose access")} people={confirm.lost} />
+          <ConfirmList title={t("Will gain access")} people={confirm.gained} withMode />
+          <ConfirmList title={t("Access mode will change")} people={confirm.changed} changed />
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button icon="check" disabled={pending} onClick={() => move({ ...confirm.body, confirm: true })}>Przenieś</Button>
-            <Button variant="secondary" icon="x" onClick={() => setConfirm(null)}>Anuluj</Button>
+            <Button icon="check" disabled={pending} onClick={() => move({ ...confirm.body, confirm: true })}>{t("Move")}</Button>
+            <Button variant="secondary" icon="x" onClick={() => setConfirm(null)}>{t("Cancel")}</Button>
           </div>
         </Dialog>
       ) : null}
@@ -414,7 +414,14 @@ export function Library({ library, aiEnabled, startSurvey = false }) {
 }
 
 function ConfirmList({ title, people, withMode = false, changed = false }) {
+  const { t } = useT();
   if (!people?.length) return null;
+  const modeLabel = (mode) => {
+    if (mode === "edit") return t("Edit access");
+    if (mode === "view") return t("View access");
+    return t("No access mode");
+  };
+  const personName = (person) => (person.self ? t("You") : person.name);
   return (
     <p className="mt-3 text-sm">
       <span className="font-medium">{title}: </span>
@@ -427,6 +434,7 @@ function ConfirmList({ title, people, withMode = false, changed = false }) {
 
 function ShareDialog({ target, onClose }) {
   const router = useRouter();
+  const { t } = useT();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -475,29 +483,39 @@ function ShareDialog({ target, onClose }) {
   }
 
   const authorMode = data?.author?.role === "viewer" ? "view" : "edit";
+  const accessMode = (mode) => {
+    if (mode === "edit") return t("Can edit");
+    if (mode === "view") return t("View");
+    return t("No access mode");
+  };
   return (
     <Dialog
-      title={`Udostępnij „${target.name}”`}
-      text={data?.inherited ? `Dostęp ustala folder „${data.source.name}”. Zapis zmienia całe to drzewo.` : "Te osoby widzą ten element, gdy leży na wierzchu."}
+      title={t('Share "{name}"', { name: target.name })}
+      text={data?.inherited
+        ? t('Access is set by folder "{name}". Saving changes the whole tree.', { name: data.source.name })
+        : t("These people see this item when it is on the top level.")}
       onClose={onClose}
     >
       {error ? <Notice>{error}</Notice> : null}
-      {!data && !error ? <p className="text-sm text-muted">Wczytywanie…</p> : null}
+      {!data && !error ? <p className="text-sm text-muted">{t("Loading…")}</p> : null}
       {data ? (
         <form className="space-y-4" onSubmit={save}>
           {data.inherited && data.suspended ? (
-            <p className="text-sm text-muted">Własne udziały tego elementu ({data.suspended}) wrócą po wyniesieniu na wierzch.</p>
+            <p className="text-sm text-muted">{t("This person's own shares ({count}) return after moving to the top level.", { count: data.suspended })}</p>
           ) : null}
-          <p className="text-sm text-muted">Właściciel zespołu zawsze ma edycję.</p>
+          <p className="text-sm text-muted">{t("Only the team owner always has edit access.")}</p>
           {data.author ? (
-            <p className="text-sm"><span className="font-medium">{data.author.name}</span> · autor · {modeLabel(authorMode)}</p>
+            <p className="text-sm">
+              <span className="font-medium">{data.author.name}</span>
+              {t("· author · {mode}", { mode: accessMode(authorMode) })}
+            </p>
           ) : null}
-          <SelectField label="Cały zespół" value={teamMode} disabled={!data.canEdit || pending} onChange={(event) => setTeamMode(event.target.value)}>
-            <option value="">Brak</option>
-            <option value="view">Podgląd</option>
-            <option value="edit">Edycja</option>
+          <SelectField label={t("Whole team")} value={teamMode} disabled={!data.canEdit || pending} onChange={(event) => setTeamMode(event.target.value)}>
+            <option value="">{t("None")}</option>
+            <option value="view">{t("View")}</option>
+            <option value="edit">{t("Can edit")}</option>
           </SelectField>
-          <p className="text-xs text-muted">Obserwatorzy zespołu i tak mają najwyżej podgląd.</p>
+          <p className="text-xs text-muted">{t("Team viewers still have view access at most.")}</p>
           <div className="space-y-3">
             {data.members.filter((member) => member.role !== "owner" && member.id !== data.author?.id).map((member) => (
               <SelectField
@@ -507,13 +525,13 @@ function ShareDialog({ target, onClose }) {
                 disabled={!data.canEdit || pending}
                 onChange={(event) => setModes({ ...modes, [member.id]: event.target.value })}
               >
-                <option value="">Brak</option>
-                <option value="view">Podgląd</option>
-                {member.role === "viewer" ? null : <option value="edit">Edycja</option>}
+                <option value="">{t("None")}</option>
+                <option value="view">{t("View")}</option>
+                {member.role === "viewer" ? null : <option value="edit">{t("Can edit")}</option>}
               </SelectField>
             ))}
           </div>
-          {data.canEdit ? <Button icon="check" type="submit" disabled={pending}>{pending ? "Zapisywanie…" : "Zapisz udziały"}</Button> : null}
+          {data.canEdit ? <Button icon="check" type="submit" disabled={pending}>{pending ? t("Saving…") : t("Save access")}</Button> : null}
         </form>
       ) : null}
     </Dialog>

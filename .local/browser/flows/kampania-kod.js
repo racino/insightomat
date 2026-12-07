@@ -11,20 +11,20 @@ async (page) => {
     httpOnly: true,
     sameSite: "Lax",
   }]);
-  await page.goto(`${origin}/ankiety/${surveyId}/zbieranie`);
+  await page.goto(`${origin}/surveys/${surveyId}/collect`);
   await page.evaluate(() => document.querySelectorAll("nextjs-portal").forEach((node) => node.remove()));
   await page.getByRole("button", { name: "Email" }).click();
-  await page.getByRole("button", { name: "Dodaj kampanię" }).click();
-  await page.waitForURL(/kampania=/);
+  await page.getByRole("button", { name: "Add campaign" }).click();
+  await page.waitForURL(/campaign=/);
   await page.evaluate(() => document.querySelectorAll("nextjs-portal").forEach((node) => node.remove()));
   const email = `kampania-kod-${Date.now()}@example.com`;
-  await page.getByLabel("Odbiorcy, jeden adres w wierszu").fill(email);
-  await page.getByRole("button", { name: "Dodaj adresy" }).click();
+  await page.getByLabel("Recipients, one address per line").fill(email);
+  await page.getByRole("button", { name: "Add addresses" }).click();
   await page.getByText(email).waitFor();
-  await page.getByRole("button", { name: "Dalej" }).last().click();
-  await page.getByLabel("Kod zaproszenia").selectOption("once");
-  await page.getByRole("button", { name: "Dalej" }).last().click();
-  const id = new URL(page.url()).searchParams.get("kampania");
+  await page.getByRole("button", { name: "Continue" }).last().click();
+  await page.getByLabel("Invitation code").selectOption("once");
+  await page.getByRole("button", { name: "Continue" }).last().click();
+  const id = new URL(page.url()).searchParams.get("campaign");
   const list = await page.evaluate(async ({ surveyId, id }) => {
     const response = await fetch(`/api/surveys/${surveyId}/collectors/${id}/recipients`);
     return response.json();

@@ -23,8 +23,8 @@ export default async function ThanksPage({ params, searchParams }) {
   }
   if (!data) {
     return (
-      <AuthFrame title="Dziękujemy">
-        <p className="text-sm text-muted">Twoja odpowiedź została zapisana.</p>
+      <AuthFrame title="Thank you">
+        <p className="text-sm text-muted">Your response has been saved.</p>
       </AuthFrame>
     );
   }
@@ -47,7 +47,7 @@ export default async function ThanksPage({ params, searchParams }) {
   });
   const ink = buttonInk(theme.primary);
   return (
-    <ThemedFrame theme={data.theme} embedded={embedded}>
+    <ThemedFrame theme={data.theme} embedded={embedded} footerLead={copy.t("chrome.footer_tagline")}>
       <LocaleCookie slug={slug} locale={copy.locale} />
       {copy.locales.length > 1 ? (
         <nav className="mb-4 flex flex-wrap gap-2" aria-label={copy.t("chrome.language")}>

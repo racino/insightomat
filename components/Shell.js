@@ -7,6 +7,7 @@ import { AgentPanel } from "@/components/AgentPanel";
 import { Logo } from "@/components/brand";
 import { Icon } from "@/components/icons";
 import { api, Button, Notice } from "@/components/ui";
+import { useT } from "@/components/locale";
 import { roleLabel } from "@/lib/labels";
 
 const LAYOUT_KEY = "ankiety-layout";
@@ -39,40 +40,44 @@ function readLayout() {
 }
 
 const links = [
-  { href: "/ankiety", label: "Pulpit", icon: "home" },
-  { href: "/zespol", label: "Zespół", icon: "team" },
-  { href: "/ustawienia/zuzycie", label: "Ustawienia", icon: "settings", match: "/ustawienia" },
+  { href: "/surveys", label: "Home", icon: "home" },
+  { href: "/team", label: "Team", icon: "team" },
+  { href: "/settings/account", label: "Settings", icon: "settings", match: "/settings" },
 ];
 
 function NavLink({ href, label, icon, match, iconOnly = false }) {
   const pathname = usePathname();
+  const { t } = useT();
+  const text = t(label);
   const base = match || href;
   const active = base === "/" ? pathname === "/" : pathname === base || pathname.startsWith(`${base}/`);
 
   return (
     <Link
       href={href}
-      title={iconOnly ? label : undefined}
+      title={iconOnly ? text : undefined}
       className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${iconOnly ? "justify-center px-2" : ""} ${active ? "bg-accent-soft text-accent-dark" : "text-muted hover:bg-paper hover:text-ink"}`}
     >
       {icon ? <Icon name={icon} /> : null}
-      {iconOnly ? <span className="sr-only">{label}</span> : label}
+      {iconOnly ? <span className="sr-only">{text}</span> : text}
     </Link>
   );
 }
 
 function AgentButton({ open, onClick, iconOnly = false }) {
+  const { t } = useT();
+  const label = t("Agent AI");
   return (
     <button
       type="button"
       aria-expanded={open}
       aria-controls="agent-panel"
-      title={iconOnly ? "Agent AI" : undefined}
+      title={iconOnly ? label : undefined}
       onClick={onClick}
       className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium ${iconOnly ? "justify-center px-2" : ""} ${open ? "bg-accent-soft text-accent-dark" : "text-muted hover:bg-paper hover:text-ink"}`}
     >
       <Icon name="chat" />
-      {iconOnly ? <span className="sr-only">Agent AI</span> : "Agent AI"}
+      {iconOnly ? <span className="sr-only">{label}</span> : label}
     </button>
   );
 }
@@ -119,6 +124,7 @@ function ResizeHandle({ label, value, min, max, className = "", onChange }) {
 }
 
 export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage = "", children }) {
+  const { t, locale } = useT();
   const [agentOpen, setAgentOpen] = useState(false);
   const [sidebar, setSidebar] = useState(SIDEBAR_DEFAULT);
   const [agent, setAgent] = useState(AGENT_DEFAULT);
@@ -228,7 +234,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage 
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/logowanie";
+    window.location.href = "/login";
   }
 
   async function switchTeam(teamId) {
@@ -248,7 +254,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage 
         <div className="flex items-center justify-between border-b border-line bg-card px-4 py-3">
           <Logo />
           <Button variant="ghost" icon="logout" onClick={logout}>
-            Wyloguj
+            {t("Log out")}
           </Button>
         </div>
         <nav className="flex gap-1 overflow-auto border-b border-line bg-card px-3 py-2">
@@ -275,8 +281,8 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage 
             <button
               type="button"
               aria-expanded={!collapsed}
-              aria-label={collapsed ? "Rozwiń menu" : "Zwiń menu"}
-              title={collapsed ? "Rozwiń menu" : "Zwiń menu"}
+              aria-label={collapsed ? t("Expand menu") : t("Collapse menu")}
+              title={collapsed ? t("Expand menu") : t("Collapse menu")}
               onClick={toggleCollapsed}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink"
             >
@@ -293,8 +299,8 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage 
             {iconOnly ? (
               <button
                 type="button"
-                aria-label="Wyloguj"
-                title="Wyloguj"
+                aria-label={t("Log out")}
+                title={t("Log out")}
                 onClick={logout}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink"
               >
@@ -304,7 +310,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage 
               <>
                 {teams.length > 1 ? (
                   <label className="block text-xs text-muted">
-                    Zespół
+                    {t("Team")}
                     <select
                       className="mt-1 w-full rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink"
                       value={activeTeamId}
@@ -322,17 +328,17 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage 
                 )}
                 <p className="mt-3 text-sm font-medium">{user.name}</p>
                 <p className="truncate text-xs text-muted">{user.email}</p>
-                {active ? <p className="mt-1 text-xs text-muted">{roleLabel(active.role)}</p> : null}
+                {active ? <p className="mt-1 text-xs text-muted">{roleLabel(active.role, locale)}</p> : null}
                 <button type="button" className="mt-3 inline-flex items-center gap-2 text-sm text-muted hover:text-ink" onClick={logout}>
                   <Icon name="logout" />
-                  Wyloguj
+                  {t("Log out")}
                 </button>
               </>
             )}
           </div>
           {collapsed ? null : (
             <ResizeHandle
-              label="Szerokość menu"
+              label={t("Menu width")}
               value={sidebar}
               min={SIDEBAR_MIN}
               max={SIDEBAR_MAX}
@@ -353,7 +359,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage 
       <div className="relative z-20 flex min-h-0 min-w-0 flex-1 flex-col">
         {agentOpen ? (
           <ResizeHandle
-            label="Szerokość agenta"
+            label={t("Agent panel width")}
             value={agentShown}
             min={AGENT_MIN}
             max={Math.max(AGENT_MIN, room)}

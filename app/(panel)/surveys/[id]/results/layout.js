@@ -8,7 +8,7 @@ import { resultBar } from "@/lib/repo";
 export default async function ResultsLayout({ children, params }) {
   const { id } = await params;
   const ctx = await getSession();
-  if (!ctx) redirect("/logowanie");
+  if (!ctx) redirect("/login");
   const access = await nodeAccess(ctx, "survey", id);
   if (access === "none") return null;
   const bar = await resultBar(ctx.teamId, id);

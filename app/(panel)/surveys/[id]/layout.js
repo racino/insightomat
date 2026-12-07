@@ -3,17 +3,18 @@ import { DraftBar } from "@/components/DraftBar";
 import { SurveySwitcher } from "@/components/SurveySwitcher";
 import { SurveyTabs } from "@/components/SurveyTabs";
 import { getSession } from "@/lib/auth";
+import { translator } from "@/lib/locale/server";
 import { visibleNodeIds } from "@/lib/library";
 import { loadWorkspace, teamSurveys } from "@/lib/repo";
-import { redirect } from "next/navigation";
 
 export default async function SurveyLayout({ children, params }) {
   const { id } = await params;
   const ctx = await getSession();
-  if (!ctx) redirect("/logowanie");
+  if (!ctx) return null;
+  const { t } = await translator();
   const workspace = await loadWorkspace(ctx, id);
   if (!workspace) {
-    return <EmptyState title="Nie znaleziono ankiety" text="Ta ankieta nie należy do aktywnego zespołu." />;
+    return <EmptyState title={t("Survey not found")} text={t("Survey does not belong to the active team.")} />;
   }
   const catalog = await teamSurveys(ctx.teamId);
   const allowed = new Set(await visibleNodeIds(ctx, "survey"));
@@ -39,4 +40,3 @@ export default async function SurveyLayout({ children, params }) {
     </div>
   );
 }
-

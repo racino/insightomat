@@ -22,7 +22,8 @@ function model(name, schema) {
       (name === "Session" && !existing.schema.path("lastSeenAt")) ||
       (name === "UsageDay" && (!existing.schema.path("apiOperations") || !existing.schema.path("storageBytes"))) ||
       (name === "Collector" && (!existing.schema.path("widget") || !existing.schema.path("accessMode") || !collectorType?.enumValues?.includes("widget"))) ||
-      (name === "ResultFilter" && (!existing.schema.path("clauses") || !existing.schema.path("nameKey") || !existing.schema.path("op")));
+      (name === "ResultFilter" && (!existing.schema.path("clauses") || !existing.schema.path("nameKey") || !existing.schema.path("op"))) ||
+      (name === "User" && !existing.schema.path("locale"));
     if (stale) mongoose.deleteModel(name);
   }
   return mongoose.models[name] || mongoose.model(name, schema);
@@ -33,6 +34,7 @@ const userSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     name: { type: String, required: true, trim: true },
+    locale: { type: String, enum: ["en", "pl"], default: "en" },
   },
   { timestamps: true }
 );
@@ -107,8 +109,8 @@ const surveySchema = new Schema(
     publishedRevisionId: { type: Schema.Types.ObjectId, default: null },
     versioning: { type: Boolean, default: true },
     i18n: {
-      source: { type: String, default: "pl" },
-      locales: { type: [String], default: () => ["pl"] },
+      source: { type: String, default: "en" },
+      locales: { type: [String], default: () => ["en"] },
       translations: { type: Schema.Types.Mixed, default: () => ({}) },
     },
   },

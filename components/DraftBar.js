@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { useT } from "@/components/locale";
 import { api, Button, Notice } from "@/components/ui";
 import { clearDraftSession } from "@/lib/draftSession";
 import { buttonClass } from "@/lib/styles";
 
 export function DraftBar({ survey, canWrite }) {
+  const { t } = useT();
   const barRef = useRef(null);
   const [dirty, setDirty] = useState(Boolean(survey.hasUnpublishedChanges));
   const [previewUrl, setPreviewUrl] = useState(survey.previewUrl || "");
@@ -57,7 +59,7 @@ export function DraftBar({ survey, canWrite }) {
   }, [shown, dirty, message, pending, previewUrl, canWrite, survey.versioning, autoSave]);
 
   async function publish() {
-    if (!window.confirm("Opublikować kopię roboczą? Respondenci zobaczą te pytania, logikę, wygląd i języki.")) return;
+    if (!window.confirm(t("Publish draft? Respondents will see these questions, logic, design, and languages."))) return;
     setPending("publish");
     setMessage("");
     try {
@@ -71,7 +73,7 @@ export function DraftBar({ survey, canWrite }) {
   }
 
   async function discard() {
-    if (!window.confirm("Odrzucić nieopublikowane zmiany? Edytor wróci do wersji na żywo. Ta sesja zostanie na liście historii.")) return;
+    if (!window.confirm(t("Discard unpublished changes? The editor will return to the live version. This session will stay in the history list."))) return;
     setPending("discard");
     setMessage("");
     try {
@@ -106,22 +108,22 @@ export function DraftBar({ survey, canWrite }) {
       <section className="rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">
         {dirty ? (
           <>
-            <p>Zmiany pytań, logiki, tytułu, wyglądu i języków są w kopii roboczej. Respondenci widzą ostatnią opublikowaną wersję.</p>
+            <p>{t("Changes to questions, logic, title, design, and languages are in a draft. Respondents see the last published version.")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {canWrite ? (
                 <>
                   <Button icon="publish" onClick={publish} disabled={pending !== ""}>
-                    {pending === "publish" ? "Publikowanie…" : "Opublikuj"}
+                    {pending === "publish" ? t("Publishing…") : t("Publish")}
                   </Button>
                   <Button variant="secondary" icon="undo" onClick={discard} disabled={pending !== ""}>
-                    {pending === "discard" ? "Odrzucanie…" : "Odrzuć"}
+                    {pending === "discard" ? t("Discarding…") : t("Discard")}
                   </Button>
                 </>
               ) : null}
               {previewUrl ? (
                 <a className={buttonClass("secondary")} href={previewUrl} target="_blank" rel="noreferrer">
                   <Icon name="external" />
-                  Otwórz podgląd
+                  {t("Open preview")}
                 </a>
               ) : null}
             </div>
@@ -137,14 +139,14 @@ export function DraftBar({ survey, canWrite }) {
                       if (event.target.checked) disableVersioning();
                     }}
                   />
-                  <span>Automatycznie zapisuj zmiany, bez wersjonowania</span>
+                  <span>{t("Automatically save changes without versioning")}</span>
                 </label>
                 <p className="mt-1 pl-6 text-xs text-muted">
-                  Wyłączysz to w{" "}
-                  <Link href="/ustawienia/wersjonowanie" className="font-medium text-accent-dark underline">
-                    Ustawieniach, w sekcji Wersjonowanie
+                  {t("Turn versioning back on in ")}
+                  <Link href="/settings/versioning" className="font-medium text-accent-dark underline">
+                    {t("Settings")}
                   </Link>
-                  .
+                  {t(", under Versioning.")}
                 </p>
               </div>
             ) : null}

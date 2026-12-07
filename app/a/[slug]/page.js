@@ -5,7 +5,7 @@ import { SurveyRunner } from "@/components/SurveyRunner";
 import { getPublicState } from "@/lib/access";
 import { seedPick } from "@/lib/campaign";
 import { captchaCookieName, captchaValid, inviteCookieName } from "@/lib/inviteGate";
-import { chooseLocale, languageCookieName } from "@/lib/i18n";
+import { chooseLocale, chromeText, languageCookieName } from "@/lib/i18n";
 import { captureQueryParams } from "@/lib/params";
 import { unlockCookieName } from "@/lib/unlock";
 
@@ -30,16 +30,18 @@ export default async function PublicSurveyPage({ params, searchParams }) {
     });
   } catch (error) {
     const message = error?.message || "";
+    const lang = requestedLang || jar.get(languageCookieName(slug))?.value || headerStore.get("accept-language")?.slice(0, 2) || "en";
     return (
-      <AuthFrame title="Ankieta chwilowo niedostępna">
-        <p className="text-sm text-muted">{message.includes("MONGODB_URI") ? message : "Nie udało się otworzyć ankiety."}</p>
+      <AuthFrame title={chromeText("chrome.survey_unavailable", lang) || "Survey temporarily unavailable"}>
+        <p className="text-sm text-muted">{message.includes("MONGODB_URI") ? message : chromeText("chrome.open_failed", lang) || "Could not open the survey."}</p>
       </AuthFrame>
     );
   }
   if (state.state === "missing") {
+    const lang = requestedLang || jar.get(languageCookieName(slug))?.value || "en";
     return (
-      <AuthFrame title="Nie znaleziono ankiety">
-        <p className="text-sm text-muted">Ten link nie prowadzi do aktywnego zbierania.</p>
+      <AuthFrame title={chromeText("chrome.survey_not_found", lang) || "Survey not found"}>
+        <p className="text-sm text-muted">{chromeText("chrome.link_inactive", lang) || "This link does not lead to active collection."}</p>
       </AuthFrame>
     );
   }

@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/locale";
 import { api, Button, Notice, TextField } from "@/components/ui";
 import { cardClass } from "@/lib/styles";
 import { useServerSync } from "@/components/sync";
 
-function statusCopy(mode) {
-  if (mode === "smtp") return "Własny SMTP — wiadomości wychodzą z serwera zespołu.";
-  if (mode === "resend") return "Resend — własny SMTP nie jest ustawiony, więc wysyłka idzie przez aplikację.";
-  return "Poczta nie jest skonfigurowana. Ustaw SMTP albo uzupełnij RESEND_API_KEY i MAIL_FROM.";
+function statusCopy(mode, t) {
+  if (mode === "smtp") return t("Custom SMTP — messages leave from your team's server.");
+  if (mode === "resend") return t("Custom SMTP is not configured, so mail goes through the app (Resend).");
+  return t("Mail is not configured. Set SMTP or add RESEND_API_KEY and MAIL_FROM.");
 }
 
 export function MailSettings({ canManage, mail, resendReady, testEmail, emailLimitMessage = "" }) {
+  const { t } = useT();
   const router = useRouter();
   const [current, setCurrent] = useState(mail);
   const [host, setHost] = useState(mail.host || "");
@@ -54,21 +56,21 @@ export function MailSettings({ canManage, mail, resendReady, testEmail, emailLim
 
   return (
     <div className="space-y-6">
-      <Notice tone={tone}>{statusCopy(current.mode)}</Notice>
+      <Notice tone={tone}>{statusCopy(current.mode, t)}</Notice>
       {emailLimitMessage ? <Notice tone="error">{emailLimitMessage}</Notice> : null}
       {!resendReady && current.mode !== "smtp" ? (
-        <Notice tone="info">Domyślna wysyłka Resend wymaga RESEND_API_KEY i MAIL_FROM (zweryfikowany nadawca) w środowisku serwera.</Notice>
+        <Notice tone="info">{t("Default Resend delivery needs RESEND_API_KEY and MAIL_FROM (verified sender) on the server.")}</Notice>
       ) : null}
       <Notice tone="error">{error}</Notice>
       {message ? <Notice tone="ok">{message}</Notice> : null}
 
       {canManage ? (
         <section className={cardClass}>
-          <h2 className="text-lg font-semibold">Własny SMTP</h2>
+          <h2 className="text-lg font-semibold">{t("Custom SMTP")}</h2>
           <p className="mt-1 text-sm text-muted">
             {resendReady
-              ? "Gdy pola są zapisane, zaproszenia idą przez ten serwer. Po usunięciu wraca wysyłka Resend."
-              : "Gdy pola są zapisane, zaproszenia idą przez ten serwer."}
+              ? t("Invitations use this server while fields are saved. Removing it brings back Resend.")
+              : t("Invitations use this server while fields are saved.")}
           </p>
           <form
             className="mt-4 grid gap-4 sm:grid-cols-2"
@@ -82,29 +84,29 @@ export function MailSettings({ canManage, mail, resendReady, testEmail, emailLim
           >
             <TextField label="Host" value={host} onChange={(event) => setHost(event.target.value)} autoComplete="off" required />
             <TextField label="Port" type="number" min={1} max={65535} value={port} onChange={(event) => setPort(event.target.value)} required />
-            <TextField label="Login" value={user} onChange={(event) => setUser(event.target.value)} autoComplete="off" hint="Zostaw puste, gdy serwer nie wymaga logowania." />
+            <TextField label={t("Username")} value={user} onChange={(event) => setUser(event.target.value)} autoComplete="off" hint={t("Server login optional hint")} />
             <TextField
-              label="Hasło"
+              label={t("Password")}
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="new-password"
-              placeholder={current.hasPassword ? "Hasło zapisane" : ""}
-              hint={current.hasPassword ? "Zostaw puste, żeby nie zmieniać hasła." : "Wymagane razem z loginem."}
+              placeholder={current.hasPassword ? t("Password saved") : ""}
+              hint={current.hasPassword ? t("Leave blank to keep the current password.") : t("Password required together with login.")}
             />
             <div className="sm:col-span-2">
               <TextField
-                label="Nadawca"
+                label={t("Sender")}
                 value={from}
                 onChange={(event) => setFrom(event.target.value)}
                 autoComplete="off"
                 required
-                hint="E-mail albo Nazwa <email@firma.pl>"
+                hint={t("Email or Name <email@company.com>")}
               />
             </div>
             <div className="flex flex-wrap gap-2 sm:col-span-2">
               <Button type="submit" icon="check" disabled={Boolean(pending)}>
-                {pending === "save" ? "Zapisywanie…" : "Zapisz"}
+                {pending === "save" ? t("Saving…") : t("Save")}
               </Button>
               <Button
                 type="button"
@@ -113,7 +115,7 @@ export function MailSettings({ canManage, mail, resendReady, testEmail, emailLim
                 disabled={Boolean(pending)}
                 onClick={() => run("test", { method: "POST" })}
               >
-                {pending === "test" ? "Wysyłanie…" : `Wyślij test na ${testEmail}`}
+                {pending === "test" ? t("Sending…") : t("Send test to {email}", { email: testEmail })}
               </Button>
               {current.mode === "smtp" ? (
                 <Button
@@ -123,12 +125,12 @@ export function MailSettings({ canManage, mail, resendReady, testEmail, emailLim
                   disabled={Boolean(pending)}
                   onClick={() => {
                     const question = resendReady
-                      ? "Usunąć własny SMTP i wrócić do wysyłki Resend?"
-                      : "Usunąć własny SMTP?";
+                      ? t("Delete custom SMTP and switch back to Resend?")
+                      : t("Delete custom SMTP?");
                     if (window.confirm(question)) run("clear", { method: "DELETE" });
                   }}
                 >
-                  {pending === "clear" ? "Usuwanie…" : "Usuń SMTP"}
+                  {pending === "clear" ? t("Removing…") : t("Remove custom SMTP")}
                 </Button>
               ) : null}
             </div>
@@ -136,8 +138,8 @@ export function MailSettings({ canManage, mail, resendReady, testEmail, emailLim
         </section>
       ) : (
         <section className={cardClass}>
-          <h2 className="text-lg font-semibold">Własny SMTP</h2>
-          <p className="mt-2 text-sm text-muted">Ustawienia poczty zmienia właściciel zespołu.</p>
+          <h2 className="text-lg font-semibold">{t("Custom SMTP")}</h2>
+          <p className="mt-2 text-sm text-muted">{t("Mail settings can be changed by the team owner.")}</p>
         </section>
       )}
     </div>

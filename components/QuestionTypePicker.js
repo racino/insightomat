@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/icons";
 import { QuestionTypeIcon } from "@/components/QuestionTypeIcon";
+import { useT } from "@/components/locale";
 import { Button } from "@/components/ui";
 import { QUESTION_TYPES, typeLabel } from "@/lib/labels";
 
@@ -65,6 +66,7 @@ function nextIndex(index, key, columns) {
 }
 
 export function QuestionTypePicker({ value, onChange, disabled = false }) {
+  const { t, locale } = useT();
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState(null);
   const [activeId, setActiveId] = useState(value);
@@ -158,7 +160,7 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
   return (
     <div ref={rootRef} className="relative text-sm" onBlur={onBlur}>
       <span id={labelId} className="mb-1.5 block font-medium">
-        Typ pytania
+        {t("Question type")}
       </span>
       <button
         ref={buttonRef}
@@ -172,7 +174,7 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
         onClick={toggle}
       >
         <QuestionTypeIcon type={value} className="h-5 w-5 shrink-0 text-accent" />
-        <span id={valueId} className="min-w-0 flex-1 truncate">{current?.label || typeLabel(value)}</span>
+        <span id={valueId} className="min-w-0 flex-1 truncate">{current ? t(current.label) : typeLabel(value, locale)}</span>
         <Icon name="chevron-down" className={`h-4 w-4 text-muted transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && box
@@ -206,8 +208,8 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
                     <QuestionTypeIcon type={item.id} className="h-7 w-7" />
                   </span>
                   <span className="min-w-0 pt-0.5">
-                    <span className="block text-sm font-medium text-ink">{item.label}</span>
-                    <span className="mt-0.5 block text-xs leading-snug text-muted">{item.description}</span>
+                    <span className="block text-sm font-medium text-ink">{t(item.label)}</span>
+                    <span className="mt-0.5 block text-xs leading-snug text-muted">{t(item.description)}</span>
                   </span>
                 </button>
               );
@@ -222,6 +224,7 @@ export function QuestionTypePicker({ value, onChange, disabled = false }) {
 }
 
 export function QuestionTypeOverlay({ open, onClose, onSelect }) {
+  const { t } = useT();
   const titleId = useId();
   const dialogRef = useRef(null);
   const gridRef = useRef(null);
@@ -296,12 +299,12 @@ export function QuestionTypeOverlay({ open, onClose, onSelect }) {
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
             <h2 id={titleId} className="text-base font-semibold">
-              Dodaj pytanie
+              {t("Add question")}
             </h2>
-            <p className="mt-1 text-sm text-muted">Wybierz typ. Pytanie pojawi się na tej stronie.</p>
+            <p className="mt-1 text-sm text-muted">{t("Pick a type. The question will appear on this page.")}</p>
           </div>
-          <Button ref={closeRef} variant="ghost" icon="x" aria-label="Zamknij" onClick={onClose}>
-            Zamknij
+          <Button ref={closeRef} variant="ghost" icon="x" aria-label={t("Close")} onClick={onClose}>
+            {t("Close")}
           </Button>
         </div>
         <div className="overflow-y-auto p-3" role="listbox" aria-labelledby={titleId} onKeyDown={onListKeyDown}>
@@ -326,8 +329,8 @@ export function QuestionTypeOverlay({ open, onClose, onSelect }) {
                     <QuestionTypeIcon type={item.id} className="h-7 w-7" />
                   </span>
                   <span className="min-w-0 pt-0.5">
-                    <span className="block text-sm font-medium text-ink">{item.label}</span>
-                    <span className="mt-0.5 block text-xs leading-snug text-muted">{item.description}</span>
+                    <span className="block text-sm font-medium text-ink">{t(item.label)}</span>
+                    <span className="mt-0.5 block text-xs leading-snug text-muted">{t(item.description)}</span>
                   </span>
                 </button>
               );

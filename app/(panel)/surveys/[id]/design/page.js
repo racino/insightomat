@@ -4,14 +4,18 @@ import { activeBranches } from "@/lib/branchDirectory";
 import { listAttributeKeys } from "@/lib/contacts";
 import { getSession } from "@/lib/auth";
 import { aiEnabled } from "@/lib/config";
+import { translator } from "@/lib/locale/server";
 import { loadWorkspace } from "@/lib/repo";
 
-export const metadata = { title: "Wygląd ankiety" };
+export async function generateMetadata() {
+  const { t } = await translator();
+  return { title: t("Survey design") };
+}
 
 export default async function ThemePage({ params }) {
   const { id } = await params;
   const ctx = await getSession();
-  if (!ctx) redirect("/logowanie");
+  if (!ctx) redirect("/login");
   const workspace = await loadWorkspace(ctx, id);
   if (!workspace) return null;
   const [branches, attributeKeys] = await Promise.all([activeBranches(ctx.teamId), listAttributeKeys(ctx.teamId)]);

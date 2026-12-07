@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/locale";
 import { useServerSync } from "@/components/sync";
 import { api, Notice } from "@/components/ui";
 
 export function VersioningSettings({ canWrite, surveys }) {
   const router = useRouter();
+  const { t } = useT();
   const [items, setItems] = useState(surveys);
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
@@ -36,7 +38,7 @@ export function VersioningSettings({ canWrite, surveys }) {
         </div>
       ) : null}
       {items.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-muted">Nie ma jeszcze ankiet.</p>
+        <p className="px-5 py-6 text-sm text-muted">{t("No surveys yet.")}</p>
       ) : (
         <ul className="divide-y divide-line">
           {items.map((item) => (
@@ -50,7 +52,7 @@ export function VersioningSettings({ canWrite, surveys }) {
                   disabled={(item.canWrite ?? canWrite) === false || pending !== ""}
                   onChange={(event) => toggle(item.id, !event.target.checked)}
                 />
-                <span>Automatycznie zapisuj zmiany, bez wersjonowania</span>
+                <span>{t("Automatically save changes without versioning")}</span>
               </label>
             </li>
           ))}

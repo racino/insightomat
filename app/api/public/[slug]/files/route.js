@@ -13,11 +13,11 @@ export async function POST(request, { params }) {
   try {
     form = await request.formData();
   } catch {
-    return fail("Nie udało się odczytać pliku", 400);
+    return fail("Could not read the file", 400);
   }
   const file = form.get("file");
-  if (!file || typeof file.arrayBuffer !== "function") return fail("Brak pliku", 400);
-  if (file.size > ABSOLUTE_MAX_BYTES) return fail("Plik jest za duży", 400);
+  if (!file || typeof file.arrayBuffer !== "function") return fail("File missing", 400);
+  if (file.size > ABSOLUTE_MAX_BYTES) return fail("File is too large", 400);
   const jar = await cookies();
   try {
     const result = await preparePublicFile({
@@ -37,6 +37,6 @@ export async function POST(request, { params }) {
   } catch (error) {
     const message = error?.message || "";
     if (message.includes("MONGODB_URI") || message.includes("AUTH_SECRET")) return fail(message, 500);
-    return fail("Nie udało się zapisać pliku", 500);
+    return fail("Could not save the file", 500);
   }
 }

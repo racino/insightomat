@@ -43,7 +43,7 @@ export function PasswordGate({ slug, theme, title, i18n, initialLocale = "", has
   }
 
   return (
-    <ThemedFrame theme={theme} embedded={embedded}>
+    <ThemedFrame theme={theme} embedded={embedded} footerLead={copy.t("chrome.footer_tagline")}>
       <LanguageSwitch locales={copy.locales} locale={copy.locale} label={copy.t("chrome.language")} primary={colors.primary} ink={ink} onChange={choose} />
       {logo}
       <h1 className="text-2xl font-semibold tracking-tight">{copy.field("survey.title", title)}</h1>
@@ -74,7 +74,7 @@ export function ClosedSurvey({ theme, title, reasonCode, i18n, initialLocale = "
   const colors = resolveTheme(theme);
   const ink = buttonInk(colors.primary);
   return (
-    <ThemedFrame theme={theme} embedded={embedded}>
+    <ThemedFrame theme={theme} embedded={embedded} footerLead={copy.t("chrome.footer_tagline")}>
       <LanguageSwitch
         locales={copy.locales}
         locale={copy.locale}

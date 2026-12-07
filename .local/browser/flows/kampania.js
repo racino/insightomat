@@ -21,16 +21,16 @@ async (page) => {
   }
 
   async function addCampaign(email) {
-    await open(`${origin}/ankiety/${surveyId}/zbieranie`);
+    await open(`${origin}/surveys/${surveyId}/collect`);
     await page.getByRole("button", { name: "Email" }).click();
-    await page.getByRole("button", { name: "Dodaj kampanię" }).click();
-    await page.waitForURL(/kampania=/);
+    await page.getByRole("button", { name: "Add campaign" }).click();
+    await page.waitForURL(/campaign=/);
     await page.evaluate(() => document.querySelectorAll("nextjs-portal").forEach((node) => node.remove()));
-    await page.getByLabel("Odbiorcy, jeden adres w wierszu").fill(email);
-    await page.getByRole("button", { name: "Dodaj adresy" }).click();
+    await page.getByLabel("Recipients, one address per line").fill(email);
+    await page.getByRole("button", { name: "Add addresses" }).click();
     await page.getByText(email).waitFor();
-    await page.getByRole("button", { name: "Dalej" }).last().click();
-    await page.getByLabel("Kod zaproszenia").waitFor();
+    await page.getByRole("button", { name: "Continue" }).last().click();
+    await page.getByLabel("Invitation code").waitFor();
   }
 
   function scores() {
@@ -48,19 +48,19 @@ async (page) => {
 
   const resumeEmail = `kampania-powrot-${Date.now()}@example.com`;
   await addCampaign(resumeEmail);
-  await page.getByLabel("Kod zaproszenia").selectOption("resume");
-  await page.getByLabel("Termin wysyłki").selectOption("at");
-  await page.getByLabel("Data i godzina, czas polski").fill("2026-12-20T09:30");
-  await page.getByRole("button", { name: "Dalej" }).last().click();
-  const embed = page.getByRole("checkbox", { name: /Pierwsze pytanie/ });
+  await page.getByLabel("Invitation code").selectOption("resume");
+  await page.getByLabel("Schedule send").selectOption("at");
+  await page.getByLabel("Date and time, Poland time").fill("2026-12-20T09:30");
+  await page.getByRole("button", { name: "Continue" }).last().click();
+  const embed = page.getByRole("checkbox", { name: /First question in email/ });
   report.embedEnabled = await embed.isEnabled();
   if (report.embedEnabled) await embed.check();
-  await page.getByRole("button", { name: "Dalej" }).last().click();
-  report.captchaOff = await page.getByText("Captcha jest wyłączona").count();
-  await page.getByRole("button", { name: "Dalej" }).last().click();
-  report.resumeSummary = await page.getByText("Kod: wielorazowy").count();
+  await page.getByRole("button", { name: "Continue" }).last().click();
+  report.captchaOff = await page.getByText("Captcha is off").count();
+  await page.getByRole("button", { name: "Continue" }).last().click();
+  report.resumeSummary = await page.getByText("Code: Reusable.").count();
   const resumeUrl = new URL(page.url());
-  const resumeId = resumeUrl.searchParams.get("kampania");
+  const resumeId = resumeUrl.searchParams.get("campaign");
   const resumeList = await page.evaluate(async ({ surveyId, resumeId }) => {
     const response = await fetch(`/api/surveys/${surveyId}/collectors/${resumeId}/recipients`);
     return response.json();
@@ -80,14 +80,14 @@ async (page) => {
   await login();
   const onceEmail = `kampania-raz-${Date.now()}@example.com`;
   await addCampaign(onceEmail);
-  await page.getByLabel("Kod zaproszenia").selectOption("once");
-  await page.getByLabel("Termin wysyłki").selectOption("now");
-  await page.getByRole("button", { name: "Dalej" }).last().click();
-  await page.getByRole("button", { name: "Dalej" }).last().click();
-  await page.getByRole("button", { name: "Dalej" }).last().click();
-  await page.getByRole("button", { name: "Zakończ i uzbrój" }).click();
-  await page.getByText(/Kampania/).waitFor();
-  const onceId = new URL(page.url()).searchParams.get("kampania");
+  await page.getByLabel("Invitation code").selectOption("once");
+  await page.getByLabel("Schedule send").selectOption("now");
+  await page.getByRole("button", { name: "Continue" }).last().click();
+  await page.getByRole("button", { name: "Continue" }).last().click();
+  await page.getByRole("button", { name: "Continue" }).last().click();
+  await page.getByRole("button", { name: "End and arm" }).click();
+  await page.getByText(/sending invitations/).waitFor();
+  const onceId = new URL(page.url()).searchParams.get("campaign");
   let onceList = null;
   for (let attempt = 0; attempt < 8; attempt += 1) {
     onceList = await page.evaluate(async ({ surveyId, onceId }) => {

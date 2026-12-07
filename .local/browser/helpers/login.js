@@ -8,7 +8,7 @@ function appUrl() {
 }
 
 function onLogin(url) {
-  return new URL(url).pathname.startsWith("/logowanie");
+  return new URL(url).pathname.startsWith("/login");
 }
 
 async function restoreSession(page) {
@@ -31,11 +31,11 @@ async function loginWithForm(page) {
   if (!email || !password) {
     throw new Error("Ustaw BROWSER_EMAIL i BROWSER_PASSWORD");
   }
-  await page.goto(`${appUrl()}/logowanie`);
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Hasło").fill(password);
-  await page.getByRole("button", { name: "Zaloguj się" }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/logowanie"));
+  await page.goto(`${appUrl()}/login`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   await fs.promises.mkdir(path.dirname(statePath), { recursive: true });
   await page.context().storageState({ path: statePath });
 }

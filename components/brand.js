@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useT } from "@/components/locale";
 import { BRAND_NAME } from "@/lib/config";
 import { statusLabel } from "@/lib/labels";
 import { buttonClass } from "@/lib/styles";
@@ -15,12 +18,13 @@ export function Logo({ href = "/", compact = false }) {
 }
 
 export function StatusBadge({ status }) {
+  const { locale } = useT();
   const tones = {
     open: "bg-accent-soft text-accent-dark",
     closed: "bg-paper text-muted",
     draft: "bg-paper text-muted",
   };
-  return <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${tones[status] || tones.closed}`}>{statusLabel(status)}</span>;
+  return <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${tones[status] || tones.closed}`}>{statusLabel(status, locale)}</span>;
 }
 
 export function EmptyState({ title, text, children }) {
@@ -37,7 +41,7 @@ export function AuthFrame({ title, children }) {
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
-        <Logo href="/logowanie" />
+        <Logo href="/login" />
         <div className="mt-6 rounded-2xl border border-line bg-card p-6 shadow-sm">
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
           <div className="mt-5">{children}</div>

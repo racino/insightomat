@@ -108,8 +108,8 @@ server {
         include ${SNIPPET};
     }
 
-    location = /dziekujemy {
-        proxy_pass http://127.0.0.1:3004/a/${slug}/dziekujemy;
+    location = /thank-you {
+        proxy_pass http://127.0.0.1:3004/a/${slug}/thank-you;
         include ${SNIPPET};
     }
 

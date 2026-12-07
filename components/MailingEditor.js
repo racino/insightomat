@@ -2,17 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/locale";
 import { TokenField } from "@/components/VariableInsert";
 import { api, Button, Notice } from "@/components/ui";
 import { useServerSync } from "@/components/sync";
 import { escapeHtml } from "@/lib/text";
 import "grapesjs/dist/css/grapes.min.css";
 
-const TABS = [
-  { id: "visual", label: "Wizualny" },
-  { id: "html", label: "HTML" },
-  { id: "preview", label: "Podgląd" },
-];
+const TAB_IDS = ["visual", "html", "preview"];
 
 function pluginOf(mod) {
   const value = mod?.default ?? mod;
@@ -73,7 +70,7 @@ function previewDocument(html, title, link, questionHtml = "", includeQuestion =
     ));
   }
   body = body.replace(/\{\{(ankieta|link)\}\}/g, (_, key) => {
-    if (key === "ankieta") return escapeHtml(title || "Ankieta");
+    if (key === "ankieta") return escapeHtml(title || "Survey");
     return escapeHtml(link || "");
   });
   if (/<html[\s>]/i.test(body)) return body;
@@ -88,12 +85,14 @@ function fileBase64(file) {
       const comma = value.indexOf(",");
       resolve(comma >= 0 ? value.slice(comma + 1) : value);
     };
-    reader.onerror = () => reject(new Error("Nie udało się odczytać obrazu"));
+    reader.onerror = () => reject(new Error("Could not read the image"));
     reader.readAsDataURL(file);
   });
 }
 
 export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attributeKeys = [], questionHtml = "", includeQuestion = false, local = null, onLocalSave, bindRef }) {
+  const { t } = useT();
+  const tabLabels = { visual: t("Visual"), html: "HTML", preview: t("Preview") };
   const localMode = Boolean(local);
   const router = useRouter();
   const hostRef = useRef(null);
@@ -153,10 +152,10 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
         const grapesjs = grapesMod.default;
         const newsletter = pluginOf(presetMod);
         const options = {
-          modalTitleImport: "Wklej HTML",
-          modalTitleExport: "Kod HTML",
-          modalBtnImport: "Wstaw",
-          textCleanCanvas: "Wyczyścić treść mailingu?",
+          modalTitleImport: t("Paste HTML"),
+          modalTitleExport: t("HTML code"),
+          modalBtnImport: t("Insert"),
+          textCleanCanvas: t("Clear mailing content?"),
           inlineCss: true,
         };
         editor = grapesjs.init({
@@ -176,7 +175,7 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
         if (alive) setReady(true);
       } catch (err) {
         console.error(err);
-        if (alive) setEditorError("Nie udało się otworzyć edytora wizualnego. Możesz edytować HTML.");
+        if (alive) setEditorError(t("Could not open the visual editor. You can edit HTML."));
       }
     })();
     return () => {
@@ -184,7 +183,7 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
       editor?.destroy();
       if (editorRef.current === editor) editorRef.current = null;
     };
-  }, [canWrite]);
+  }, [canWrite, t]);
 
   function selectTab(next) {
     if (next === tab) return;
@@ -247,7 +246,7 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
     event.target.value = "";
     if (!file) return;
     if (file.size > 4_000_000) {
-      setError("Obraz może mieć najwyżej 4 MB");
+      setError(t("Image must be at most 4 MB"));
       return;
     }
     setBusy("image");
@@ -259,8 +258,8 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
       if (typeof data?.mailingUnpublished === "boolean") setUnpublished(data.mailingUnpublished);
       if (data?.subject) setSubject(data.subject);
       setMessage(data?.linkAdded
-        ? "Zapisano szkic ze zrzutu. W treści nie było linku do ankiety, więc dodałem przycisk „Wypełnij ankietę”."
-        : "Zapisano szkic ze zrzutu");
+        ? t("Saved draft from screenshot. There was no survey link in the content, so a “Fill in the survey” button was added.")
+        : t("Saved draft from screenshot."));
       router.refresh();
     } catch (err) {
       setError(err.message);
@@ -274,9 +273,9 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
     const readHtml = localMode ? local.html : collector.emailHtmlDraft;
     return (
       <div className="space-y-3">
-        <p className="text-sm"><span className="font-medium">Temat. </span>{readSubject}</p>
-        {unpublished ? <Notice tone="info">Jest nieopublikowany szkic. Wysłana zostanie ostatnia opublikowana wersja.</Notice> : null}
-        <iframe title="Podgląd mailingu" sandbox="allow-popups allow-top-navigation-by-user-activation" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(readHtml, surveyTitle, collector.url, questionHtml, includeQuestion)} />
+        <p className="text-sm"><span className="font-medium">{t("Subject.")}</span>{readSubject}</p>
+        {unpublished ? <Notice tone="info">{t("An unpublished draft exists. The last published version will be sent.")}</Notice> : null}
+        <iframe title={t("Mailing preview")} sandbox="allow-popups allow-top-navigation-by-user-activation" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(readHtml, surveyTitle, collector.url, questionHtml, includeQuestion)} />
       </div>
     );
   }
@@ -286,23 +285,23 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
       <Notice tone="error">{error}</Notice>
       {message ? <Notice tone="ok">{message}</Notice> : null}
       {editorError ? <Notice tone="info">{editorError}</Notice> : null}
-      <TokenField label="Temat" maxLength={200} value={subject} disabled={Boolean(busy)} menu={{ mail: true, attributeKeys }} onChange={setSubject} />
-      <p className="text-xs text-muted">Zostaw {"{{ankieta}}"}, {"{{link}}"} i {"{{pierwsze_pytanie}}"}. W edycji widać znacznik pytania, a podgląd wstawia kolejne pytanie. Gdy przy przejściu dalej nie ma linku do ankiety, zostanie dopisany przycisk „Wypełnij ankietę”.</p>
+      <TokenField label={t("Subject")} maxLength={200} value={subject} disabled={Boolean(busy)} menu={{ mail: true, attributeKeys }} onChange={setSubject} />
+      <p className="text-xs text-muted">{t("Leave {{ankieta}}, {{link}} and {{pierwsze_pytanie}}. The editor shows the question token; preview inserts the next question.")} {t("If the message has no survey link, a “Fill in the survey” button will be added when you continue.")}</p>
       <div className="flex gap-1 overflow-auto border-b border-line">
-        {TABS.map((item) => (
+        {TAB_IDS.map((id) => (
           <button
-            key={item.id}
+            key={id}
             type="button"
-            className={`border-b-2 px-3 py-2 text-sm font-medium ${tab === item.id ? "border-accent text-accent-dark" : "border-transparent text-muted hover:text-ink"}`}
-            onClick={() => selectTab(item.id)}
+            className={`border-b-2 px-3 py-2 text-sm font-medium ${tab === id ? "border-accent text-accent-dark" : "border-transparent text-muted hover:text-ink"}`}
+            onClick={() => selectTab(id)}
           >
-            {item.label}
+            {tabLabels[id]}
           </button>
         ))}
       </div>
       <div className={tab === "visual" ? "relative h-[560px] overflow-hidden rounded-lg border border-line bg-white" : "h-0 overflow-hidden"}>
         <div ref={hostRef} className="mailing-editor h-full" />
-        {tab === "visual" && !ready && !editorError ? <p className="absolute inset-0 flex items-center justify-center bg-card text-sm text-muted">Ładowanie edytora…</p> : null}
+        {tab === "visual" && !ready && !editorError ? <p className="absolute inset-0 flex items-center justify-center bg-card text-sm text-muted">{t("Loading editor…")}</p> : null}
       </div>
       {tab === "html" ? (
         <TokenField
@@ -321,15 +320,15 @@ export function MailingEditor({ surveyId, surveyTitle, collector, canWrite, attr
         />
       ) : null}
       {tab === "preview" ? (
-        <iframe key={questionHtml} title="Podgląd mailingu" sandbox="allow-popups allow-top-navigation-by-user-activation" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(html, surveyTitle, collector.url, questionHtml, includeQuestion)} />
+        <iframe key={questionHtml} title={t("Mailing preview")} sandbox="allow-popups allow-top-navigation-by-user-activation" className="h-[560px] w-full rounded-lg border border-line bg-white" srcDoc={previewDocument(html, surveyTitle, collector.url, questionHtml, includeQuestion)} />
       ) : null}
       <div className="flex flex-wrap gap-2">
         {localMode ? (
-          <Button icon="check" disabled={Boolean(busy)} onClick={() => onLocalSave?.(collect())}>Zapisz follow-up</Button>
+          <Button icon="check" disabled={Boolean(busy)} onClick={() => onLocalSave?.(collect())}>{t("Save follow-up")}</Button>
         ) : (
           <>
             <Button variant="secondary" icon="upload" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
-              {busy === "image" ? "Tworzenie szkicu…" : "Utwórz ze zrzutu"}
+              {busy === "image" ? t("Creating draft…") : t("Create from screenshot")}
             </Button>
             <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onImage} />
           </>

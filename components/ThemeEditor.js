@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "@/components/locale";
 import { SurveyLogo, surveyLogoSrc } from "@/components/SurveyLogo";
 import { SurveyRunner } from "@/components/SurveyRunner";
 import { Icon } from "@/components/icons";
@@ -11,21 +12,28 @@ import { noteDraftSave } from "@/lib/draftSession";
 import { colorsFromPreset, PRESETS, resolveTheme } from "@/lib/theme";
 import { buttonClass, fieldClass } from "@/lib/styles";
 
+const PRESET_LABELS = {
+  Jasny: "Light",
+  Ciemny: "Dark",
+  Marka: "Brand",
+  Miękki: "Soft",
+};
+
 const samplePages = [
   {
-    id: "podglad",
-    title: "Strona przykładowa",
+    id: "preview",
+    title: "Sample page",
     description: "",
     questions: [
       {
-        id: "przyklad",
+        id: "sample",
         type: "single",
-        title: "Jak oceniasz ten wygląd?",
-        description: "To tylko podgląd. Odpowiedź nie zostanie zapisana.",
+        title: "How does this design look?",
+        description: "Preview only. Your answer will not be saved.",
         required: false,
         options: [
-          { id: "a", label: "Jest czytelny" },
-          { id: "b", label: "Zmienię kolory" },
+          { id: "a", label: "It is readable" },
+          { id: "b", label: "I will change the colors" },
         ],
         logic: [],
       },
@@ -34,6 +42,7 @@ const samplePages = [
 ];
 
 export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = [], attributeKeys = [] }) {
+  const { t } = useT();
   const [theme, setTheme] = useState(() => resolveTheme(survey.theme));
   const [hasLogo, setHasLogo] = useState(Boolean(survey.hasLogo));
   const [logoFileUrl, setLogoFileUrl] = useState(survey.logoFileUrl || "");
@@ -47,6 +56,11 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
     logoUrl: resolveTheme(theme).logoUrl,
     version: logoVersion,
   });
+  const statusLine = useMemo(() => {
+    if (message === t("Saved")) return t("Theme saved");
+    if (message) return message;
+    return t("Pick a preset or set your own colors.");
+  }, [message, t]);
 
   useServerSync(JSON.stringify(survey.theme || {}), () => {
     skipSave.current = true;
@@ -59,12 +73,12 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
       skipSave.current = false;
       return undefined;
     }
-    setMessage("Zapisywanie…");
+    setMessage(t("Saving…"));
     const timer = setTimeout(async () => {
       try {
         const data = await api(`/api/surveys/${survey.id}`, { method: "PATCH", body: { theme } });
         noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
-        setMessage("Zapisano");
+        setMessage(t("Saved"));
       } catch (error) {
         setMessage(error.message);
       }
@@ -78,11 +92,11 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
 
   async function pickFromLogo() {
     setPicking(true);
-    setMessage("Dobieranie kolorów…");
+    setMessage(t("Match colors from logo…"));
     try {
       const data = await api(`/api/surveys/${survey.id}/ai/theme`, { method: "POST" });
       if (![data.primary, data.background, data.text, data.card].every((color) => /^#[0-9a-f]{6}$/.test(String(color || "")))) {
-        throw new Error("AI zwróciło nieprawidłowy kolor");
+        throw new Error(t("Server returned an invalid color"));
       }
       setTheme((current) => ({
         ...current,
@@ -92,7 +106,7 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
         text: data.text,
         card: data.card,
       }));
-      setMessage("Zapisano");
+      setMessage(t("Saved"));
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -105,32 +119,32 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
     event.target.value = "";
     if (!file || !canWrite) return;
     if (file.size > 10_000_000) {
-      setMessage("Logo może mieć najwyżej 10 MB");
+      setMessage(t("Logo must be at most 10 MB"));
       return;
     }
     if (file.type && !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
-      setMessage("Dozwolone formaty: PNG, JPEG, WebP i GIF");
+      setMessage(t("Allowed formats: PNG, JPEG, WebP, and GIF"));
       return;
     }
-    setMessage("Wgrywanie logo…");
+    setMessage(t("Uploading logo…"));
     try {
       const body = new FormData();
       body.append("file", file);
       const response = await fetch(`/api/surveys/${survey.id}/logo`, { method: "POST", body });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Nie udało się dodać logo");
+      if (!response.ok) throw new Error(data.error || t("Could not add logo"));
       setHasLogo(Boolean(data.hasLogo));
       setLogoFileUrl(data.logoFileUrl || "");
       setLogoVersion(data.logoVersion || Date.now());
       noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
-      setMessage("Zapisano");
+      setMessage(t("Saved"));
     } catch (error) {
       setMessage(error.message);
     }
   }
 
   async function removeLogo() {
-    setMessage("Usuwanie logo…");
+    setMessage(t("Remove logo…"));
     try {
       const data = await api(`/api/surveys/${survey.id}/logo`, { method: "DELETE" });
       setHasLogo(Boolean(data.hasLogo));
@@ -138,7 +152,7 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
       setLogoVersion(data.logoVersion || Date.now());
       noteDraftSave(survey.id, { dirty: data.hasUnpublishedChanges, previewUrl: data.previewUrl });
       setTheme((current) => (current.logoUrl ? { ...current, logoUrl: "" } : current));
-      setMessage("Zapisano");
+      setMessage(t("Saved"));
     } catch (error) {
       setMessage(error.message);
     }
@@ -148,9 +162,9 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
       <section className="space-y-5 rounded-2xl border border-line bg-card p-5">
         <div>
-          <h2 className="text-lg font-semibold">Motyw</h2>
+          <h2 className="text-lg font-semibold">{t("Theme")}</h2>
           <p className="mt-1 text-sm text-muted" aria-live="polite">
-            {message === "Zapisano" ? "Wygląd zapisany" : message || "Wybierz gotowy motyw albo ustaw własne kolory."}
+            {statusLine}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -166,7 +180,7 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
                 <span className="h-4 w-4 rounded-full" style={{ background: preset.primary }} />
                 <span className="h-4 w-4 rounded-full border border-line" style={{ background: preset.background }} />
               </span>
-              {preset.label}
+              {t(PRESET_LABELS[preset.label] || preset.label)}
             </button>
           ))}
           {hasLogo ? (
@@ -180,17 +194,17 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
                 <span className="h-4 w-4 rounded-full" style={{ background: theme.preset === "logo" ? theme.primary : "#0f766e" }} />
                 <span className="h-4 w-4 rounded-full border border-line" style={{ background: theme.preset === "logo" ? theme.background : "#f4f7f8" }} />
               </span>
-              {picking ? "Dobieranie…" : "Pobierz z logo"}
+              {picking ? t("Matching colors…") : t("From logo")}
             </button>
           ) : null}
         </div>
-        {hasLogo && !aiEnabled ? <p className="text-sm text-muted">Brak klucza OPENAI_API_KEY. Dobieranie kolorów z logo jest wyłączone.</p> : null}
+        {hasLogo && !aiEnabled ? <p className="text-sm text-muted">{t("No OPENAI_API_KEY. Logo color matching is disabled.")}</p> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {[
-            ["primary", "Kolor akcentu"],
-            ["background", "Tło"],
-            ["text", "Tekst"],
-            ["card", "Karta"],
+            ["primary", t("Accent color")],
+            ["background", t("Background")],
+            ["text", t("Text")],
+            ["card", t("Card")],
           ].map(([key, label]) => (
             <label key={key} className="block text-sm">
               <span className="mb-1.5 block font-medium">{label}</span>
@@ -205,12 +219,12 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
           ))}
         </div>
         <div className="block text-sm">
-          <span className="mb-1.5 block font-medium">Logo</span>
-          {logoSrc ? <SurveyLogo src={logoSrc} /> : <p className="mb-3 text-xs text-muted">Brak logo. Wgraj plik albo podaj adres.</p>}
+          <span className="mb-1.5 block font-medium">{t("Logo")}</span>
+          {logoSrc ? <SurveyLogo src={logoSrc} /> : <p className="mb-3 text-xs text-muted">{t("No logo. Upload a file or enter a URL.")}</p>}
           <div className="flex flex-wrap gap-2">
             <label className={buttonClass("secondary", `relative ${canWrite ? "cursor-pointer" : "pointer-events-none opacity-50"}`)}>
               <Icon name="upload" />
-              Dodaj logo
+              {t("Add logo")}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
@@ -221,32 +235,32 @@ export function ThemeEditor({ survey, canWrite, aiEnabled = false, branches = []
             </label>
             {logoSrc ? (
               <Button variant="ghost" icon="trash" disabled={!canWrite} onClick={removeLogo}>
-                Usuń
+                {t("Delete")}
               </Button>
             ) : null}
           </div>
-          <p className="mt-2 text-xs text-muted">PNG, JPEG, WebP lub GIF, do 10 MB. Wgrany plik ma pierwszeństwo przed adresem.</p>
+          <p className="mt-2 text-xs text-muted">{t("Upload allowed: PNG, JPEG, WebP, GIF up to 10 MB. Uploaded file overrides URL.")}</p>
         </div>
         <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Adres logo</span>
+          <span className="mb-1.5 block font-medium">{t("Logo URL")}</span>
           <input className={fieldClass} disabled={!canWrite} value={theme.logoUrl || ""} placeholder="https://" onChange={(event) => setTheme((current) => ({ ...current, logoUrl: event.target.value }))} />
         </label>
         <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Krój</span>
+          <span className="mb-1.5 block font-medium">{t("Font")}</span>
           <select className={fieldClass} disabled={!canWrite} value={theme.font} onChange={(event) => setTheme((current) => ({ ...current, font: event.target.value }))}>
-            <option value="sans">Bezszeryfowy</option>
-            <option value="serif">Szeryfowy</option>
+            <option value="sans">{t("Sans-serif")}</option>
+            <option value="serif">{t("Serif")}</option>
           </select>
         </label>
         <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Tekst przycisku</span>
+          <span className="mb-1.5 block font-medium">{t("Button label")}</span>
           <input className={fieldClass} disabled={!canWrite} maxLength={40} value={theme.buttonText} onChange={(event) => setTheme((current) => ({ ...current, buttonText: event.target.value }))} />
         </label>
-        <TokenField label="Tytuł podziękowania" value={theme.thankYouTitle} disabled={!canWrite} maxLength={120} menu={{ survey, scope: "survey", attributeKeys }} onChange={(thankYouTitle) => setTheme((current) => ({ ...current, thankYouTitle }))} />
-        <TokenField label="Treść podziękowania" multiline rows={3} value={theme.thankYouText} disabled={!canWrite} maxLength={500} menu={{ survey, scope: "survey", attributeKeys }} onChange={(thankYouText) => setTheme((current) => ({ ...current, thankYouText }))} />
-        <TokenField label="Tytuł screen-outu" value={theme.screenOutTitle} disabled={!canWrite} maxLength={120} menu={{ survey, scope: "survey", attributeKeys }} onChange={(screenOutTitle) => setTheme((current) => ({ ...current, screenOutTitle }))} />
-        <TokenField label="Treść screen-outu" multiline rows={3} value={theme.screenOutText} disabled={!canWrite} maxLength={500} menu={{ survey, scope: "survey", attributeKeys }} onChange={(screenOutText) => setTheme((current) => ({ ...current, screenOutText }))} />
-        {!canWrite ? <p className="text-sm text-muted">Obserwator może oglądać wygląd, bez zapisywania zmian.</p> : null}
+        <TokenField label={t("Thank-you title")} value={theme.thankYouTitle} disabled={!canWrite} maxLength={120} menu={{ survey, scope: "survey", attributeKeys }} onChange={(thankYouTitle) => setTheme((current) => ({ ...current, thankYouTitle }))} />
+        <TokenField label={t("Thank-you text")} multiline rows={3} value={theme.thankYouText} disabled={!canWrite} maxLength={500} menu={{ survey, scope: "survey", attributeKeys }} onChange={(thankYouText) => setTheme((current) => ({ ...current, thankYouText }))} />
+        <TokenField label={t("Screen-out title")} value={theme.screenOutTitle} disabled={!canWrite} maxLength={120} menu={{ survey, scope: "survey", attributeKeys }} onChange={(screenOutTitle) => setTheme((current) => ({ ...current, screenOutTitle }))} />
+        <TokenField label={t("Screen-out text")} multiline rows={3} value={theme.screenOutText} disabled={!canWrite} maxLength={500} menu={{ survey, scope: "survey", attributeKeys }} onChange={(screenOutText) => setTheme((current) => ({ ...current, screenOutText }))} />
+        {!canWrite ? <p className="text-sm text-muted">{t("Viewer can preview the design but cannot save changes.")}</p> : null}
       </section>
       <SurveyRunner
         survey={{ id: survey.id, title: survey.title, description: survey.description, theme, pages: samplePages, hasLogo, logoFileUrl, logoVersion, variables: survey.variables }}

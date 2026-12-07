@@ -1,6 +1,6 @@
 import { resolveTheme } from "@/lib/theme";
 
-export function ThemedFrame({ theme, children, embedded = false }) {
+export function ThemedFrame({ theme, children, embedded = false, footerLead = "You are responding. Create your own AI survey at" }) {
   const colors = resolveTheme(theme);
   return (
     <div
@@ -18,7 +18,7 @@ export function ThemedFrame({ theme, children, embedded = false }) {
         {children}
       </div>
       <footer className="mx-auto mt-4 max-w-2xl px-2 text-center text-xs opacity-60">
-        Właśnie odpowiadasz. Zrób własną ankietę z AI na{" "}
+        {footerLead}{" "}
         <a href="https://insightomat.com" target="_blank" rel="noreferrer" className="underline">
           insightomat.com
         </a>

@@ -1,9 +1,11 @@
 "use client";
 
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useT } from "@/components/locale";
 import { formatSentiment } from "@/lib/recording";
 
 export default function SentimentBars({ items }) {
+  const { t } = useT();
   if (!items?.length) return null;
   const data = items.map((item) => ({
     ...item,
@@ -26,7 +28,7 @@ export default function SentimentBars({ items }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-xs text-muted">Sentyment od -1 do 1. Średnia tylko z nagrań, w których temat się pojawił.</p>
+      <p className="text-xs text-muted">{t("Sentiment from -1 to 1. Average only from recordings where the topic appeared.")}</p>
     </div>
   );
 }

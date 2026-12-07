@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useT } from "@/components/locale";
 import { Icon } from "@/components/icons";
 import { withQuery, writeFilters } from "@/lib/resultFilter";
 import { buttonClass, cardClass } from "@/lib/styles";
@@ -8,7 +11,7 @@ function filterQuery(filters, page) {
 }
 
 function responsesHref(surveyId, filters, page) {
-  return withQuery(`/ankiety/${surveyId}/wyniki`, filters, { page });
+  return withQuery(`/surveys/${surveyId}/results`, filters, { page });
 }
 
 function PageLink({ href, icon, children, disabled }) {
@@ -30,6 +33,7 @@ function PageLink({ href, icon, children, disabled }) {
 }
 
 export function ResponsesTable({ surveyId, filters, table }) {
+  const { t } = useT();
   const { columns, rows, total, page, pageSize, pages } = table;
   const from = total ? (page - 1) * pageSize + 1 : 0;
   const to = total ? Math.min(page * pageSize, total) : 0;
@@ -41,19 +45,19 @@ export function ResponsesTable({ surveyId, filters, table }) {
   return (
     <section className={cardClass}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">{from}–{to} z {total}</p>
+        <p className="text-sm text-muted">{total ? t("{from}–{to} of {total}", { from, to, total }) : ""}</p>
         <div className="flex flex-wrap gap-2">
           <a className={buttonClass("secondary")} href={`${exportBase}?format=csv${exportSuffix ? `&${exportSuffix}` : ""}`}>
             <Icon name="download" />
-            Eksport CSV
+            {t("Export CSV")}
           </a>
           <a className={buttonClass("secondary")} href={`${exportBase}?format=xlsx${exportSuffix ? `&${exportSuffix}` : ""}`}>
             <Icon name="download" />
-            Eksport XLSX
+            {t("Export XLSX")}
           </a>
         </div>
       </div>
-      {total > 10000 ? <p className="mt-2 text-xs text-muted">Eksport obejmuje 10 000 najnowszych wypełnień.</p> : null}
+      {total > 10000 ? <p className="mt-2 text-xs text-muted">{t("Export covers the 10,000 newest responses.")}</p> : null}
       <div className="mt-4 overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
@@ -75,7 +79,7 @@ export function ResponsesTable({ surveyId, filters, table }) {
             )) : (
               <tr>
                 <td className="px-3 py-3 text-muted" colSpan={Math.max(columns.length, 1)}>
-                  Brak wypełnień dla tego filtra.
+                  {t("No answers for this filter.")}
                 </td>
               </tr>
             )}
@@ -85,10 +89,10 @@ export function ResponsesTable({ surveyId, filters, table }) {
       {pages > 1 ? (
         <div className="mt-4 flex flex-wrap gap-2">
           <PageLink href={responsesHref(surveyId, filters, page - 1)} icon="arrow-left" disabled={page <= 1}>
-            Poprzednia
+            {t("Previous page")}
           </PageLink>
           <PageLink href={responsesHref(surveyId, filters, page + 1)} icon="arrow-right" disabled={page >= pages}>
-            Następna
+            {t("Next page")}
           </PageLink>
         </div>
       ) : null}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CountPill } from "@/components/brand";
 import { Icon } from "@/components/icons";
+import { useT } from "@/components/locale";
 import { api, Button, CopyButton, Notice } from "@/components/ui";
 import { buttonClass } from "@/lib/styles";
 
@@ -16,6 +17,7 @@ function SummaryText({ text }) {
 }
 
 export function HistoryPanel({ surveyId, revisions, canWrite, versioning = true }) {
+  const { t } = useT();
   const [origin, setOrigin] = useState("");
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
@@ -26,10 +28,10 @@ export function HistoryPanel({ surveyId, revisions, canWrite, versioning = true 
 
   async function restore(revision, target) {
     const message = !versioning
-      ? "Przywrócić tę wersję? Respondenci od razu ją zobaczą."
+      ? t("Restore this version? Respondents will see it immediately.")
       : target === "live"
-        ? "Opublikować tę wersję? Respondenci od razu ją zobaczą, a bieżąca kopia robocza zostanie zastąpiona."
-        : "Wczytać tę wersję do kopii roboczej? Link publiczny zostaje przy wersji na żywo.";
+        ? t("Publish this version? Respondents will see it immediately and the current draft will be replaced.")
+        : t("Load this version into the draft? The public link stays on the live version.");
     if (!window.confirm(message)) return;
     setPending(`${target}:${revision.id}`);
     setError("");
@@ -45,17 +47,17 @@ export function HistoryPanel({ surveyId, revisions, canWrite, versioning = true 
   return (
     <section className="rounded-2xl border border-line bg-card">
       <div className="border-b border-line px-5 py-4">
-        <h2 className="text-lg font-semibold">Historia zmian</h2>
+        <h2 className="text-lg font-semibold">{t("History of changes")}</h2>
         <p className="mt-1 text-sm text-muted">
-          Każda sesja edycji zostaje tutaj. Podgląd można wypełnić na próbę — odpowiedzi nie trafiają do wyników.
+          {t("Each edit session is listed here. You can fill out the preview for testing — responses do not count toward results.")}
         </p>
         {versioning ? null : (
           <p className="mt-1 text-sm text-muted">
-            Kolejne zapisy nie tworzą wersji. Włączysz to w{" "}
-            <Link href="/ustawienia/wersjonowanie" className="font-medium text-accent-dark underline">
-              Ustawieniach, w sekcji Wersjonowanie
+            {t("Further saves will not create versions. Turn this on in ")}
+            <Link href="/settings/versioning" className="font-medium text-accent-dark underline">
+              {t("Settings")}
             </Link>
-            .
+            {t(", under Versioning.")}
           </p>
         )}
       </div>
@@ -65,7 +67,7 @@ export function HistoryPanel({ surveyId, revisions, canWrite, versioning = true 
         </div>
       ) : null}
       {revisions.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-muted">Tu pojawią się kolejne sesje edycji. Respondenci widzą bieżącą wersję.</p>
+        <p className="px-5 py-6 text-sm text-muted">{t("Edit sessions will appear here. Respondents see the current version.")}</p>
       ) : (
         <ul className="divide-y divide-line">
           {revisions.map((revision) => {
@@ -75,9 +77,9 @@ export function HistoryPanel({ surveyId, revisions, canWrite, versioning = true 
               <li key={revision.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium">Wersja {revision.number}</p>
+                    <p className="font-medium">{t("Version {number}", { number: revision.number })}</p>
                     {revision.live ? (
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">Na żywo</span>
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">{t("Live")}</span>
                     ) : null}
                   </div>
                   <p className="mt-1 inline-flex flex-wrap items-center gap-1 text-sm">
@@ -88,20 +90,20 @@ export function HistoryPanel({ surveyId, revisions, canWrite, versioning = true 
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <CopyButton value={href} label="Kopiuj link" />
+                  <CopyButton value={href} label={t("Copy link")} />
                   <a className={buttonClass("secondary")} href={revision.previewUrl} target="_blank" rel="noreferrer">
                     <Icon name="external" />
-                    Otwórz
+                    {t("Open")}
                   </a>
                   {canWrite ? (
                     <>
                       {versioning ? (
                         <Button variant="secondary" icon="history" disabled={pending !== ""} onClick={() => restore(revision, "draft")}>
-                          {busy && pending.startsWith("draft:") ? "Wczytywanie…" : "Wczytaj do kopii"}
+                          {busy && pending.startsWith("draft:") ? t("Loading into draft…") : t("Load into draft")}
                         </Button>
                       ) : null}
                       <Button icon="publish" disabled={pending !== ""} onClick={() => restore(revision, "live")}>
-                        {busy && pending.startsWith("live:") ? "Publikowanie…" : "Opublikuj tę wersję"}
+                        {busy && pending.startsWith("live:") ? t("Publishing…") : t("Publish this version")}
                       </Button>
                     </>
                   ) : null}

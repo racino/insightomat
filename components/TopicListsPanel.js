@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/components/locale";
 import { TopicEditor } from "@/components/TopicEditor";
 import { useServerSync } from "@/components/sync";
 import { api, Button, Notice, TextField } from "@/components/ui";
@@ -10,7 +11,7 @@ function sortLists(lists) {
   return [...lists].sort((left, right) => left.name.localeCompare(right.name, "pl"));
 }
 
-function ListCard({ list, canManage, pending, onSave, onDelete }) {
+function ListCard({ list, canManage, pending, onSave, onDelete, t }) {
   const [name, setName] = useState(list.name);
   const [topics, setTopics] = useState(list.topics || []);
   useServerSync(JSON.stringify(list), () => {
@@ -26,12 +27,12 @@ function ListCard({ list, canManage, pending, onSave, onDelete }) {
         onSave(list.id, { name, topics });
       }}
     >
-      <TextField label="Nazwa" maxLength={80} disabled={!canManage || busy} value={name} onChange={(event) => setName(event.target.value)} />
+      <TextField label={t("Name")} maxLength={80} disabled={!canManage || busy} value={name} onChange={(event) => setName(event.target.value)} />
       <TopicEditor topics={topics} disabled={!canManage || busy} onChange={setTopics} />
       {canManage ? (
         <div className="flex flex-wrap gap-2">
           <Button icon="check" type="submit" disabled={busy || pending !== "" || !name.trim()}>
-            {busy ? "Zapisywanie…" : "Zapisz"}
+            {busy ? t("Saving…") : t("Save")}
           </Button>
           <Button
             variant="danger"
@@ -39,10 +40,10 @@ function ListCard({ list, canManage, pending, onSave, onDelete }) {
             type="button"
             disabled={pending !== ""}
             onClick={() => {
-              if (window.confirm(`Usunąć listę „${list.name}”?`)) onDelete(list.id);
+              if (window.confirm(t('Delete list "{name}"?', { name: list.name }))) onDelete(list.id);
             }}
           >
-            Usuń
+            {t("Delete")}
           </Button>
         </div>
       ) : null}
@@ -51,6 +52,7 @@ function ListCard({ list, canManage, pending, onSave, onDelete }) {
 }
 
 export function TopicListsPanel({ canManage, lists }) {
+  const { t } = useT();
   const [items, setItems] = useState(lists);
   const [draftName, setDraftName] = useState("");
   const [draftTopics, setDraftTopics] = useState([]);
@@ -104,16 +106,16 @@ export function TopicListsPanel({ canManage, lists }) {
     <div className="space-y-4">
       <Notice>{error}</Notice>
       {items.length ? items.map((list) => (
-        <ListCard key={list.id} list={list} canManage={canManage} pending={pending} onSave={save} onDelete={remove} />
-      )) : <p className="text-sm text-muted">Nie ma jeszcze list. Nowa lista będzie dostępna w pytaniach audio, wideo i pogłębienia.</p>}
+        <ListCard key={list.id} list={list} canManage={canManage} pending={pending} onSave={save} onDelete={remove} t={t} />
+      )) : <p className="text-sm text-muted">{t("No lists yet. A new list will be available in audio, video, and AI follow-up questions.")}</p>}
       {canManage ? (
         <form className={`${cardClass} space-y-3`} onSubmit={create}>
-          <h2 className="text-lg font-semibold">Nowa lista</h2>
-          <TextField label="Nazwa" maxLength={80} disabled={pending !== ""} value={draftName} onChange={(event) => setDraftName(event.target.value)} />
+          <h2 className="text-lg font-semibold">{t("New list")}</h2>
+          <TextField label={t("Name")} maxLength={80} disabled={pending !== ""} value={draftName} onChange={(event) => setDraftName(event.target.value)} />
           <TopicEditor topics={draftTopics} disabled={pending !== ""} onChange={setDraftTopics} />
-          <p className="text-xs text-muted">Na wynikach pojawi się wykres sentymentu, na przykład obsługa klienta: 0,9.</p>
+          <p className="text-xs text-muted">{t("Map to results as a sentiment chart, for example customer service: 0.9.")}</p>
           <Button icon="plus" type="submit" disabled={pending !== "" || !draftName.trim()}>
-            {pending === "create" ? "Zapisywanie…" : "Dodaj listę"}
+            {pending === "create" ? t("Saving…") : t("Add list")}
           </Button>
         </form>
       ) : null}

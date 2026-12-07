@@ -1,23 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/components/locale";
 import { api, Button, CopyButton, Notice, SelectField, TextArea, TextField } from "@/components/ui";
-import { RECIPIENT_LABELS, formatDate } from "@/lib/labels";
+import { formatDate, recipientLabel } from "@/lib/labels";
 import { fieldClass } from "@/lib/styles";
 
 const MAX_FILE_BYTES = 100_000_000;
 const PAGE_SIZE = 50;
-
-const STATUS_FILTERS = [
-  ["", "Wszystkie"],
-  ["pending", "Nie wysłano"],
-  ["sent", "Wysłano"],
-  ["rejected", "Odrzucono"],
-  ["started", "Rozpoczęto"],
-  ["completed", "Ukończono"],
-  ["unfinished", "Nie ukończono"],
-  ["opened", "Otwarto"],
-];
 
 function columnKey(header) {
   return String(header || "").replace(/[.$]/g, "").replace(/[{}]/g, "").trim().replace(/\s+/g, " ").slice(0, 40);
@@ -157,12 +147,23 @@ function readFile(file) {
       const comma = value.indexOf(",");
       resolve(comma >= 0 ? value.slice(comma + 1) : value);
     };
-    reader.onerror = () => reject(new Error("Nie udało się odczytać pliku"));
+    reader.onerror = () => reject(new Error("Could not read the file"));
     reader.readAsDataURL(file);
   });
 }
 
 export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWrite, canSend = true, followups = [], onChanged }) {
+  const { t, locale, plural } = useT();
+  const statusFilters = [
+    ["", t("All")],
+    ["pending", recipientLabel("pending", locale)],
+    ["sent", recipientLabel("sent", locale)],
+    ["rejected", recipientLabel("rejected", locale)],
+    ["started", recipientLabel("started", locale)],
+    ["completed", recipientLabel("completed", locale)],
+    ["unfinished", t("Not completed")],
+    ["opened", recipientLabel("opened", locale)],
+  ];
   const fileRef = useRef(null);
   const [emails, setEmails] = useState("");
   const [qInput, setQInput] = useState("");
@@ -245,7 +246,10 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
       if (result.message) setMessage(result.message);
       else if (typeof result.sent === "number") {
         const failed = (result.failed || []).map((item) => `${item.email}: ${item.error}`).join(" ");
-        setMessage(`Wysłano ${result.sent}.${result.remaining ? ` Pozostało ${result.remaining}.` : ""} ${failed}`.trim());
+        let sentMessage = t("Sent {count}.", { count: result.sent });
+        if (result.remaining) sentMessage += ` ${t("Remaining {remaining}.", { remaining: result.remaining })}`;
+        if (failed) sentMessage += ` ${failed}`;
+        setMessage(sentMessage.trim());
       }
       refresh();
       return result;
@@ -262,7 +266,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
     event.target.value = "";
     if (!file) return;
     if (file.size > MAX_FILE_BYTES) {
-      setError("Plik jest za duży. Limit to 100 MB.");
+      setError(t("The file is too large. Limit is 100 MB."));
       return;
     }
     setBusy("preview");
@@ -381,8 +385,13 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
   async function removeIds(ids) {
     const unique = [...new Set(ids)];
     if (!unique.length) return;
-    const label = unique.length === 1 ? "ten kontakt" : `${unique.length} kontaktów`;
-    if (!window.confirm(`Usunąć ${label} z tej listy?`)) return;
+    const target = unique.length === 1
+      ? t("This contact")
+      : plural(unique.length, {
+        en: { one: "{n} contact", other: "{n} contacts" },
+        pl: { one: "{n} kontakt", few: "{n} kontaktów", many: "{n} kontaktów" },
+      });
+    if (!window.confirm(t("Remove {target} from this list?", { target }))) return;
     setBusy("remove");
     setError("");
     setMessage("");
@@ -406,15 +415,15 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" icon="upload" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
-              {busy === "preview" ? "Sprawdzanie pliku…" : "Importuj CSV lub Excel"}
+              {busy === "preview" ? t("Checking file…") : t("Import CSV or Excel")}
             </Button>
             <input ref={fileRef} type="file" accept=".csv,.xls,.xlsx,text/csv" className="hidden" onChange={onFile} />
-            <p className="text-xs text-muted">Pierwszy wiersz to nazwy kolumn. Wskaż e-mail, a pozostałe kolumny zapisz jako atrybuty. Do 100 000 wierszy i 100 MB.</p>
+            <p className="text-xs text-muted">{t("The first row is column names. Mark email; other columns become attributes. Up to 100,000 rows and 100 MB.")}</p>
           </div>
           {sheet && !pendingFile ? (
             <div className="space-y-3 rounded-xl border border-line p-3">
-              <p className="text-sm">Plik ma {sheet.rowCount} wierszy. Wybierz kolumnę e-mail i nazwy atrybutów.</p>
-              <SelectField label="Kolumna e-mail" value={String(sheet.emailColumn)} onChange={(event) => setSheet((current) => ({ ...current, emailColumn: Number(event.target.value) }))}>
+              <p className="text-sm">{t("The file has {count} rows. Pick the email column and attribute names.", { count: sheet.rowCount })}</p>
+              <SelectField label={t("Email column")} value={String(sheet.emailColumn)} onChange={(event) => setSheet((current) => ({ ...current, emailColumn: Number(event.target.value) }))}>
                 {sheet.columns.map((column) => <option key={column.index} value={column.index}>{column.header}</option>)}
               </SelectField>
               <div className="grid gap-2 md:grid-cols-2">
@@ -423,38 +432,43 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
                     key={column.index}
                     label={column.header}
                     value={sheet.keys[column.index] || ""}
-                    placeholder="Pomiń"
+                    placeholder={t("Skip")}
                     maxLength={40}
                     onChange={(event) => setSheet((current) => ({ ...current, keys: { ...current.keys, [column.index]: event.target.value } }))}
                   />
                 ))}
               </div>
               {sheet.sampleRows.length ? (
-                <p className="text-xs text-muted">Próbka: {sheet.sampleRows[0].join(" · ")}</p>
+                <p className="text-xs text-muted">{t("Sample: {row}", { row: sheet.sampleRows[0].join(" · ") })}</p>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                <Button icon="check" disabled={Boolean(busy)} onClick={checkSheet}>{busy === "map" ? "Sprawdzanie…" : "Sprawdź adresy"}</Button>
-                <Button variant="ghost" icon="x" disabled={Boolean(busy)} onClick={() => setSheet(null)}>Anuluj</Button>
+                <Button icon="check" disabled={Boolean(busy)} onClick={checkSheet}>{busy === "map" ? t("Checking…") : t("Check addresses")}</Button>
+                <Button variant="ghost" icon="x" disabled={Boolean(busy)} onClick={() => setSheet(null)}>{t("Cancel")}</Button>
               </div>
             </div>
           ) : null}
           {pendingFile ? (
             <div className="space-y-2 rounded-xl border border-line p-3">
               <p className="text-sm">
-                Plik ma {pendingFile.preview.total} adresów. Nowych kontaktów: {pendingFile.preview.newContacts}. Już w bazie: {pendingFile.preview.existingContacts}. Już na tej liście: {pendingFile.preview.alreadyOnCollector}.
-                {pendingFile.preview.invalid ? ` Niepoprawnych: ${pendingFile.preview.invalid}.` : ""}
+                {t("The file has {total} addresses. New contacts: {newContacts}. Already in database: {existing}. Already on this list: {onList}.{invalidPart}", {
+                  total: pendingFile.preview.total,
+                  newContacts: pendingFile.preview.newContacts,
+                  existing: pendingFile.preview.existingContacts,
+                  onList: pendingFile.preview.alreadyOnCollector,
+                  invalidPart: pendingFile.preview.invalid ? t("Invalid addresses: {count}.", { count: pendingFile.preview.invalid }) : "",
+                })}
               </p>
-              {pendingFile.preview.headers?.length ? <p className="text-xs text-muted">Atrybuty: {pendingFile.preview.headers.join(", ")}</p> : null}
-              <p className="text-sm font-medium">Zaktualizować atrybuty osób, które już są w bazie, danymi z pliku?</p>
-              <p className="text-xs text-muted">Osoby spoza tej listy zostaną dopisane. Status wypełnienia się nie zmienia.</p>
+              {pendingFile.preview.headers?.length ? <p className="text-xs text-muted">{t("Attributes: {list}", { list: pendingFile.preview.headers.join(", ") })}</p> : null}
+              <p className="text-sm font-medium">{t("Update attributes for people already in the database with file data?")}</p>
+              <p className="text-xs text-muted">{t("People not on this list will be added. Response status does not change.")}</p>
               <div className="flex flex-wrap gap-2">
-                <Button disabled={Boolean(busy)} onClick={() => confirmImport("update")}>{busy === "import" ? "Importowanie…" : "Zaktualizuj atrybuty"}</Button>
-                <Button variant="secondary" disabled={Boolean(busy)} onClick={() => confirmImport("skip")}>Zostaw dotychczasowe</Button>
-                <Button variant="ghost" disabled={Boolean(busy)} onClick={() => setPendingFile(null)}>Anuluj</Button>
+                <Button disabled={Boolean(busy)} onClick={() => confirmImport("update")}>{busy === "import" ? t("Importing…") : t("Update attributes")}</Button>
+                <Button variant="secondary" disabled={Boolean(busy)} onClick={() => confirmImport("skip")}>{t("Keep existing attributes")}</Button>
+                <Button variant="ghost" disabled={Boolean(busy)} onClick={() => setPendingFile(null)}>{t("Cancel")}</Button>
               </div>
             </div>
           ) : null}
-          <TextArea label="Odbiorcy, jeden adres w wierszu" rows={4} value={emails} onChange={(event) => setEmails(event.target.value)} />
+          <TextArea label={t("Recipients, one address per line")} rows={4} value={emails} onChange={(event) => setEmails(event.target.value)} />
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
@@ -465,7 +479,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
                 if (result) setEmails("");
               }}
             >
-              Dodaj adresy
+              {t("Add addresses")}
             </Button>
             {canSend ? (
               <>
@@ -474,7 +488,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
                   disabled={Boolean(busy)}
                   onClick={() => run("send", `/api/surveys/${surveyId}/collectors/${collectorId}/send`, {})}
                 >
-                  Wyślij oczekujące
+                  {t("Send pending")}
                 </Button>
                 <Button
                   variant="secondary"
@@ -482,7 +496,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
                   disabled={Boolean(busy)}
                   onClick={() => run("send-one", `/api/surveys/${surveyId}/collectors/${collectorId}/send`, { single: true })}
                 >
-                  {busy === "send-one" ? "Wysyłanie…" : "Wyślij jedną"}
+                  {busy === "send-one" ? t("Sending…") : t("Send one")}
                 </Button>
                 {followups.length ? (
                   <>
@@ -494,7 +508,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
                       icon="mail"
                       disabled={Boolean(busy)}
                       onClick={() => {
-                        if (!window.confirm(`Wysłać follow-up do osób z filtra (${total})? Ukończone i odrzucone zostaną pominięte.`)) return;
+                        if (!window.confirm(t("Send follow-up to filtered people ({count})? Completed and rejected will be skipped.", { count: total }))) return;
                         run("follow", `/api/surveys/${surveyId}/collectors/${collectorId}/followups`, {
                           wave: Number(followWave),
                           status,
@@ -504,7 +518,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
                         });
                       }}
                     >
-                      {busy === "follow" ? "Ustawianie…" : "Wyślij follow-up do filtra"}
+                      {busy === "follow" ? t("Setting…") : t("Send follow-up to filter")}
                     </Button>
                   </>
                 ) : (
@@ -514,7 +528,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
                     disabled={Boolean(busy) || !data.remindable}
                     onClick={() => run("remind", `/api/surveys/${surveyId}/collectors/${collectorId}/reminders`, {})}
                   >
-                    {`Wyślij przypomnienia${data.remindable ? ` (${data.remindable})` : ""}`}
+                    {data.remindable ? t("Send reminders ({count})", { count: data.remindable }) : t("Send reminders")}
                   </Button>
                 )}
               </>
@@ -525,19 +539,19 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
       <div className="flex items-center justify-between gap-2">
         {canWrite && selected.length ? (
           <Button variant="danger" icon="trash" disabled={Boolean(busy)} onClick={() => removeIds(selected)}>
-            {busy === "remove" ? "Usuwanie…" : "Usuń"}
+            {busy === "remove" ? t("Removing…") : t("Remove")}
           </Button>
         ) : <span />}
-        <Button variant="secondary" icon="search" aria-expanded={searchOpen} onClick={() => setSearchOpen((open) => !open)}>Szukaj</Button>
+        <Button variant="secondary" icon="search" aria-expanded={searchOpen} onClick={() => setSearchOpen((open) => !open)}>{t("Search")}</Button>
       </div>
       {searchOpen ? (
         <div className="grid gap-3 md:grid-cols-2">
-          <TextField label="Szukaj" placeholder="E-mail albo wartość atrybutu" value={qInput} onChange={(event) => setQInput(event.target.value)} />
-          <SelectField label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
-            {STATUS_FILTERS.map(([id, label]) => <option key={id || "all"} value={id}>{label}</option>)}
+          <TextField label={t("Search")} placeholder={t("Email or attribute value")} value={qInput} onChange={(event) => setQInput(event.target.value)} />
+          <SelectField label={t("Status")} value={status} onChange={(event) => setStatus(event.target.value)}>
+            {statusFilters.map(([id, label]) => <option key={id || "all"} value={id}>{label}</option>)}
           </SelectField>
           <SelectField
-            label="Atrybut"
+            label={t("Attribute")}
             value={attribute}
             onChange={(event) => {
               setAttribute(event.target.value);
@@ -545,10 +559,10 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
               setValue("");
             }}
           >
-            <option value="">Dowolny</option>
+            <option value="">{t("Any attribute")}</option>
             {attributeKeys.map((key) => <option key={key} value={key}>{key}</option>)}
           </SelectField>
-          <TextField label="Wartość atrybutu" disabled={!attribute} value={valueInput} onChange={(event) => setValueInput(event.target.value)} />
+          <TextField label={t("Attribute value")} disabled={!attribute} value={valueInput} onChange={(event) => setValueInput(event.target.value)} />
         </div>
       ) : null}
       <div className="overflow-x-auto">
@@ -557,16 +571,16 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
             <tr className="border-b border-line text-left">
               {canWrite ? (
                 <th className="w-8 px-2 py-2">
-                  <input ref={pageBox} type="checkbox" aria-label="Zaznacz widoczne" checked={allOnPage} onChange={togglePage} disabled={!items.length || Boolean(busy)} />
+                  <input ref={pageBox} type="checkbox" aria-label={t("Select visible")} checked={allOnPage} onChange={togglePage} disabled={!items.length || Boolean(busy)} />
                 </th>
               ) : null}
-              <th className="px-2 py-2 font-medium">E-mail</th>
-              <th className="px-2 py-2 font-medium">Status</th>
-              <th className="px-2 py-2 font-medium">Wysłano</th>
-              <th className="px-2 py-2 font-medium">Rozpoczęto</th>
-              <th className="px-2 py-2 font-medium">Ukończono</th>
-              <th className="px-2 py-2 font-medium">Przypomnienia</th>
-              <th className="px-2 py-2 font-medium">Atrybuty</th>
+              <th className="px-2 py-2 font-medium">{t("Email")}</th>
+              <th className="px-2 py-2 font-medium">{t("Status")}</th>
+              <th className="px-2 py-2 font-medium">{t("Sent at")}</th>
+              <th className="px-2 py-2 font-medium">{t("Started at")}</th>
+              <th className="px-2 py-2 font-medium">{t("Completed")}</th>
+              <th className="px-2 py-2 font-medium">{t("Reminders")}</th>
+              <th className="px-2 py-2 font-medium">{t("Attributes")}</th>
               <th className="px-2 py-2 font-medium" />
             </tr>
           </thead>
@@ -575,24 +589,24 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
               <tr key={recipient.id} className="border-b border-line align-top">
                 {canWrite ? (
                   <td className="px-2 py-2">
-                    <input type="checkbox" aria-label={`Zaznacz ${recipient.email}`} checked={selected.includes(recipient.id)} onChange={() => toggleOne(recipient.id)} disabled={Boolean(busy)} />
+                    <input type="checkbox" aria-label={t("Select {email}", { email: recipient.email })} checked={selected.includes(recipient.id)} onChange={() => toggleOne(recipient.id)} disabled={Boolean(busy)} />
                   </td>
                 ) : null}
                 <td className="px-2 py-2">
                   {canWrite ? (
                     <InlineValue
-                      label="E-mail"
+                      label={t("Email")}
                       value={recipient.email}
                       disabled={Boolean(busy)}
                       onSave={(email) => saveRecipient(recipient, { email })}
                     />
                   ) : recipient.email}
                 </td>
-                <td className="px-2 py-2 text-muted">{RECIPIENT_LABELS[recipient.status] || recipient.status}{recipient.rejectReason ? ` · ${recipient.rejectReason}` : ""}</td>
-                <td className="px-2 py-2 text-muted">{formatDate(recipient.sentAt)}</td>
-                <td className="px-2 py-2 text-muted">{formatDate(recipient.startedAt)}</td>
-                <td className="px-2 py-2 text-muted">{formatDate(recipient.completedAt)}</td>
-                <td className="px-2 py-2 text-muted">{recipient.reminderCount ? `${recipient.reminderCount} · ${formatDate(recipient.lastRemindedAt)}` : "—"}</td>
+                <td className="px-2 py-2 text-muted">{recipientLabel(recipient.status, locale)}{recipient.rejectReason ? ` · ${recipient.rejectReason}` : ""}</td>
+                <td className="px-2 py-2 text-muted">{formatDate(recipient.sentAt, locale)}</td>
+                <td className="px-2 py-2 text-muted">{formatDate(recipient.startedAt, locale)}</td>
+                <td className="px-2 py-2 text-muted">{formatDate(recipient.completedAt, locale)}</td>
+                <td className="px-2 py-2 text-muted">{recipient.reminderCount ? `${recipient.reminderCount} · ${formatDate(recipient.lastRemindedAt, locale)}` : "—"}</td>
                 <td className="px-2 py-2">
                   <AttributeCell
                     attributes={recipient.attributes}
@@ -615,7 +629,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
                         disabled={Boolean(busy)}
                         onClick={() => run(`send:${recipient.email}`, `/api/surveys/${surveyId}/collectors/${collectorId}/send`, { email: recipient.email })}
                       >
-                        {busy === `send:${recipient.email}` ? "Wysyłanie…" : "Wyślij"}
+                        {busy === `send:${recipient.email}` ? t("Sending…") : t("Send")}
                       </Button>
                     ) : null}
                     {canSend && canWrite && (recipient.status === "sent" || recipient.status === "opened" || recipient.status === "started") && !followups.length ? (
@@ -625,12 +639,12 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
                         disabled={Boolean(busy)}
                         onClick={() => run(`remind:${recipient.email}`, `/api/surveys/${surveyId}/collectors/${collectorId}/reminders`, { email: recipient.email })}
                       >
-                        {busy === `remind:${recipient.email}` ? "Wysyłanie…" : "Przypomnij"}
+                        {busy === `remind:${recipient.email}` ? t("Sending…") : t("Remind")}
                       </Button>
                     ) : null}
-                    {recipient.url ? <CopyButton value={recipient.url} label="Kopiuj link" /> : null}
+                    {recipient.url ? <CopyButton value={recipient.url} label={t("Copy link")} /> : null}
                     {canWrite ? (
-                      <Button variant="ghost" icon="trash" aria-label={`Usuń ${recipient.email}`} disabled={Boolean(busy)} onClick={() => removeIds([recipient.id])} />
+                      <Button variant="ghost" icon="trash" aria-label={t("Remove {target} from this list?", { target: recipient.email })} disabled={Boolean(busy)} onClick={() => removeIds([recipient.id])} />
                     ) : null}
                   </div>
                 </td>
@@ -638,7 +652,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
             )) : (
               <tr>
                 <td className="px-2 py-3 text-muted" colSpan={columns}>
-                  {loading ? "Szukam…" : filtered ? "Nic nie pasuje do szukania." : "Brak odbiorców."}
+                  {loading ? t("Search…") : filtered ? t("Match none") : t("No recipients.")}
                 </td>
               </tr>
             )}
@@ -646,7 +660,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
         </table>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted">{total ? `${from}–${to} z ${total}` : ""}</p>
+        <p className="text-xs text-muted">{total ? t("{from}–{to} of {total}", { from, to, total }) : ""}</p>
         <div className="flex gap-2">
           <Button
             variant="secondary"
@@ -659,7 +673,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
               setCursor(previous);
             }}
           >
-            Wstecz
+            {t("Back")}
           </Button>
           <Button
             variant="secondary"
@@ -671,7 +685,7 @@ export function RecipientList({ surveyId, collectorId, attributeKeys = [], canWr
               setCursor(data.nextCursor);
             }}
           >
-            Dalej
+            {t("Continue")}
           </Button>
         </div>
       </div>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/locale";
 import { useServerSync } from "@/components/sync";
 import { Icon } from "@/components/icons";
 import { Button, Notice, SelectField, TextField, api } from "@/components/ui";
@@ -10,6 +11,7 @@ import { buttonClass } from "@/lib/styles";
 
 export function DummyDataSettings({ canWrite, surveys, surveyId, collectors, dummyCount, maxCount = 10000 }) {
   const router = useRouter();
+  const { t } = useT();
   const [count, setCount] = useState(dummyCount);
   const [amount, setAmount] = useState("20");
   const [from, setFrom] = useState("");
@@ -27,23 +29,23 @@ export function DummyDataSettings({ canWrite, surveys, surveyId, collectors, dum
     const id = event.target.value;
     setError("");
     setDone("");
-    router.push(id ? `/ustawienia/dane-testowe?surveyId=${id}` : "/ustawienia/dane-testowe");
+    router.push(id ? `/settings/test-data?surveyId=${id}` : "/settings/test-data");
   }
 
   async function addResponses() {
     const next = Math.round(Number(amount));
     if (!Number.isInteger(next) || next < 1 || next > maxCount) {
-      setError(`Podaj liczbę od 1 do ${maxCount}`);
+      setError(t("Enter a number from 1 to {max}", { max: maxCount }));
       setDone("");
       return;
     }
     if ((from && !to) || (!from && to)) {
-      setError("Podaj obie daty albo żadnej");
+      setError(t("Enter both dates or neither"));
       setDone("");
       return;
     }
     if (from && to && from > to) {
-      setError("Data od nie może być późniejsza niż data do");
+      setError(t("The start date cannot be after the end date."));
       setDone("");
       return;
     }
@@ -56,7 +58,7 @@ export function DummyDataSettings({ canWrite, surveys, surveyId, collectors, dum
         body: { collectorId, count: next, from, to },
       });
       setCount(data.dummyCount);
-      setDone(`Dodano ${data.created} wypełnień.`);
+      setDone(t("Added {created} responses.", { created: data.created }));
       router.refresh();
     } catch (err) {
       setError(err.message);
@@ -72,7 +74,7 @@ export function DummyDataSettings({ canWrite, surveys, surveyId, collectors, dum
     try {
       const data = await api(`/api/surveys/${surveyId}/dummy-responses`, { method: "DELETE" });
       setCount(data.dummyCount || 0);
-      setDone(`Usunięto ${data.deleted} wypełnień.`);
+      setDone(t("Removed {deleted} responses.", { deleted: data.deleted }));
       router.refresh();
     } catch (err) {
       setError(err.message);
@@ -85,12 +87,12 @@ export function DummyDataSettings({ canWrite, surveys, surveyId, collectors, dum
     <section className="max-w-3xl space-y-4 rounded-2xl border border-line bg-card p-5">
       {error ? <Notice>{error}</Notice> : null}
       {done ? <Notice tone="ok">{done}</Notice> : null}
-      {!canWrite ? <Notice tone="info">Zmieniać dane może właściciel lub edytor.</Notice> : null}
+      {!canWrite ? <Notice tone="info">{t("Only an owner or editor can change this.")}</Notice> : null}
       {surveys.length === 0 ? (
-        <p className="text-sm text-muted">Nie ma jeszcze ankiet.</p>
+        <p className="text-sm text-muted">{t("No surveys yet.")}</p>
       ) : (
-        <SelectField label="Ankieta" value={surveyId} onChange={chooseSurvey}>
-          <option value="">Wybierz ankietę</option>
+        <SelectField label={t("Survey")} value={surveyId} onChange={chooseSurvey}>
+          <option value="">{t("Select a survey")}</option>
           {surveys.map((survey) => (
             <option key={survey.id} value={survey.id}>{survey.title}</option>
           ))}
@@ -98,23 +100,23 @@ export function DummyDataSettings({ canWrite, surveys, surveyId, collectors, dum
       )}
       {surveyId && collectors.length === 0 ? (
         <div className="space-y-3">
-          <Notice tone="info">Ta ankieta nie ma jeszcze zbierania. Dodaj je, zanim wylosujesz wypełnienia.</Notice>
-          <Link className={buttonClass("secondary")} href={`/ankiety/${surveyId}/zbieranie`}>
+          <Notice tone="info">{t("Add test responses after creating a collector.")}</Notice>
+          <Link className={buttonClass("secondary")} href={`/surveys/${surveyId}/collect`}>
             <Icon name="inbox" />
-            Zbieranie
+            {t("Collect")}
           </Link>
         </div>
       ) : null}
       {surveyId && collectors.length > 0 ? (
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <SelectField label="Zbieranie" value={collectorId} disabled={!canWrite || pending !== ""} onChange={(event) => setCollectorId(event.target.value)}>
+            <SelectField label={t("Collect")} value={collectorId} disabled={!canWrite || pending !== ""} onChange={(event) => setCollectorId(event.target.value)}>
               {collectors.map((collector) => (
                 <option key={collector.id} value={collector.id}>{collector.name} ({collector.typeLabel})</option>
               ))}
             </SelectField>
             <TextField
-              label="Liczba wypełnień"
+              label={t("Number of responses")}
               type="number"
               min={1}
               max={maxCount}
@@ -123,14 +125,14 @@ export function DummyDataSettings({ canWrite, surveys, surveyId, collectors, dum
               onChange={(event) => setAmount(event.target.value)}
             />
             <TextField
-              label="Data od"
+              label={t("Date from")}
               type="date"
               value={from}
               disabled={!canWrite || pending !== ""}
               onChange={(event) => setFrom(event.target.value)}
             />
             <TextField
-              label="Data do"
+              label={t("Date to")}
               type="date"
               value={to}
               disabled={!canWrite || pending !== ""}
@@ -138,18 +140,18 @@ export function DummyDataSettings({ canWrite, surveys, surveyId, collectors, dum
             />
           </div>
           <p className="text-sm text-muted">
-            Puste daty oznaczają chwilę dodania. Wypełnione rozkładają zakończenie odpowiedzi losowo w tym przedziale.
+            {t("Empty dates mean the moment of creation. With both filled, completions are spread randomly across the range.")}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button icon="plus" disabled={!canWrite || pending !== ""} onClick={addResponses}>
-              {pending === "add" ? "Zapisywanie…" : "Dodaj wypełnienia"}
+              {pending === "add" ? t("Saving…") : t("Add responses")}
             </Button>
             <Button variant="secondary" icon="trash" disabled={!canWrite || pending !== "" || count < 1} onClick={removeResponses}>
-              {pending === "delete" ? "Zapisywanie…" : "Usuń dane testowe"}
+              {pending === "delete" ? t("Saving…") : t("Delete test data")}
             </Button>
           </div>
           <p className="text-sm text-muted">
-            Danych testowych: {count}. Usunięcie kasuje tylko te wypełnienia.
+            {t("Test data count: {count}. Deleting removes only those responses.", { count })}
           </p>
         </div>
       ) : null}

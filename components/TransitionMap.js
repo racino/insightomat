@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { useT } from "@/components/locale";
 import { Button } from "@/components/ui";
 import { flowChart } from "@/lib/flowChart";
 
 export function TransitionMap({ survey }) {
-  const source = flowChart(survey);
+  const { t, locale } = useT();
+  const source = flowChart(survey, locale);
   const reactId = useId().replace(/[^A-Za-z0-9]/g, "");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -40,7 +42,7 @@ export function TransitionMap({ survey }) {
         if (node) node.innerHTML = svg;
         setError("");
       } catch (renderError) {
-        if (!cancelled) setError(renderError?.message || "Nie udało się narysować schematu");
+        if (!cancelled) setError(renderError?.message || t("Could not draw the diagram."));
       }
     })();
     return () => {
@@ -61,12 +63,12 @@ export function TransitionMap({ survey }) {
     <div className="space-y-3">
       <div className="flex justify-end">
         <Button variant="secondary" icon="copy" onClick={copy}>
-          {copied ? "Skopiowano" : "Kopiuj schemat"}
+          {copied ? t("Copied") : t("Copy diagram")}
         </Button>
       </div>
       {error ? (
         <div className="rounded-2xl border border-line bg-card p-4 text-sm">
-          <p>Nie udało się narysować schematu. {error}</p>
+          <p>{t("Could not draw the diagram.")} {error}</p>
           <pre className="mt-3 overflow-auto whitespace-pre-wrap text-xs">{source}</pre>
         </div>
       ) : (

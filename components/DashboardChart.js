@@ -1,6 +1,7 @@
 "use client";
 
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useT } from "@/components/locale";
 import { formatDelta, formatMetric } from "@/lib/dashboardQuery";
 
 const SERIES = ["var(--color-accent)", "#0f766e", "#b45309", "#6d28d9", "#be123c", "#0369a1", "#4d7c0f", "#9f1239", "#57534e"];
@@ -48,11 +49,11 @@ function chartUnit(viz, result) {
   return result.unit;
 }
 
-function donutItems(items) {
+function donutItems(items, otherLabel) {
   const rows = [...(items || [])].filter((item) => item.value > 0).sort((a, b) => b.value - a.value);
   if (rows.length <= 8) return rows;
   const rest = rows.slice(8).reduce((sum, item) => sum + item.value, 0);
-  return [...rows.slice(0, 8), { id: "__rest", label: "Pozostałe", value: rest }];
+  return [...rows.slice(0, 8), { id: "__rest", label: otherLabel, value: rest }];
 }
 
 function stackedRows(stacked) {
@@ -63,17 +64,17 @@ function stackedRows(stacked) {
   });
 }
 
-function valueHeading(unit) {
-  if (unit === "seconds") return "Średni czas";
-  if (unit === "nps") return "NPS";
-  if (unit === "score") return "Wynik";
-  if (unit === "number") return "Średnia";
-  return "Liczba";
+function valueHeading(unit, t) {
+  if (unit === "seconds") return t("Average time");
+  if (unit === "nps") return t("NPS score");
+  if (unit === "score") return t("Score");
+  if (unit === "number") return t("Average");
+  return t("Response count");
 }
 
-function Trend({ data, unit, area = false }) {
+function Trend({ data, unit, area = false, valueLabel, emptyLabel }) {
   const points = data || [];
-  if (!points.length) return <EmptyNote>Brak danych w tym zakresie</EmptyNote>;
+  if (!points.length) return <EmptyNote>{emptyLabel}</EmptyNote>;
   const interval = points.length > 12 ? Math.floor(points.length / 8) : 0;
   const Chart = area ? AreaChart : LineChart;
   const Mark = area ? Area : Line;
@@ -85,16 +86,16 @@ function Trend({ data, unit, area = false }) {
           <XAxis dataKey="label" interval={interval} tick={TICK} />
           <YAxis tick={TICK} width={48} domain={unit === "score" ? [-1, 1] : unit === "nps" ? [-100, 100] : ["auto", "auto"]} />
           <Tooltip content={<Tip unit={unit} />} />
-          <Mark type="monotone" dataKey="value" name="Wartość" stroke="var(--color-accent)" fill="var(--color-accent)" fillOpacity={area ? 0.16 : 1} strokeWidth={2} dot={false} connectNulls={false} />
+          <Mark type="monotone" dataKey="value" name={valueLabel} stroke="var(--color-accent)" fill="var(--color-accent)" fillOpacity={area ? 0.16 : 1} strokeWidth={2} dot={false} connectNulls={false} />
         </Chart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-function Columns({ items, unit, horizontal = false }) {
+function Columns({ items, unit, horizontal = false, valueLabel, emptyLabel }) {
   const data = (items || []).filter((item) => item.value != null);
-  if (!data.length) return <EmptyNote>Brak danych w tym zakresie</EmptyNote>;
+  if (!data.length) return <EmptyNote>{emptyLabel}</EmptyNote>;
   const height = horizontal ? Math.min(560, Math.max(180, data.length * 36)) : 256;
   return (
     <div style={{ height }}>
@@ -105,16 +106,16 @@ function Columns({ items, unit, horizontal = false }) {
           <YAxis type={horizontal ? "category" : "number"} dataKey={horizontal ? "label" : undefined} width={horizontal ? 128 : 48} tick={TICK} tickFormatter={horizontal ? short : undefined} allowDecimals={unit === "count" ? false : undefined} domain={horizontal ? undefined : (unit === "score" ? [-1, 1] : unit === "nps" ? [-100, 100] : ["auto", "auto"])} />
           {unit === "score" ? <ReferenceLine {...(horizontal ? { x: 0 } : { y: 0 })} stroke="#c5d0d8" /> : null}
           <Tooltip content={<Tip unit={unit} />} />
-          <Bar dataKey="value" name="Wartość" fill="var(--color-accent)" radius={4} barSize={horizontal ? 16 : undefined} />
+          <Bar dataKey="value" name={valueLabel} fill="var(--color-accent)" radius={4} barSize={horizontal ? 16 : undefined} />
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-function Stacked({ stacked }) {
+function Stacked({ stacked, emptyLabel }) {
   const data = stackedRows(stacked);
-  if (!data.length) return <EmptyNote>Brak danych w tym zakresie</EmptyNote>;
+  if (!data.length) return <EmptyNote>{emptyLabel}</EmptyNote>;
   return (
     <div className="h-72">
       <ResponsiveContainer width="100%" height="100%">
@@ -133,9 +134,9 @@ function Stacked({ stacked }) {
   );
 }
 
-function Donut({ items }) {
-  const data = donutItems(items);
-  if (!data.length) return <EmptyNote>Brak danych w tym zakresie</EmptyNote>;
+function Donut({ items, otherLabel, emptyLabel }) {
+  const data = donutItems(items, otherLabel);
+  if (!data.length) return <EmptyNote>{emptyLabel}</EmptyNote>;
   return (
     <div className="h-64">
       <ResponsiveContainer width="100%" height="100%">
@@ -153,14 +154,15 @@ function Donut({ items }) {
   );
 }
 
-function DataTable({ result, unit }) {
+function DataTable({ result, unit, locale, t, emptyLabel }) {
+  const shareFormat = new Intl.NumberFormat(locale === "pl" ? "pl-PL" : "en-GB", { maximumFractionDigits: 1 });
   if (result.stacked?.categories?.length && result.stacked?.series?.length && result.viz !== "table-simple") {
     return (
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-muted">
             <tr>
-              <th className="py-2 pr-3 font-medium">Kategoria</th>
+              <th className="py-2 pr-3 font-medium">{t("Category")}</th>
               {result.stacked.series.map((series) => (
                 <th key={series.id} className="py-2 pr-3 text-right font-medium">{series.label}</th>
               ))}
@@ -181,16 +183,16 @@ function DataTable({ result, unit }) {
     );
   }
   const rows = result.items || [];
-  if (!rows.length) return <EmptyNote>Brak danych w tym zakresie</EmptyNote>;
+  if (!rows.length) return <EmptyNote>{emptyLabel}</EmptyNote>;
   const shares = rows.some((item) => item.share != null);
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-left text-muted">
           <tr>
-            <th className="py-2 pr-3 font-medium">Kategoria</th>
-            <th className="py-2 pr-3 text-right font-medium">{valueHeading(unit)}</th>
-            {shares ? <th className="py-2 text-right font-medium">Udział</th> : <th className="py-2 text-right font-medium">Odpowiedzi</th>}
+            <th className="py-2 pr-3 font-medium">{t("Category")}</th>
+            <th className="py-2 pr-3 text-right font-medium">{valueHeading(unit, t)}</th>
+            {shares ? <th className="py-2 text-right font-medium">{t("Share of answers")}</th> : <th className="py-2 text-right font-medium">{t("Answers")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -198,7 +200,7 @@ function DataTable({ result, unit }) {
             <tr key={item.id || item.label} className="border-t border-line">
               <td className="py-2 pr-3">{item.label}</td>
               <td className="py-2 pr-3 text-right tabular-nums">{formatMetric(item.value, unit)}</td>
-              <td className="py-2 text-right tabular-nums">{shares ? `${new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 }).format(item.share || 0)}%` : formatMetric(item.count, "count")}</td>
+              <td className="py-2 text-right tabular-nums">{shares ? `${shareFormat.format(item.share || 0)}%` : formatMetric(item.count, "count")}</td>
             </tr>
           ))}
         </tbody>
@@ -207,18 +209,18 @@ function DataTable({ result, unit }) {
   );
 }
 
-function NpsChart({ result }) {
+function NpsChart({ result, t, emptyLabel }) {
   const nps = result.nps;
-  if (!nps?.total) return <EmptyNote>Brak danych w tym zakresie</EmptyNote>;
+  if (!nps?.total) return <EmptyNote>{emptyLabel}</EmptyNote>;
   const parts = [
-    { label: "Krytycy", value: nps.detractors, className: "bg-rose-600" },
-    { label: "Neutralni", value: nps.passives, className: "bg-stone-300" },
-    { label: "Promotorzy", value: nps.promoters, className: "bg-accent" },
+    { label: t("Detractors"), value: nps.detractors, className: "bg-rose-600" },
+    { label: t("Neutral"), value: nps.passives, className: "bg-stone-300" },
+    { label: t("Promoters"), value: nps.promoters, className: "bg-accent" },
   ];
   return (
     <div>
       <p className="text-4xl font-semibold tabular-nums">{formatMetric(nps.score, "nps")}</p>
-      <p className="mt-1 text-xs text-muted">NPS z {formatMetric(nps.total, "count")} odpowiedzi</p>
+      <p className="mt-1 text-xs text-muted">{t("NPS from {count} responses", { count: formatMetric(nps.total, "count") })}</p>
       <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-paper">
         {parts.map((part) => (
           <div key={part.label} className={part.className} style={{ width: `${(part.value / nps.total) * 100}%` }} />
@@ -238,9 +240,9 @@ function NpsChart({ result }) {
   );
 }
 
-function SentimentChart({ items }) {
+function SentimentChart({ items, sentimentLabel, emptyLabel }) {
   const data = (items || []).filter((item) => item.value != null);
-  if (!data.length) return <EmptyNote>Brak danych w tym zakresie</EmptyNote>;
+  if (!data.length) return <EmptyNote>{emptyLabel}</EmptyNote>;
   return (
     <div style={{ height: Math.max(160, data.length * 48) }}>
       <ResponsiveContainer width="100%" height="100%">
@@ -249,7 +251,7 @@ function SentimentChart({ items }) {
           <YAxis type="category" dataKey="label" width={140} tick={{ fontSize: 12, fill: "#14212b" }} tickFormatter={short} />
           <ReferenceLine x={0} stroke="#c5d0d8" />
           <Tooltip content={<Tip unit="score" />} />
-          <Bar dataKey="value" name="Sentyment" radius={4} barSize={16}>
+          <Bar dataKey="value" name={sentimentLabel} radius={4} barSize={16}>
             {data.map((item) => (
               <Cell key={item.id || item.label} fill={item.value < 0 ? "#e11d48" : "var(--color-accent)"} />
             ))}
@@ -260,13 +262,13 @@ function SentimentChart({ items }) {
   );
 }
 
-function Kpi({ result }) {
-  const delta = formatDelta(result.total, result.previous, result.unit);
+function Kpi({ result, t, locale }) {
+  const delta = formatDelta(result.total, result.previous, result.unit, locale);
   const spark = (result.sparkline || []).filter((point) => point.value != null);
   return (
     <div>
-      <p className="text-4xl font-semibold tabular-nums">{formatMetric(result.total, result.unit)}</p>
-      {delta ? <p className={`mt-1 text-sm font-medium ${deltaTone(result.unit, delta.diff)}`}>{delta.text} wobec poprzedniego okresu</p> : <p className="mt-1 text-sm text-muted">Brak poprzedniego okresu do porównania</p>}
+      <p className="text-4xl font-semibold tabular-nums">{formatMetric(result.total, result.unit, locale)}</p>
+      {delta ? <p className={`mt-1 text-sm font-medium ${deltaTone(result.unit, delta.diff)}`}>{delta.text} {t("vs previous period")}</p> : <p className="mt-1 text-sm text-muted">{t("No previous period to compare")}</p>}
       {spark.length > 1 ? (
         <div className="mt-3 h-14">
           <ResponsiveContainer width="100%" height="100%">
@@ -281,28 +283,32 @@ function Kpi({ result }) {
 }
 
 export function DashboardChart({ viz, result }) {
-  if (!result || result.empty) return <EmptyNote>{result?.warning || "Brak danych w tym zakresie"}</EmptyNote>;
+  const { t, locale } = useT();
+  const emptyLabel = t("No data in this range");
+  const valueLabel = t("Value");
+  const sentimentLabel = t("Sentiment");
+  if (!result || result.empty) return <EmptyNote>{result?.warning || emptyLabel}</EmptyNote>;
   const unit = chartUnit(viz, result);
   const trend = result.breakdown === "time" ? result.items : result.sparkline;
   let body = null;
-  if (viz === "kpi") body = <Kpi result={result} />;
-  else if (viz === "line") body = <Trend data={trend} unit={result.unit} />;
-  else if (viz === "area") body = <Trend data={trend} unit={result.unit} area />;
-  else if (viz === "bar") body = <Columns items={result.breakdown === "time" ? result.items : result.items} unit={unit} />;
-  else if (viz === "barHorizontal") body = <Columns items={result.items} unit={unit} horizontal />;
-  else if (viz === "stackedBar") body = <Stacked stacked={result.stacked} />;
-  else if (viz === "donut") body = <Donut items={result.items} />;
-  else if (viz === "table") body = <DataTable result={result} unit={unit} />;
-  else if (viz === "nps") body = <NpsChart result={result} />;
-  else if (viz === "sentiment") body = <SentimentChart items={result.items} />;
-  else body = <Columns items={result.items} unit={unit} />;
+  if (viz === "kpi") body = <Kpi result={result} t={t} locale={locale} />;
+  else if (viz === "line") body = <Trend data={trend} unit={result.unit} valueLabel={valueLabel} emptyLabel={emptyLabel} />;
+  else if (viz === "area") body = <Trend data={trend} unit={result.unit} area valueLabel={valueLabel} emptyLabel={emptyLabel} />;
+  else if (viz === "bar") body = <Columns items={result.breakdown === "time" ? result.items : result.items} unit={unit} valueLabel={valueLabel} emptyLabel={emptyLabel} />;
+  else if (viz === "barHorizontal") body = <Columns items={result.items} unit={unit} horizontal valueLabel={valueLabel} emptyLabel={emptyLabel} />;
+  else if (viz === "stackedBar") body = <Stacked stacked={result.stacked} emptyLabel={emptyLabel} />;
+  else if (viz === "donut") body = <Donut items={result.items} otherLabel={t("Other")} emptyLabel={emptyLabel} />;
+  else if (viz === "table") body = <DataTable result={result} unit={unit} locale={locale} t={t} emptyLabel={emptyLabel} />;
+  else if (viz === "nps") body = <NpsChart result={result} t={t} emptyLabel={emptyLabel} />;
+  else if (viz === "sentiment") body = <SentimentChart items={result.items} sentimentLabel={sentimentLabel} emptyLabel={emptyLabel} />;
+  else body = <Columns items={result.items} unit={unit} valueLabel={valueLabel} emptyLabel={emptyLabel} />;
   return (
     <div>
       {result.warning ? <p className="mb-3 text-sm text-rose-700">{result.warning}</p> : null}
       {body}
       <p className="mt-3 text-xs text-muted">
         {result.caption}
-        {result.multi ? " Suma wskazań może być większa niż liczba odpowiedzi, bo pytanie wielokrotne liczy każdy wybór." : ""}
+        {result.multi ? t("Multi-select answers may count more than once.") : ""}
       </p>
     </div>
   );

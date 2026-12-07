@@ -2,30 +2,15 @@
 
 import { useRef, useState } from "react";
 import { Icon } from "@/components/icons";
+import { useT } from "@/components/locale";
 import { api, Button, Notice, TextArea } from "@/components/ui";
 import { cardClass } from "@/lib/styles";
 
 const MAX_BRIEF_BYTES = 5 * 1024 * 1024;
 const BRIEF_EXT = /\.(txt|md|csv|pdf|docx|xls|xlsx)$/i;
 
-function readFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const value = String(reader.result || "");
-      const comma = value.indexOf(",");
-      resolve(comma >= 0 ? value.slice(comma + 1) : value);
-    };
-    reader.onerror = () => reject(new Error("Nie udało się odczytać pliku"));
-    reader.readAsDataURL(file);
-  });
-}
-
-function hasFiles(event) {
-  return [...(event.dataTransfer?.types || [])].includes("Files");
-}
-
 export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
+  const { t } = useT();
   const jsonRef = useRef(null);
   const briefRef = useRef(null);
   const [prompt, setPrompt] = useState("");
@@ -36,6 +21,19 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
   const dragging = dragDepth > 0;
   const ready = prompt.trim().length >= 10 || Boolean(brief);
 
+  function readFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const value = String(reader.result || "");
+        const comma = value.indexOf(",");
+        resolve(comma >= 0 ? value.slice(comma + 1) : value);
+      };
+      reader.onerror = () => reject(new Error(t("Could not read the file")));
+      reader.readAsDataURL(file);
+    });
+  }
+
   function withFolder(body) {
     return folderId ? { ...body, folderId } : body;
   }
@@ -45,7 +43,7 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
     setError("");
     try {
       const data = await api("/api/surveys", { method: "POST", body: withFolder(body) });
-      window.location.href = `/ankiety/${data.id}`;
+      window.location.href = `/surveys/${data.id}`;
     } catch (err) {
       setError(err.message);
       setPending("");
@@ -55,19 +53,23 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
   function takeBrief(file) {
     if (!file || pending) return;
     if (/\.json$/i.test(file.name)) {
-      setError("To wygląda na plik struktury. Użyj „Importuj z JSON” albo dołącz brief jako TXT, PDF, DOCX, CSV lub Excel.");
+      setError(t("This looks like a structure file. Use Import from JSON or attach a brief as TXT, PDF, DOCX, CSV, or Excel."));
       return;
     }
     if (!BRIEF_EXT.test(file.name)) {
-      setError("Dozwolone pliki: TXT, MD, CSV, PDF, DOCX, XLS i XLSX");
+      setError(t("Allowed files: TXT, MD, CSV, PDF, DOCX, XLS, and XLSX"));
       return;
     }
     if (file.size > MAX_BRIEF_BYTES) {
-      setError("Plik jest za duży. Limit to 5 MB.");
+      setError(t("File is too large. The limit is 5 MB."));
       return;
     }
     setError("");
     setBrief(file);
+  }
+
+  function hasFiles(event) {
+    return [...(event.dataTransfer?.types || [])].includes("Files");
   }
 
   function onDragEnter(event) {
@@ -104,10 +106,10 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
       try {
         body = JSON.parse(text);
       } catch {
-        throw new Error("Plik nie jest poprawnym JSON");
+        throw new Error(t("File is not valid JSON"));
       }
       const data = await api("/api/surveys/import", { method: "POST", body: folderId ? { ...body, folderId } : body });
-      window.location.href = `/ankiety/${data.id}`;
+      window.location.href = `/surveys/${data.id}`;
     } catch (err) {
       setError(err.message);
       setPending("");
@@ -127,7 +129,7 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
         body.contentBase64 = await readFile(brief);
       }
       const data = await api("/api/surveys", { method: "POST", body: withFolder(body) });
-      window.location.href = `/ankiety/${data.id}`;
+      window.location.href = `/surveys/${data.id}`;
     } catch (err) {
       setError(err.message);
       setPending("");
@@ -143,11 +145,11 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
       onDragOver={aiEnabled ? onDragOver : undefined}
       onDrop={aiEnabled ? onDrop : undefined}
     >
-      {embedded ? null : <h2 className="text-lg font-semibold">Nowa ankieta</h2>}
+      {embedded ? null : <h2 className="text-lg font-semibold">{t("New survey")}</h2>}
       <p className={embedded ? "text-sm text-muted" : "mt-1 text-sm text-muted"}>
         {aiEnabled
-          ? "Opisz badanie albo upuść plik z materiałem. AI ułoży pytania, nawet gdy pole zostanie puste."
-          : "Zacznij od pustego szkicu albo zaimportuj strukturę z pliku."}
+          ? t("Describe the study or drop a file with material. AI will draft questions even if the field stays empty.")
+          : t("Start from a blank draft or import structure from a file.")}
       </p>
       {aiEnabled ? (
         <form className="mt-4" onSubmit={createFromAi}>
@@ -157,11 +159,11 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
             }`}
           >
             <TextArea
-              label="Opisz badanie"
+              label={t("Describe the study")}
               rows={4}
               value={prompt}
               maxLength={4000}
-              placeholder="Na przykład: krótka ankieta satysfakcji po wizycie w kawiarni, dla gości, z pytaniem NPS i miejscem na komentarz."
+              placeholder={t("For example: a short satisfaction survey after a café visit, for guests, with an NPS question and room for a comment.")}
               onChange={(event) => setPrompt(event.target.value)}
             />
             <div className="mt-3">
@@ -171,13 +173,13 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
                     <Icon name="file" className="h-4 w-4 text-accent" />
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{brief.name}</span>
-                      <span className="block text-xs text-muted">Upuść inny plik, żeby go zastąpić. Opis może zostać pusty.</span>
+                      <span className="block text-xs text-muted">{t("Drop another file to replace it. The description can stay empty.")}</span>
                     </span>
                   </span>
                   <button
                     type="button"
                     className="rounded-md p-1 text-muted hover:bg-paper hover:text-ink disabled:opacity-50"
-                    aria-label="Usuń plik"
+                    aria-label={t("Remove file")}
                     disabled={Boolean(pending)}
                     onClick={() => setBrief(null)}
                   >
@@ -192,18 +194,18 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
                   onClick={() => briefRef.current?.click()}
                 >
                   <Icon name="upload" className="h-7 w-7 text-accent" />
-                  <span className="text-sm font-medium text-ink">Upuść tutaj plik z materiałem</span>
+                  <span className="text-sm font-medium text-ink">{t("Drop a file here with study material")}</span>
                   <span className="max-w-md text-sm text-muted">
-                    Brief, notatki albo arkusz. PDF, Word, TXT, CSV i Excel, do 5 MB. Sam plik wystarczy — pole powyżej może zostać puste.
+                    {t("Brief, notes, or a spreadsheet. PDF, Word, TXT, CSV, and Excel, up to 5 MB. The file alone is enough — the field above can stay empty.")}
                   </span>
-                  <span className="text-sm font-medium text-accent">albo wybierz plik z dysku</span>
+                  <span className="text-sm font-medium text-accent">{t("or choose a file from disk")}</span>
                 </button>
               )}
             </div>
             {dragging ? (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-accent-soft text-center">
                 <Icon name="upload" className="h-8 w-8 text-accent" />
-                <p className="text-sm font-medium text-ink">Upuść plik — ułożymy z niego ankietę</p>
+                <p className="text-sm font-medium text-ink">{t("Drop a file — we will turn it into a survey")}</p>
               </div>
             ) : null}
             <input
@@ -211,7 +213,7 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
               type="file"
               accept=".txt,.md,.csv,.pdf,.docx,.xls,.xlsx,text/plain,text/csv,text/markdown,application/pdf"
               className="sr-only"
-              aria-label="Plik z materiałem do ankiety"
+              aria-label={t("File with material for the survey")}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
@@ -221,26 +223,26 @@ export function NewSurvey({ aiEnabled, folderId = "", embedded = false }) {
           </div>
           <div className="mt-3">
             <Button type="submit" icon="sparkles" disabled={Boolean(pending) || !ready}>
-              {pending === "ai" ? "Układanie…" : "Ułóż ankietę z AI"}
+              {pending === "ai" ? t("Layouting…") : t("Layout survey with AI")}
             </Button>
           </div>
         </form>
       ) : null}
       <div className={aiEnabled ? "mt-4 border-t border-line pt-4" : "mt-4"}>
-        {aiEnabled ? <p className="mb-2 text-sm text-muted">Albo zacznij bez AI</p> : null}
+        {aiEnabled ? <p className="mb-2 text-sm text-muted">{t("Or start without AI")}</p> : null}
         <div className="flex flex-wrap gap-2">
           <Button variant={aiEnabled ? "secondary" : "primary"} icon="plus" onClick={() => create({}, "blank")} disabled={Boolean(pending)}>
-            {pending === "blank" ? "Tworzenie…" : "Pusta ankieta"}
+            {pending === "blank" ? t("Creating…") : t("Blank survey")}
           </Button>
           <Button variant="secondary" icon="upload" onClick={() => jsonRef.current?.click()} disabled={Boolean(pending)}>
-            {pending === "import" ? "Importowanie…" : "Importuj z JSON"}
+            {pending === "import" ? t("Importing…") : t("Import from JSON")}
           </Button>
           <input
             ref={jsonRef}
             type="file"
             accept=".json,application/json"
             className="sr-only"
-            aria-label="Plik JSON ze strukturą ankiety"
+            aria-label={t("JSON file with survey structure")}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";

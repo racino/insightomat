@@ -27,6 +27,6 @@ export async function POST(request, { params }) {
     if (message.includes("MONGODB_URI") || message.includes("AUTH_SECRET") || message.includes("OPENAI") || message.includes("AI")) {
       return fail(message, 500);
     }
-    return fail("Nie udało się dopytać", 500);
+    return fail("Could not ask a follow-up", 500);
   }
 }

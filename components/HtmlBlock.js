@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/components/locale";
 import { VariableInsert, useTokenInsert } from "@/components/VariableInsert";
 import { HTML_SOURCE_LIMIT } from "@/lib/shape";
 import { fieldClass } from "@/lib/styles";
@@ -13,6 +14,7 @@ const TABS = [
 ];
 
 export function HtmlSourceEditor({ settings, disabled, onChange, menu = null }) {
+  const { t } = useT();
   const [tab, setTab] = useState("html");
   const current = TABS.find((item) => item.id === tab) || TABS[0];
   const source = {
@@ -25,8 +27,8 @@ export function HtmlSourceEditor({ settings, disabled, onChange, menu = null }) 
 
   return (
     <div>
-      <p className="mb-3 text-sm text-muted">Ten kod zostanie dodany na stronie ankiety. CSS ostyluje stronę, a JavaScript uruchomi się u respondenta.</p>
-      <div role="tablist" aria-label="Źródło bloku" className="flex gap-1 border-b border-line">
+      <p className="mb-3 text-sm text-muted">{t("This code is added on the survey page. CSS styles the page and JavaScript runs for the respondent.")}</p>
+      <div role="tablist" aria-label={t("Block source")} className="flex gap-1 border-b border-line">
         {TABS.map((item) => {
           const selected = tab === item.id;
           return (

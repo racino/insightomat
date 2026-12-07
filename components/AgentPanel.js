@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Markdown } from "@/components/Markdown";
+import { useT } from "@/components/locale";
 import { Button, Notice, TextArea } from "@/components/ui";
 
-function blankChat() {
-  return { id: crypto.randomUUID(), title: "Nowy czat", messages: [], updatedAt: Date.now() };
+function blankChat(t) {
+  return { id: crypto.randomUUID(), title: t("New chat"), messages: [], updatedAt: Date.now() };
 }
 
 function cleanMessage(message) {
@@ -20,8 +21,8 @@ function cleanMessage(message) {
   return { role: message.role, content: message.content.slice(0, 8000), steps };
 }
 
-function readStore(teamId) {
-  const fallback = blankChat();
+function readStore(teamId, t) {
+  const fallback = blankChat(t);
   try {
     const raw = JSON.parse(localStorage.getItem(`ankiety-agent:${teamId}`) || "");
     const chats = Array.isArray(raw?.chats)
@@ -29,7 +30,7 @@ function readStore(teamId) {
           .map((chat) => {
             if (!chat || typeof chat.id !== "string") return null;
             const messages = Array.isArray(chat.messages) ? chat.messages.map(cleanMessage).filter(Boolean).slice(-40) : [];
-            const title = typeof chat.title === "string" && chat.title.trim() ? chat.title.trim().slice(0, 80) : "Nowy czat";
+            const title = typeof chat.title === "string" && chat.title.trim() ? chat.title.trim().slice(0, 80) : t("New chat");
             return { id: chat.id, title, messages, updatedAt: Number(chat.updatedAt) || Date.now() };
           })
           .filter(Boolean)
@@ -61,9 +62,9 @@ function persistStore(store) {
   }
 }
 
-function titleFrom(text) {
+function titleFrom(text, t) {
   const value = text.replace(/\s+/g, " ").trim();
-  return value.length > 42 ? `${value.slice(0, 42)}…` : value || "Nowy czat";
+  return value.length > 42 ? `${value.slice(0, 42)}…` : value || t("New chat");
 }
 
 function historyOf(messages) {
@@ -74,6 +75,7 @@ function historyOf(messages) {
 
 export function AgentPanel({ aiEnabled, teamId, onClose }) {
   const router = useRouter();
+  const { t } = useT();
   const [store, setStore] = useState(null);
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
@@ -89,8 +91,8 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
   }, []);
 
   useEffect(() => {
-    setStore(readStore(teamId));
-  }, [teamId]);
+    setStore(readStore(teamId, t));
+  }, [teamId, t]);
 
   useEffect(() => {
     if (!store || store.teamId !== teamId) return;
@@ -122,7 +124,7 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
       if (!current) return current;
       const open = current.chats.find((chat) => chat.id === current.activeId);
       if (open && open.messages.length === 0) return current;
-      const chat = blankChat();
+      const chat = blankChat(t);
       return { ...current, activeId: chat.id, chats: [chat, ...current.chats].slice(0, 40) };
     });
     setError("");
@@ -138,7 +140,7 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
     const history = [...historyOf(previousMessages), { role: "user", content: text }];
     patchChat(chatId, (chat) => ({
       ...chat,
-      title: chat.messages.some((message) => message.role === "user") ? chat.title : titleFrom(text),
+      title: chat.messages.some((message) => message.role === "user") ? chat.title : titleFrom(text, t),
       updatedAt: Date.now(),
       messages: [...chat.messages, { role: "user", content: text, steps: [] }, { role: "assistant", content: "", steps: [] }],
     }));
@@ -146,6 +148,7 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
     setError("");
     setPending(true);
     let sawStep = false;
+    const replyError = t("Could not get a reply");
     try {
       const response = await fetch("/api/agent", {
         method: "POST",
@@ -161,10 +164,10 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
       const type = response.headers.get("content-type") || "";
       if (!response.ok || type.includes("application/json")) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || "Nie udało się uzyskać odpowiedzi");
+        throw new Error(data.error || replyError);
       }
       const reader = response.body?.getReader();
-      if (!reader) throw new Error("Nie udało się uzyskać odpowiedzi");
+      if (!reader) throw new Error(replyError);
       const decoder = new TextDecoder();
       let buffer = "";
       let gotReply = false;
@@ -195,13 +198,13 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
               ...chat,
               messages: chat.messages.map((message, index, all) => (
                 index === all.length - 1 && message.role === "assistant"
-                  ? { ...message, content: payload.text || "Gotowe." }
+                  ? { ...message, content: payload.text || t("Done.") }
                   : message
               )),
             }));
             if (payload.changed) router.refresh();
           } else if (payload.type === "error") {
-            throw new Error(payload.text || "Nie udało się uzyskać odpowiedzi");
+            throw new Error(payload.text || replyError);
           }
         }
       }
@@ -210,7 +213,7 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
           ...chat,
           messages: chat.messages.map((message, index, all) => (
             index === all.length - 1 && message.role === "assistant" && !message.content
-              ? { ...message, content: "Gotowe." }
+              ? { ...message, content: t("Done.") }
               : message
           )),
         }));
@@ -220,7 +223,7 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
         patchChat(chatId, (chat) => ({ ...chat, title: previousTitle, messages: previousMessages }));
         if (mounted.current) setInput(text);
       }
-      if (mounted.current) setError(err.message || "Nie udało się uzyskać odpowiedzi");
+      if (mounted.current) setError(err.message || replyError);
     } finally {
       if (mounted.current) setPending(false);
     }
@@ -231,16 +234,16 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
       <div className="shrink-0 border-b border-line">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div>
-            <p className="text-sm font-semibold">Agent AI</p>
-            <p className="text-xs text-muted">Pyta i zmienia dane tego konta.</p>
+            <p className="text-sm font-semibold">{t("Agent AI")}</p>
+            <p className="text-xs text-muted">{t("Ask for changes to this account.")}</p>
           </div>
-          <Button variant="ghost" icon="x" onClick={onClose} aria-label="Zamknij">
-            Zamknij
+          <Button variant="ghost" icon="x" onClick={onClose} aria-label={t("Close")}>
+            {t("Close")}
           </Button>
         </div>
         <div className="flex items-center gap-2 overflow-x-auto px-3 pb-3">
           <Button variant="secondary" icon="plus" className="shrink-0" onClick={createChat} disabled={pending || !store}>
-            Nowy czat
+            {t("New chat")}
           </Button>
           {(store?.chats || []).map((chat) => (
             <button
@@ -258,11 +261,11 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
         </div>
       </div>
       <div ref={threadRef} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 py-4">
-        {!aiEnabled ? <Notice tone="info">Brak klucza OPENAI_API_KEY. Agent jest wyłączony.</Notice> : null}
+        {!aiEnabled ? <Notice tone="info">{t("OPENAI_API_KEY is missing. The agent is disabled.")}</Notice> : null}
         <Notice tone="error">{error}</Notice>
         {active && active.messages.length === 0 && aiEnabled ? (
           <p className="text-sm leading-6 text-muted">
-            Napisz, co mam zrobić. Mogę zakładać ankiety, sprawdzać wyniki, zapraszać osoby i zmieniać zbieranie.
+            {t("Ask me to create surveys, check results, invite people, or change collectors.")}
           </p>
         ) : null}
         {(active?.messages || []).map((message, index) => (
@@ -285,16 +288,16 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
             </div>
           )
         ))}
-        {pending ? <p className="text-sm text-muted">Pracuję…</p> : null}
+        {pending ? <p className="text-sm text-muted">{t("Working…")}</p> : null}
       </div>
       <form className="shrink-0 border-t border-line p-4" onSubmit={send}>
         <TextArea
-          label="Wiadomość"
+          label={t("Message")}
           rows={3}
           maxLength={4000}
           value={input}
           disabled={!aiEnabled || pending || !active}
-          placeholder="Na przykład: utwórz ankietę o satysfakcji klientów"
+          placeholder={t("For example: create a customer satisfaction survey")}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
@@ -305,7 +308,7 @@ export function AgentPanel({ aiEnabled, teamId, onClose }) {
         />
         <div className="mt-3 flex justify-end">
           <Button type="submit" icon="send" disabled={!aiEnabled || pending || !active || !input.trim()}>
-            {pending ? "Wysyłanie…" : "Wyślij"}
+            {pending ? t("Sending…") : t("Send")}
           </Button>
         </div>
       </form>

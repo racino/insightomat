@@ -2,21 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useT } from "@/components/locale";
 import { EmptyState, PageIntro, linkButton } from "@/components/brand";
 import { DashboardBuilder } from "@/components/DashboardBuilder";
 import { DashboardChart } from "@/components/DashboardChart";
 import { Icon } from "@/components/icons";
 import { Button, Notice, TextArea, TextField, api } from "@/components/ui";
 import { buttonClass, cardClass } from "@/lib/styles";
-
-const PRESETS = [
-  { id: "30d", label: "30 dni" },
-  { id: "90d", label: "90 dni" },
-  { id: "12m", label: "12 miesięcy" },
-  { id: "all", label: "Całość" },
-  { id: "custom", label: "Zakres" },
-];
 
 const SPANS = {
   sm: "md:col-span-6 xl:col-span-4",
@@ -37,7 +30,16 @@ function definition(widget) {
 }
 
 export function DashboardView({ dashboard, widgets, properties, canWrite, truncated, limit, viewRange, editing = "" }) {
+  const { t, locale } = useT();
   const router = useRouter();
+  const PRESETS = useMemo(() => [
+    { id: "30d", label: t("30 days") },
+    { id: "90d", label: t("90 days") },
+    { id: "12m", label: t("12 months") },
+    { id: "all", label: t("Full range") },
+    { id: "custom", label: t("Custom range") },
+  ], [t]);
+  const numberFormat = useMemo(() => new Intl.NumberFormat(locale === "pl" ? "pl-PL" : "en-GB"), [locale]);
   const [items, setItems] = useState(widgets);
   const [range, setRange] = useState(storedRange(dashboard.range));
   const [name, setName] = useState(dashboard.name);
@@ -79,7 +81,7 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
     setError("");
     try {
       await api(`/api/dashboards/${dashboard.id}`, { method: "PATCH", body });
-      if (closeBuilder) router.replace(`/dashboardy/${dashboard.id}`);
+      if (closeBuilder) router.replace(`/dashboards/${dashboard.id}`);
       router.refresh();
     } catch (err) {
       setError(err.message);
@@ -89,11 +91,11 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
   }
 
   async function removeDashboard() {
-    if (!window.confirm(`Usunąć dashboard „${dashboard.name}”?`)) return;
+    if (!window.confirm(t('Delete dashboard "{name}"?', { name: dashboard.name }))) return;
     setPending(true);
     try {
       await api(`/api/dashboards/${dashboard.id}`, { method: "DELETE" });
-      window.location.href = "/ankiety";
+      window.location.href = "/surveys";
     } catch (err) {
       setError(err.message);
       setPending(false);
@@ -111,28 +113,28 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
   }
 
   function removeWidget(widget) {
-    if (!window.confirm(`Usunąć kafelek „${widget.title}”?`)) return;
+    if (!window.confirm(t('Delete tile "{title}"?', { title: widget.title }))) return;
     save({ widgets: items.filter((item) => item.id !== widget.id).map(definition) });
   }
 
   return (
     <div className="space-y-6">
-      <PageIntro title={dashboard.name} text={description || "Dashboard zespołu"}>
-        <Link className={linkButton("secondary")} href="/ankiety">
+      <PageIntro title={dashboard.name} text={description || t("A team dashboard")}>
+        <Link className={linkButton("secondary")} href="/surveys">
           <Icon name="arrow-left" />
-          Pulpit
+          {t("Home")}
         </Link>
         {canWrite && !showBuilder ? (
-          <Link className={linkButton()} href={`/dashboardy/${dashboard.id}?widget=nowy`}>
+          <Link className={linkButton()} href={`/dashboards/${dashboard.id}?widget=nowy`}>
             <Icon name="plus" />
-            Dodaj kafelek
+            {t("Add tile")}
           </Link>
         ) : null}
       </PageIntro>
       {canWrite ? (
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" icon="pencil" onClick={() => setRenaming((value) => !value)}>Nazwa</Button>
-          <Button variant="danger" icon="trash" disabled={pending} onClick={removeDashboard}>Usuń dashboard</Button>
+          <Button variant="secondary" icon="pencil" onClick={() => setRenaming((value) => !value)}>{t("Name")}</Button>
+          <Button variant="danger" icon="trash" disabled={pending} onClick={removeDashboard}>{t("Delete dashboard")}</Button>
         </div>
       ) : null}
       {renaming ? (
@@ -144,13 +146,13 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
             setRenaming(false);
           }}
         >
-          <TextField label="Nazwa" value={name} onChange={(event) => setName(event.target.value)} />
-          <TextArea label="Opis" rows={2} value={description} onChange={(event) => setDescription(event.target.value)} />
-          <Button icon="check" disabled={pending || !name.trim()}>{pending ? "Zapisywanie…" : "Zapisz nazwę"}</Button>
+          <TextField label={t("Name")} value={name} onChange={(event) => setName(event.target.value)} />
+          <TextArea label={t("Description")} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} />
+          <Button icon="check" disabled={pending || !name.trim()}>{pending ? t("Saving…") : t("Save name")}</Button>
         </form>
       ) : null}
       {error ? <Notice>{error}</Notice> : null}
-      {truncated ? <Notice tone="info">Liczby obejmują najnowsze {new Intl.NumberFormat("pl-PL").format(limit || 20000)} odpowiedzi w wybranym zakresie.</Notice> : null}
+      {truncated ? <Notice tone="info">{t("Figures cover the latest {count} responses in the selected range.", { count: numberFormat.format(limit || 20000) })}</Notice> : null}
       <div className="flex flex-wrap items-end gap-2">
         {PRESETS.map((item) => (
           <button
@@ -172,31 +174,31 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
         {range.preset === "custom" ? (
           <>
             <label className="text-sm">
-              <span className="mb-1 block text-muted">Od</span>
+              <span className="mb-1 block text-muted">{t("Date from")}</span>
               <input className="rounded-lg border border-line bg-card px-3 py-2" type="date" value={range.from} onChange={(event) => applyRange({ ...range, preset: "custom", from: event.target.value })} />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-muted">Do</span>
+              <span className="mb-1 block text-muted">{t("Date to")}</span>
               <input className="rounded-lg border border-line bg-card px-3 py-2" type="date" value={range.to} onChange={(event) => applyRange({ ...range, preset: "custom", to: event.target.value })} />
             </label>
           </>
         ) : null}
         {canWrite && !sameRange(range, dashboard.range) ? (
-          <Button icon="check" disabled={pending} onClick={() => save({ range })}>{pending ? "Zapisywanie…" : "Zapisz zakres"}</Button>
+          <Button icon="check" disabled={pending} onClick={() => save({ range })}>{pending ? t("Saving…") : t("Save range")}</Button>
         ) : null}
-        {loading ? <span className="pb-2 text-sm text-muted">Liczenie…</span> : null}
+        {loading ? <span className="pb-2 text-sm text-muted">{t("Computing…")}</span> : null}
         {label ? <span className="pb-2 text-sm text-muted">{label}</span> : null}
       </div>
       {showBuilder ? (
         editing && editing !== "nowy" && !editingWidget ? (
-          <Notice>Nie ma takiego kafelka.</Notice>
+          <Notice>{t("No tile found.")}</Notice>
         ) : (
           <DashboardBuilder
             properties={properties}
             range={range}
             widget={editingWidget}
             pending={pending}
-            onCancel={() => router.push(`/dashboardy/${dashboard.id}`)}
+            onCancel={() => router.push(`/dashboards/${dashboard.id}`)}
             onSave={(widget) => {
               const next = editingWidget ? items.map((item) => item.id === editingWidget.id ? { ...item, ...widget, id: editingWidget.id } : item) : [...items, { ...widget, id: "" }];
               save({ widgets: next.map(definition) }, true);
@@ -211,16 +213,16 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
                 <h2 className="font-medium">{widget.title}</h2>
                 {canWrite ? (
                   <div className="flex shrink-0">
-                    <button type="button" className={buttonClass("ghost", "px-2")} aria-label="Przesuń wcześniej" onClick={() => move(index, -1)} disabled={index === 0 || pending}>
+                    <button type="button" className={buttonClass("ghost", "px-2")} aria-label={t("Move earlier")} onClick={() => move(index, -1)} disabled={index === 0 || pending}>
                       <Icon name="arrow-up" />
                     </button>
-                    <button type="button" className={buttonClass("ghost", "px-2")} aria-label="Przesuń później" onClick={() => move(index, 1)} disabled={index === items.length - 1 || pending}>
+                    <button type="button" className={buttonClass("ghost", "px-2")} aria-label={t("Move later")} onClick={() => move(index, 1)} disabled={index === items.length - 1 || pending}>
                       <Icon name="arrow-down" />
                     </button>
-                    <Link className={buttonClass("ghost", "px-2")} href={`/dashboardy/${dashboard.id}?widget=${widget.id}`} aria-label="Edytuj">
+                    <Link className={buttonClass("ghost", "px-2")} href={`/dashboards/${dashboard.id}?widget=${widget.id}`} aria-label={t("Edit")}>
                       <Icon name="pencil" />
                     </Link>
-                    <button type="button" className={buttonClass("ghost", "px-2")} aria-label="Usuń" onClick={() => removeWidget(widget)}>
+                    <button type="button" className={buttonClass("ghost", "px-2")} aria-label={t("Delete")} onClick={() => removeWidget(widget)}>
                       <Icon name="trash" />
                     </button>
                   </div>
@@ -232,13 +234,13 @@ export function DashboardView({ dashboard, widgets, properties, canWrite, trunca
         </div>
       ) : (
         <EmptyState
-          title="Dashboard jest pusty"
-          text={canWrite ? "Dodaj kafelek i wybierz miarę, przecięcie oraz sposób prezentacji." : "Nie ma jeszcze kafelków do pokazania."}
+          title={t("Dashboard is empty")}
+          text={canWrite ? t("Add a tile and choose a measure, breakdown, and chart type.") : t("No tiles to show yet.")}
         >
           {canWrite ? (
-            <Link className={linkButton()} href={`/dashboardy/${dashboard.id}?widget=nowy`}>
+            <Link className={linkButton()} href={`/dashboards/${dashboard.id}?widget=nowy`}>
               <Icon name="plus" />
-              Dodaj kafelek
+              {t("Add tile")}
             </Link>
           ) : null}
         </EmptyState>

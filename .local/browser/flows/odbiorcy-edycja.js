@@ -17,28 +17,28 @@ async (page) => {
   }]);
 
   async function openList() {
-    await page.goto(`${origin}/ankiety/6b0d2997e94b6588dea4eb03/zbieranie`);
+    await page.goto(`${origin}/surveys/6b0d2997e94b6588dea4eb03/collect`);
     await page.evaluate(() => document.querySelectorAll("nextjs-portal").forEach((node) => node.remove()));
     await page.getByRole("button", { name: "Email" }).click();
-    await page.getByRole("button", { name: "Edytuj" }).click();
-    await page.waitForURL(/kampania=/);
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.waitForURL(/campaign=/);
     await page.evaluate(() => document.querySelectorAll("nextjs-portal").forEach((node) => node.remove()));
-    await page.getByRole("button", { name: "Szukaj" }).click();
-    await page.getByLabel("Szukaj", { exact: true }).fill(prefix);
+    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByLabel("Search", { exact: true }).fill(prefix);
     await page.waitForTimeout(400);
   }
 
   await openList();
-  const bulkBefore = await page.getByRole("button", { name: "Usuń", exact: true }).count();
-  await page.getByLabel("Odbiorcy, jeden adres w wierszu").fill(`${first}\n${second}`);
-  await page.getByRole("button", { name: "Dodaj adresy" }).click();
+  const bulkBefore = await page.getByRole("button", { name: "Remove", exact: true }).count();
+  await page.getByLabel("Recipients, one address per line").fill(`${first}\n${second}`);
+  await page.getByRole("button", { name: "Add addresses" }).click();
   await page.getByRole("button", { name: first, exact: true }).waitFor();
   await page.getByRole("button", { name: second, exact: true }).waitFor();
 
   const seeded = await page.evaluate(async ({ prefix }) => {
     const url = new URL(location.href);
     const surveyId = location.pathname.split("/")[2];
-    const collectorId = url.searchParams.get("kampania");
+    const collectorId = url.searchParams.get("campaign");
     const list = await fetch(`/api/surveys/${surveyId}/collectors/${collectorId}/recipients?q=${encodeURIComponent(prefix)}&limit=10`).then((response) => response.json());
     const opis = "Opis lokalizacji który nie mieści się w krótkiej kolumnie i musi zostać ucięty do jednej linii";
     const saved = [];
@@ -76,20 +76,20 @@ async (page) => {
   await page.getByRole("button", { name: "Gdańsk", exact: true }).waitFor();
 
   await page.getByRole("button", { name: first, exact: true }).click();
-  const email = page.getByRole("textbox", { name: "E-mail" });
+  const email = page.getByRole("textbox", { name: "Email" });
   await email.fill(renamed);
   await email.press("Enter");
   await page.getByRole("button", { name: renamed, exact: true }).waitFor();
 
-  await page.getByRole("checkbox", { name: `Zaznacz ${second}` }).check();
-  const bulkOne = await page.getByRole("button", { name: "Usuń", exact: true }).isVisible();
-  await page.getByRole("checkbox", { name: `Zaznacz ${renamed}` }).check();
-  await page.getByRole("button", { name: `Usuń ${second}` }).click();
+  await page.getByRole("checkbox", { name: `Select ${second}` }).check();
+  const bulkOne = await page.getByRole("button", { name: "Remove", exact: true }).isVisible();
+  await page.getByRole("checkbox", { name: `Select ${renamed}` }).check();
+  await page.getByRole("button", { name: `Remove ${second} from this list?` }).click();
   await page.getByRole("button", { name: second, exact: true }).waitFor({ state: "detached" });
-  await page.getByRole("button", { name: "Usuń", exact: true }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
   await page.getByRole("button", { name: renamed, exact: true }).waitFor({ state: "detached" });
-  const trashLeft = await page.getByRole("button", { name: /Usuń cursor-atrybut-/ }).count();
-  const bulkAfter = await page.getByRole("button", { name: "Usuń", exact: true }).count();
+  const trashLeft = await page.getByRole("button", { name: /Remove cursor-atrybut-/ }).count();
+  const bulkAfter = await page.getByRole("button", { name: "Remove", exact: true }).count();
 
   return { bulkBefore, seeded, metrics, detailBefore, afterHover, afterLeave, bulkOne, trashLeft, bulkAfter };
 }

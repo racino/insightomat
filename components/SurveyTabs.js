@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { CountPill } from "@/components/brand";
 import { Icon } from "@/components/icons";
+import { useT } from "@/components/locale";
 import { buttonClass } from "@/lib/styles";
 
 function tabClass(active) {
@@ -23,6 +24,7 @@ function measureMenu(button) {
 
 function MoreTabs({ items }) {
   const pathname = usePathname();
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState(null);
   const rootRef = useRef(null);
@@ -85,7 +87,7 @@ function MoreTabs({ items }) {
         onClick={toggle}
       >
         <Icon name="more" />
-        Więcej
+        {t("More")}
         <Icon name="chevron-down" className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && box
@@ -103,7 +105,7 @@ function MoreTabs({ items }) {
               const content = (
                 <>
                   <Icon name={item.icon} />
-                  {item.label}
+                  {t(item.label)}
                 </>
               );
               if (item.download) {
@@ -136,17 +138,18 @@ function MoreTabs({ items }) {
 
 export function SurveyTabs({ id, count, publicUrl = "" }) {
   const pathname = usePathname();
+  const { t } = useT();
   const tabs = [
-    { href: `/ankiety/${id}`, label: "Pytania", icon: "pencil", exact: true },
-    { href: `/ankiety/${id}/wyglad`, label: "Wygląd", icon: "palette" },
-    { href: `/ankiety/${id}/zbieranie`, label: "Zbieranie", icon: "inbox" },
-    { href: `/ankiety/${id}/wyniki`, label: "Analiza", icon: "chart", count },
+    { href: `/surveys/${id}`, label: "Questions", icon: "pencil", exact: true },
+    { href: `/surveys/${id}/design`, label: "Design", icon: "palette" },
+    { href: `/surveys/${id}/collect`, label: "Collect", icon: "inbox" },
+    { href: `/surveys/${id}/results`, label: "Analysis", icon: "chart", count },
   ];
   const more = [
-    { href: `/ankiety/${id}/jezyki`, label: "Języki", icon: "languages" },
-    { href: `/ankiety/${id}/historia`, label: "Historia", icon: "history" },
-    { href: `/ankiety/${id}/przejscia`, label: "Reguły przejścia", icon: "logic" },
-    { href: `/api/surveys/${id}/structure`, label: "Eksportuj pytania", icon: "download", download: true },
+    { href: `/surveys/${id}/languages`, label: "Languages", icon: "languages" },
+    { href: `/surveys/${id}/history`, label: "History", icon: "history" },
+    { href: `/surveys/${id}/logic`, label: "Logic", icon: "logic" },
+    { href: `/api/surveys/${id}/structure`, label: "Export questions", icon: "download", download: true },
   ];
 
   return (
@@ -157,7 +160,7 @@ export function SurveyTabs({ id, count, publicUrl = "" }) {
           return (
             <Link key={tab.href} href={tab.href} className={tabClass(active)}>
               <Icon name={tab.icon} />
-              {tab.label}
+              {t(tab.label)}
               <CountPill count={tab.count} active={active} />
             </Link>
           );
@@ -167,7 +170,7 @@ export function SurveyTabs({ id, count, publicUrl = "" }) {
       {publicUrl ? (
         <a className={`${buttonClass("secondary")} mb-1.5 ml-auto shrink-0`} href={publicUrl} target="_blank" rel="noreferrer">
           <Icon name="external" />
-          Otwórz
+          {t("Open")}
         </a>
       ) : null}
     </nav>

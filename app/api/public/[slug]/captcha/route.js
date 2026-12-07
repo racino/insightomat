@@ -6,10 +6,10 @@ export async function POST(request, { params }) {
   const { slug } = await params;
   const body = await readJson(request);
   const recipientToken = String(body.recipientToken || "");
-  if (!recipientToken) return fail("Brak zaproszenia", 400);
+  if (!recipientToken) return fail("Invitation missing", 400);
   try {
     const passed = await verifyTurnstile(body.token, request.headers.get("x-forwarded-for") || "");
-    if (!passed) return fail("Nie udało się potwierdzić captchy", 400);
+    if (!passed) return fail("Could not verify captcha", 400);
     const jar = await cookies();
     jar.set(captchaCookieName(slug), await signCaptcha({ slug, token: recipientToken }), {
       httpOnly: true,
@@ -22,6 +22,6 @@ export async function POST(request, { params }) {
   } catch (error) {
     const message = error?.message || "";
     if (message.includes("AUTH_SECRET")) return fail(message, 500);
-    return fail("Nie udało się potwierdzić captchy", 500);
+    return fail("Could not verify captcha", 500);
   }
 }

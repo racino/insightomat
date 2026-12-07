@@ -7,17 +7,22 @@ import { SettingsTabs } from "@/components/SettingsTabs";
 import { getSession } from "@/lib/auth";
 import { resendConfigured } from "@/lib/config";
 import { connectDb } from "@/lib/db";
+import { translator } from "@/lib/locale/server";
 import { mailPublic } from "@/lib/mail";
-import { ACCOUNT_EMAIL_LIMIT_MESSAGE, emailQuota } from "@/lib/usage";
+import { emailLimitText, emailQuota } from "@/lib/usage";
 import { Icon } from "@/components/icons";
 import { buttonClass } from "@/lib/styles";
 import { ApiKey, Team } from "@/models";
 
-export const metadata = { title: "Poczta i klucze" };
+export async function generateMetadata() {
+  const { t } = await translator();
+  return { title: t("Mail and keys") };
+}
 
 export default async function MailSettingsPage() {
   const ctx = await getSession();
-  if (!ctx) redirect("/logowanie");
+  if (!ctx) redirect("/login");
+  const { t, locale } = await translator();
   await connectDb();
   const teamQuery = Team.findById(ctx.teamId);
   if (ctx.role === "owner") teamQuery.select("+smtp.passEnc");
@@ -35,8 +40,8 @@ export default async function MailSettingsPage() {
     : [];
   return (
     <div className="space-y-6">
-      <PageIntro title="Poczta i klucze" text="Poczta zespołu, klucze API i dokumentacja.">
-        <Link className={buttonClass("secondary")} href="/dokumentacja"><Icon name="book" />Dokumentacja API</Link>
+      <PageIntro title={t("Mail and keys")} text={t("Mail, API keys, and documentation.")}>
+        <Link className={buttonClass("secondary")} href="/docs"><Icon name="book" />{t("API documentation")}</Link>
       </PageIntro>
       <SettingsTabs />
       <MailSettings
@@ -44,7 +49,7 @@ export default async function MailSettingsPage() {
         mail={ctx.role === "owner" ? mail : { mode: mail.mode }}
         resendReady={resendConfigured()}
         testEmail={ctx.user.email}
-        emailLimitMessage={quota.reached ? ACCOUNT_EMAIL_LIMIT_MESSAGE : ""}
+        emailLimitMessage={quota.reached ? emailLimitText(locale) : ""}
       />
       <ApiKeys canManage={ctx.role === "owner"} keys={keys} />
     </div>
