@@ -22,7 +22,7 @@ export default async function RegisterPage({ searchParams }) {
   } catch {
     ctx = null;
   }
-  if (ctx) redirect(inviteToken ? `/invite/${inviteToken}` : "/");
+  if (ctx) redirect(inviteToken ? `/invite/${inviteToken}` : "/surveys");
   let email = "";
   let invitedTeam = "";
   if (inviteToken) {

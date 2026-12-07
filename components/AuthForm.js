@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useT } from "@/components/locale";
 import { api, Button, Notice, TextField } from "@/components/ui";
 
-export function AuthForm({ mode, nextPath = "/", inviteToken = "", email = "", teamName = "" }) {
+export function AuthForm({ mode, nextPath = "/surveys", inviteToken = "", email = "", teamName = "" }) {
   const { t } = useT();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -34,7 +34,7 @@ export function AuthForm({ mode, nextPath = "/", inviteToken = "", email = "", t
               ...(joining ? { inviteToken } : { teamName: form.get("teamName") }),
             },
       });
-      const target = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/";
+      const target = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/surveys";
       window.location.href = target;
     } catch (err) {
       setError(err.message);

@@ -15,7 +15,7 @@ export default async function TeamPage() {
   if (!ctx) redirect("/login");
   const { t } = await translator();
   const roster = await teamRoster(ctx.teamId, { invites: ctx.role === "owner" });
-  if (!roster) redirect("/");
+  if (!roster) redirect("/surveys");
   return (
     <div className="space-y-6">
       <PageIntro title={t("Team")} text={t("Team people who build surveys and read results together.")} />

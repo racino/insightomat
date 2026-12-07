@@ -8,3 +8,4 @@ data/*.csv
 .DS_Store
 npm-debug.log*
 .local/browser/.auth/
+.playwright-mcp/

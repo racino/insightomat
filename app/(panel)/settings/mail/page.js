@@ -27,7 +27,7 @@ export default async function MailSettingsPage() {
   const teamQuery = Team.findById(ctx.teamId);
   if (ctx.role === "owner") teamQuery.select("+smtp.passEnc");
   const team = await teamQuery.lean();
-  if (!team) redirect("/");
+  if (!team) redirect("/surveys");
   const [mail, quota] = [mailPublic(team), await emailQuota(ctx.teamId)];
   const keys = ctx.role === "owner"
     ? (await ApiKey.find({ teamId: ctx.teamId }).sort({ createdAt: -1 }).select("name prefix createdAt lastUsedAt").lean()).map((key) => ({

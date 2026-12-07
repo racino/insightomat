@@ -50,7 +50,7 @@ function NavLink({ href, label, icon, match, iconOnly = false }) {
   const { t } = useT();
   const text = t(label);
   const base = match || href;
-  const active = base === "/" ? pathname === "/" : pathname === base || pathname.startsWith(`${base}/`);
+  const active = pathname === base || pathname.startsWith(`${base}/`);
 
   return (
     <Link
@@ -240,7 +240,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage 
   async function switchTeam(teamId) {
     try {
       await api("/api/team", { method: "POST", body: { action: "switch", teamId } });
-      window.location.href = "/";
+      window.location.href = "/surveys";
     } catch (error) {
       window.alert(error.message);
     }
@@ -252,7 +252,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage 
     <div className="flex h-screen min-h-0 flex-col overflow-hidden md:flex-row">
       <div className="shrink-0 md:hidden">
         <div className="flex items-center justify-between border-b border-line bg-card px-4 py-3">
-          <Logo />
+          <Logo href="/surveys" />
           <Button variant="ghost" icon="logout" onClick={logout}>
             {t("Log out")}
           </Button>
@@ -277,7 +277,7 @@ export function Shell({ user, teams, activeTeamId, aiEnabled, tokenLimitMessage 
           style={{ width: iconOnly ? SIDEBAR_RAIL : sidebar }}
         >
           <div className={`flex shrink-0 items-center ${iconOnly ? "flex-col gap-2 px-2 py-4" : "justify-between gap-2 px-5 py-5"}`}>
-            <Logo compact={iconOnly} />
+            <Logo href="/surveys" compact={iconOnly} />
             <button
               type="button"
               aria-expanded={!collapsed}

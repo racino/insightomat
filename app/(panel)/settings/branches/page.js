@@ -16,7 +16,7 @@ export default async function BranchesPage() {
   if (!ctx) redirect("/login");
   const { t } = await translator();
   const directory = await branchDirectory(ctx.teamId);
-  if (!directory) redirect("/");
+  if (!directory) redirect("/surveys");
   return (
     <div className="space-y-6">
       <PageIntro title={t("Branches")} text={t("Store directory used in the “Choose a branch” question.")} />

@@ -14,7 +14,7 @@ export async function generateMetadata() {
 export default async function LoginPage({ searchParams }) {
   const params = await searchParams;
   const { t } = await translator();
-  const nextPath = safeNextPath(typeof params.next === "string" ? params.next : "/");
+  const nextPath = safeNextPath(typeof params.next === "string" ? params.next : "/surveys");
   let ctx = null;
   try {
     ctx = await getSession();

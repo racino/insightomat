@@ -150,7 +150,7 @@ export function AcceptInvite({ token }) {
     setError("");
     try {
       await api("/api/invites/accept", { method: "POST", body: { token } });
-      window.location.href = "/";
+      window.location.href = "/surveys";
     } catch (err) {
       setError(err.message);
       setPending(false);
