@@ -21,6 +21,7 @@ import { describeCondition, describeJump, describeUsage } from "@/lib/logicText"
 import { rulesAffectedByOption, rulesAffectedByPage, rulesAffectedByQuestion, stripMatching, stripVariableUses, usageByQuestion, validateSurvey } from "@/lib/logicValidate";
 import { maxDiffDesign, maxDiffPerSet } from "@/lib/maxdiff";
 import { noteDraftSave } from "@/lib/draftSession";
+import { PII_TYPES } from "@/lib/pii";
 import { blankProbeSettings, clampFollowups, DEFAULT_PROBE_PROMPT } from "@/lib/probe";
 import { blankFileSettings, normalizeFileSettings } from "@/lib/files";
 import { blankRecordingSettings } from "@/lib/recording";
@@ -181,7 +182,33 @@ function probeSettingsOf(question) {
     topicsEnabled: Boolean(settings.topicsEnabled),
     topicListId: String(settings.topicListId || ""),
     topics: Array.isArray(settings.topics) ? settings.topics : [],
+    ...(settings.stripPii ? { stripPii: true } : {}),
   };
+}
+
+function PiiToggle({ question, disabled, onChange }) {
+  const { t } = useT();
+  const checked = Boolean(question.settings?.stripPii);
+  return (
+    <div className="space-y-1">
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          disabled={disabled}
+          checked={checked}
+          onChange={(event) => {
+            const settings = { ...(question.settings || {}) };
+            if (event.target.checked) settings.stripPii = true;
+            else delete settings.stripPii;
+            onChange(settings);
+          }}
+        />
+        {t("Remove personal data")}
+      </label>
+      <p className="text-xs text-muted">{t("The full answer stays in raw data. AI analysis gets a copy without names, emails, phone numbers and ID numbers.")}</p>
+    </div>
+  );
 }
 
 function suggestedListName(question) {
@@ -614,7 +641,7 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
       next.options = [];
       next.rows = [];
       next.columns = [];
-      next.settings = blankProbeSettings();
+      next.settings = { ...blankProbeSettings(), ...(current.settings?.stripPii ? { stripPii: true } : {}) };
     }
     if (type === "audio" || type === "video") {
       next.options = [];
@@ -1168,6 +1195,9 @@ export function Builder({ survey, canWrite, branches = [], attributeKeys = [], t
                 <input type="checkbox" disabled={!canWrite} checked={Boolean(question.required)} onChange={(event) => updateQuestion(question.id, { required: event.target.checked })} />
                 {t("Required")}
               </label>
+            ) : null}
+            {PII_TYPES.has(question.type) ? (
+              <PiiToggle question={question} disabled={!canWrite} onChange={(settings) => updateQuestion(question.id, { settings })} />
             ) : null}
             {question.type === "probe" ? (
               <div className="space-y-3">

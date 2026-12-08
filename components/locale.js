@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useCallback, useContext, useMemo } from "react";
 import { DEFAULT_LOCALE, interpolate, normalizeLocale, plural as pluralText } from "@/lib/locale";
 
 const LocaleContext = createContext({ locale: DEFAULT_LOCALE, dictionary: null });
@@ -19,14 +19,11 @@ export function useLocale() {
 
 export function useT() {
   const { locale, dictionary } = useContext(LocaleContext);
-  const t = (text, vars) => {
+  const t = useCallback((text, vars) => {
     const key = String(text ?? "");
     const translated = locale === "pl" && dictionary && Object.prototype.hasOwnProperty.call(dictionary, key) ? dictionary[key] : key;
     return interpolate(translated, vars);
-  };
-  return {
-    locale,
-    t,
-    plural: (n, forms) => pluralText(locale, n, forms),
-  };
+  }, [locale, dictionary]);
+  const plural = useCallback((n, forms) => pluralText(locale, n, forms), [locale]);
+  return useMemo(() => ({ locale, t, plural }), [locale, t, plural]);
 }
